@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#176b55">
+  <meta name="description" content="Controlla le informazioni nutrizionali dei prodotti tramite codice a barre.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <title>Spesa Consapevole</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17231f;background:#f4f7f5}
+    *{box-sizing:border-box} body{margin:0} header{background:#176b55;color:white;padding:22px 18px 20px}
+    header h1{font-size:1.45rem;margin:0 0 5px} header p{margin:0;font-size:.94rem;opacity:.92}
+    main{max-width:680px;margin:auto;padding:16px}
+    .panel{background:white;border-radius:16px;padding:16px;margin:0 0 14px;box-shadow:0 2px 12px #163c2a10}
+    h2{font-size:1.08rem;margin:0 0 12px} p{line-height:1.45}
+    button,input{font:inherit} button{border:0;border-radius:12px;padding:13px 15px;background:#176b55;color:white;font-weight:650;cursor:pointer}
+    button.secondary{background:#e5efeb;color:#174c3e} button:disabled{opacity:.5}
+    .row{display:flex;gap:9px;flex-wrap:wrap}.row button{flex:1}
+    input{width:100%;padding:13px;border:1px solid #cbd8d1;border-radius:11px;background:white}
+    label{display:block;font-weight:600;margin:12px 0 6px}
+    #camera{width:100%;max-height:300px;object-fit:cover;background:#17231f;border-radius:12px;display:none}
+    .hint,.muted{color:#5d6d65;font-size:.88rem}.hidden{display:none!important}
+    .result-head{display:flex;align-items:flex-start;gap:12px}
+    .grade{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;font-size:1.5rem;font-weight:800;flex:none}
+    .green{background:#d9f2e3;color:#12643a}.yellow{background:#fff0c9;color:#865500}.red{background:#ffe0dc;color:#9c2c20}.gray{background:#e8ecea;color:#53615a}
+    .product-title{font-size:1.15rem;font-weight:750;margin:0 0 3px}
+    .tag{display:inline-block;padding:5px 9px;border-radius:99px;background:#eef3f0;font-size:.8rem;margin:3px 4px 3px 0}
+    .nutri{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .nutri div{background:#f4f7f5;padding:10px;border-radius:10px}.nutri b{display:block;font-size:1.05rem}
+    ul{padding-left:20px;line-height:1.5} .warning{background:#fff6e2;border-left:4px solid #d99a22;padding:11px 12px;border-radius:8px;font-size:.88rem}
+    footer{font-size:.8rem;color:#64736c;padding:4px 4px 25px;line-height:1.45}
+    a{color:#176b55}
+  </style>
+</head>
+<body>
+<header><h1>Spesa Consapevole</h1><p>Leggi il codice a barre e controlla i valori nutrizionali.</p></header>
+<main>
+  <section class="panel">
+    <h2>Trova un prodotto</h2>
+    <div class="row"><button id="startScan">Inquadra codice a barre</button><button class="secondary" id="stopScan" disabled>Ferma fotocamera</button></div>
+    <video id="camera" playsinline></video>
+    <p id="scanMsg" class="hint">Consenti l'accesso alla fotocamera quando richiesto. Se la scansione non è disponibile, puoi inserire il codice manualmente.</p>
+    <label for="barcode">Codice a barre (EAN)</label>
+    <div class="row"><input id="barcode" inputmode="numeric" autocomplete="off" placeholder="Es. 8000500037560"><button id="searchBtn">Cerca</button></div>
+    <p class="hint">Il riconoscimento usa il database pubblico Open Food Facts. Non tutti i prodotti sono presenti.</p>
+  </section>
+
+  <section id="result" class="panel hidden" aria-live="polite">
+    <div class="result-head">
+      <div id="grade" class="grade gray">?</div>
+      <div><p id="productName" class="product-title"></p><div id="brand" class="muted"></div><div id="verdictTags"></div></div>
+    </div>
+    <p id="summary"></p>
+    <div id="nutrients" class="nutri"></div>
+    <h2 style="margin-top:16px">Perché questo giudizio</h2>
+    <ul id="reasons"></ul>
+    <div id="dataWarning" class="warning hidden"></div>
+    <p id="ingredients" class="muted"></p>
+    <p class="hint">Valori dichiarati in etichetta, normalmente riferiti a 100 g o 100 ml. Il giudizio è un orientamento automatico, non una prescrizione medica.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Come leggere il risultato</h2>
+    <p><span class="tag" style="background:#d9f2e3;color:#12643a">Verde</span> Profilo nutrizionale generalmente più favorevole.</p>
+    <p><span class="tag" style="background:#fff0c9;color:#865500">Giallo</span> Da valutare porzione, frequenza e resto del pasto.</p>
+    <p><span class="tag" style="background:#ffe0dc;color:#9c2c20">Rosso</span> Presenta caratteristiche per cui è prudente limitarlo.</p>
+    <p class="muted">Il colore non significa “permesso” o “vietato”. Per il diabete contano anche i carboidrati totali e la quantità effettivamente consumata.</p>
+  </section>
+
+  <footer>
+    <b>Nota sulla salute:</b> questa app non diagnostica e non sostituisce diabetologo o dietista. I criteri sono indicativi e non tengono conto di terapia, glicemie, porzioni personali, esami del fegato o altre condizioni. Controlla sempre l'etichetta: dati mancanti o errati nel database possono cambiare il risultato.
+    <br><br>Dati prodotto: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>, progetto collaborativo. Le informazioni possono essere incomplete o non aggiornate.
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
