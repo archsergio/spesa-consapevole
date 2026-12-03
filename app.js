@@ -1,125 +1,67 @@
-const $ = id => document.getElementById(id);
-let stream = null, scanTimer = null, detector = null;
-
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+const $=id=>document.getElementById(id);
+let stream=null,timer=null,detector=null,product=null;
+if("serviceWorker"in navigator){addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
+$("start").onclick=startScan;$("stop").onclick=stopScan;
+$("search").onclick=()=>findProduct($("barcode").value.trim());
+$("barcode").addEventListener("keydown",e=>{if(e.key==="Enter")findProduct($("barcode").value.trim());});
+$("portion").addEventListener("input",()=>{if(product)showProduct(product);});
+async function startScan(){
+ const msg=$("scanMsg"),video=$("camera");
+ if(!navigator.mediaDevices?.getUserMedia){msg.textContent="Fotocamera non disponibile: inserisci il codice manualmente.";return;}
+ if(!("BarcodeDetector"in window)){msg.textContent="Questo browser non supporta la scansione automatica. Inserisci il codice manualmente.";return;}
+ try{
+  detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  video.srcObject=stream;video.style.display="block";await video.play();$("start").disabled=true;$("stop").disabled=false;
+  msg.textContent="Inquadra il codice a barre.";
+  timer=setInterval(async()=>{if(video.readyState<2)return;try{const found=await detector.detect(video);if(found.length){const code=found[0].rawValue;$("barcode").value=code;stopScan();findProduct(code);}}catch(e){}},350);
+ }catch(e){msg.textContent="Impossibile aprire la fotocamera. Verifica i permessi o inserisci il codice.";stopScan();}
 }
-
-$("startScan").addEventListener("click", startScanner);
-$("stopScan").addEventListener("click", stopScanner);
-$("searchBtn").addEventListener("click", () => lookup($("barcode").value.trim()));
-$("barcode").addEventListener("keydown", e => { if(e.key==="Enter") lookup($("barcode").value.trim()); });
-
-async function startScanner(){
-  const video=$("camera"), msg=$("scanMsg");
-  if(!("mediaDevices" in navigator) || !navigator.mediaDevices.getUserMedia){
-    msg.textContent="Fotocamera non disponibile in questo browser. Inserisci il codice manualmente."; return;
-  }
-  if(!("BarcodeDetector" in window)){
-    msg.textContent="La scansione automatica non è supportata da questo browser. Puoi inserire il codice manualmente."; return;
-  }
-  try{
-    detector = new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-    video.srcObject=stream; video.style.display="block"; await video.play();
-    $("startScan").disabled=true; $("stopScan").disabled=false;
-    msg.textContent="Inquadra il codice a barre, mantenendolo fermo al centro.";
-    scanTimer=setInterval(async()=>{
-      if(video.readyState<2) return;
-      try{
-        const codes=await detector.detect(video);
-        if(codes.length && codes[0].rawValue){
-          $("barcode").value=codes[0].rawValue; stopScanner(); lookup(codes[0].rawValue);
-        }
-      }catch(e){}
-    },350);
-  }catch(e){
-    msg.textContent="Non riesco ad aprire la fotocamera. Controlla i permessi del browser oppure inserisci il codice manualmente.";
-    stopScanner();
-  }
+function stopScan(){if(timer)clearInterval(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camera").srcObject=null;$("camera").style.display="none";$("start").disabled=false;$("stop").disabled=true;}
+function value(obj,keys){for(const k of keys){const v=obj?.[k];if(v!==undefined&&v!==null&&v!==""&&Number.isFinite(Number(v)))return Number(v);}return null;}
+function fmt(v,u="g"){return v===null?"non disponibile":`${v.toLocaleString("it-IT",{maximumFractionDigits:1})} ${u}`;}
+function per(v,p){return v===null?null:v*p/100;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function findProduct(code){
+ code=String(code).replace(/\\s/g,"");if(!/^\\d{8,14}$/.test(code)){alert("Inserisci un codice numerico valido di 8–14 cifre.");return;}
+ $("search").disabled=true;$("search").textContent="Cerco…";$("result").classList.add("hidden");
+ try{
+  const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,nova_group,categories_tags,quantity";
+  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`);
+  if(!r.ok)throw Error("Connessione non riuscita");const data=await r.json();if(data.status!==1||!data.product)throw Error("Prodotto non trovato");
+  product=data.product;$("portion").value=100;showProduct(product);
+ }catch(e){alert(e.message==="Prodotto non trovato"?"Prodotto non trovato nel database. Controlla il codice e riprova.":"Non riesco a recuperare il prodotto. Verifica la connessione.");}
+ finally{$("search").disabled=false;$("search").textContent="Cerca";}
 }
-function stopScanner(){
-  if(scanTimer) clearInterval(scanTimer); scanTimer=null;
-  if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
-  $("camera").srcObject=null; $("camera").style.display="none";
-  $("startScan").disabled=false; $("stopScan").disabled=true;
+function showProduct(p){
+ const n=p.nutriments||{},portion=Math.max(1,Math.min(2000,Number($("portion").value)||100));
+ const carbs=value(n,["carbohydrates_100g"]),sugars=value(n,["sugars_100g"]),fiber=value(n,["fiber_100g"]);
+ const sat=value(n,["saturated-fat_100g"]),kcal=value(n,["energy-kcal_100g"]),protein=value(n,["proteins_100g"]);
+ const added=value(n,["added-sugars_100g"]),nova=value(p,["nova_group"]);
+ $("name").textContent=p.product_name_it||p.product_name||"Prodotto senza nome";
+ $("brand").textContent=[p.brands,p.quantity].filter(Boolean).join(" · ");
+ const rows=[["Carboidrati",carbs,"g"],["di cui zuccheri",sugars,"g"],["Fibre",fiber,"g"],["Grassi saturi",sat,"g"],["Proteine",protein,"g"],["Energia",kcal,"kcal"]];
+ $("metrics").innerHTML=rows.map(([name,v,u])=>`<div class="metric"><small>${name}</small><b>${fmt(per(v,portion),u)}</b><small>per porzione · ${fmt(v,u)} / 100 g</small></div>`).join("");
+ let d=[];
+ d.push(carbs===null?"Carboidrati totali non disponibili: controlla la tabella nutrizionale sulla confezione.":`La porzione scelta apporta ${fmt(per(carbs,portion))} di carboidrati totali. È il dato principale da considerare per stimare l'apporto di carboidrati del pasto.`);
+ if(sugars!==null)d.push(`Di questi, ${fmt(per(sugars,portion))} sono zuccheri. Sono già inclusi nei carboidrati totali: non sommarli una seconda volta.`);
+ d.push(fiber===null?"Il dato sulle fibre non è disponibile.":`La porzione apporta ${fmt(per(fiber,portion))} di fibre. In generale è utile privilegiare fonti di carboidrati ricche di fibre e poco trasformate.`);
+ d.push("La risposta glicemica dipende anche dal pasto nel suo insieme e dalla risposta individuale.");
+ $("diabetes").innerHTML=d.map(x=>`<p>${esc(x)}</p>`).join("");
+ let l=[];
+ l.push(added===null?"Zuccheri aggiunti: dato non disponibile. La voce zuccheri totali non permette da sola di distinguere quelli aggiunti.":`Zuccheri aggiunti dichiarati: ${fmt(per(added,portion))} nella porzione.`);
+ if(sugars!==null)l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
+ if(sat!==null)l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
+ if(kcal!==null)l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+ if(nova!==null)l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
+ const isDrink=(p.categories_tags||[]).some(x=>/beverages|drinks|soft-drinks|sweetened-beverages/.test(x));
+ if(isDrink&&sugars>0)l.push("Il database classifica il prodotto come bevanda e riporta zuccheri: le linee guida per la steatosi raccomandano di evitare le bevande zuccherate.");
+ l.push("Per il fegato conta soprattutto il modello alimentare complessivo: in genere si privilegia uno stile mediterraneo e si limitano gli alimenti ultra-processati ricchi di zuccheri e grassi saturi.");
+ $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
+ const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
+ $("warning").classList.toggle("hidden",missing<2);
+ $("warning").textContent="Mancano diversi dati nutrizionali: le informazioni non bastano per valutare bene il prodotto. Verifica l'etichetta sulla confezione.";
+ $("ingredients").textContent=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
+ $("result").classList.remove("hidden");$("result").scrollIntoView({behavior:"smooth",block:"start"});
+ $("nova").textContent=nova===null?"Classificazione NOVA non disponibile.":`Gruppo NOVA: ${nova}/4.`;
 }
-function fmt(v, unit="g"){
-  if(v===null || v===undefined || !Number.isFinite(Number(v))) return "Dato assente";
-  return `${Number(v).toLocaleString("it-IT",{maximumFractionDigits:1})} ${unit}`;
-}
-function nval(n, keys){
-  for(const k of keys){const v=n?.[k]; if(v!==undefined && v!==null && v!=="" && Number.isFinite(Number(v))) return Number(v);}
-  return null;
-}
-async function lookup(code){
-  code=String(code||"").replace(/\s/g,"");
-  if(!/^\d{8,14}$/.test(code)){alert("Inserisci un codice a barre numerico valido (8–14 cifre).");return;}
-  $("searchBtn").disabled=true; $("searchBtn").textContent="Cerco…";
-  $("result").classList.add("hidden");
-  try{
-    const url=`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,nutriscore_grade,nova_group,quantity,categories_tags,image_front_url`;
-    const res=await fetch(url,{headers:{"Accept":"application/json"}});
-    if(!res.ok) throw new Error("Connessione non riuscita");
-    const data=await res.json();
-    if(data.status!==1 || !data.product) throw new Error("Prodotto non trovato");
-    renderProduct(data.product,code);
-  }catch(e){
-    alert(e.message==="Prodotto non trovato" ? "Non trovo questo prodotto in Open Food Facts. Puoi controllare i dati sull'etichetta e riprovare." : "Non riesco a recuperare il prodotto. Verifica la connessione e riprova.");
-  }finally{$("searchBtn").disabled=false; $("searchBtn").textContent="Cerca";}
-}
-function renderProduct(p,code){
-  const n=p.nutriments||{};
-  const carbs=nval(n,["carbohydrates_100g","carbohydrates"]);
-  const sugars=nval(n,["sugars_100g","sugars"]);
-  const sat=nval(n,["saturated-fat_100g","saturated-fat"]);
-  const fiber=nval(n,["fiber_100g","fiber"]);
-  const protein=nval(n,["proteins_100g","proteins"]);
-  const energy=nval(n,["energy-kcal_100g","energy-kcal"]);
-  const salt=nval(n,["salt_100g","salt"]);
-  const isDrink=(p.categories_tags||[]).some(x=>/beverages|drinks|waters|soft-drinks/.test(x));
-  const reasons=[]; let points=0, known=0;
-  // Screening rules: transparent, conservative and explicitly non-clinical.
-  function assess(v, thresholds, label){
-    if(v===null) {reasons.push(`${label}: dato non disponibile.`);return;}
-    known++;
-    const [good,mid]=thresholds;
-    if(v<=good){points+=2; reasons.push(`${label}: ${fmt(v)} per 100 g/ml, valore relativamente contenuto.`);}
-    else if(v<=mid){points+=1; reasons.push(`${label}: ${fmt(v)} per 100 g/ml, da considerare nella scelta e nella porzione.`);}
-    else {points-=1; reasons.push(`${label}: ${fmt(v)} per 100 g/ml, valore elevato rispetto ai criteri orientativi dell'app.`);}
-  }
-  assess(carbs,isDrink?[2,5]:[10,20],"Carboidrati");
-  assess(sugars,isDrink?[2,5]:[5,10],"Zuccheri");
-  assess(sat,[1.5,5],"Grassi saturi");
-  if(fiber===null){reasons.push("Fibre: dato non disponibile.");}
-  else if(fiber>=6){known++;points+=2;reasons.push(`Fibre: ${fmt(fiber)} per 100 g, contenuto interessante.`);}
-  else if(fiber>=3){known++;points+=1;reasons.push(`Fibre: ${fmt(fiber)} per 100 g, contenuto intermedio.`);}
-  else {known++;points-=1;reasons.push(`Fibre: ${fmt(fiber)} per 100 g, contenuto basso.`);}
-  // energy is a contextual flag, not a stand-alone veto
-  if(energy!==null && energy>400){reasons.push(`Energia: ${fmt(energy,"kcal")} per 100 g, alimento molto energetico; la porzione conta.`);}
-  if(protein!==null) reasons.push(`Proteine: ${fmt(protein)} per 100 g.`);
-  if(salt!==null && salt>1.5) reasons.push(`Sale: ${fmt(salt)} per 100 g, valore elevato.`);
-  if(sugars!==null && sugars>10) reasons.push("Gli zuccheri sono elevati: controlla anche la lista ingredienti per individuare zuccheri aggiunti.");
-  if(carbs!==null && carbs>20) reasons.push("I carboidrati totali possono incidere sulla glicemia: considera la quantità che mangerai, non soltanto gli zuccheri.");
-  const name=p.product_name_it||p.product_name||"Prodotto senza nome";
-  $("productName").textContent=name;
-  $("brand").textContent=[p.brands,p.quantity,`Codice ${code}`].filter(Boolean).join(" · ");
-  $("nutrients").innerHTML=[
-    ["Carboidrati",fmt(carbs)],["di cui zuccheri",fmt(sugars)],["Fibre",fmt(fiber)],["Grassi saturi",fmt(sat)],["Proteine",fmt(protein)],["Energia",fmt(energy,"kcal")]
-  ].map(([k,v])=>`<div><span class="muted">${k}</span><b>${v}</b><span class="muted">per 100 g/ml</span></div>`).join("");
-  $("reasons").innerHTML=reasons.map(x=>`<li>${escapeHtml(x)}</li>`).join("");
-  const missing=[carbs,sugars,sat,fiber].filter(x=>x===null).length;
-  const box=$("dataWarning");
-  if(missing>=2){box.textContent="Attenzione: mancano diversi dati nutrizionali. Il giudizio è poco affidabile; verifica la tabella sulla confezione.";box.classList.remove("hidden");}
-  else {box.classList.add("hidden");}
-  const grade=$("grade"), tags=$("verdictTags");
-  grade.className="grade"; tags.innerHTML="";
-  if(known<3){grade.classList.add("gray");grade.textContent="?";$("summary").textContent="Dati insufficienti per formulare un giudizio attendibile.";}
-  else if(points>=4){grade.classList.add("green");grade.textContent="✓";$("summary").textContent="Profilo relativamente favorevole secondo i criteri orientativi dell'app. Controlla comunque porzione e composizione del pasto.";}
-  else if(points>=1){grade.classList.add("yellow");grade.textContent="!";$("summary").textContent="Prodotto da valutare: alcuni valori richiedono attenzione, soprattutto in base alla porzione e alla frequenza.";}
-  else {grade.classList.add("red");grade.textContent="×";$("summary").textContent="Profilo nutrizionale poco favorevole secondo i criteri orientativi dell'app. Può essere utile confrontarlo con un'alternativa.";}
-  $("ingredients").textContent=(p.ingredients_text_it||p.ingredients_text) ? "Ingredienti: "+(p.ingredients_text_it||p.ingredients_text) : "Lista ingredienti non disponibile nel database.";
-  $("result").classList.remove("hidden");
-  $("result").scrollIntoView({behavior:"smooth",block:"start"});
-}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
