@@ -54,8 +54,7 @@ function showProduct(p){
  if(sat!==null)l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
  if(kcal!==null)l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
  if(nova!==null)l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
- const isDrink=(p.categories_tags||[]).some(x=>/beverages|drinks|soft-drinks|sweetened-beverages/.test(x));
- const isDrink=(p.categories_tags||[]).some(x=>/(^|:)(beverages|non-alcoholic-beverages|soft-drinks|sodas|waters|fruit-juices|juices|teas|coffees)(-|$)/.test(x));
+  const isDrink=(p.categories_tags||[]).some(x=>/(^|:)(beverages|non-alcoholic-beverages|soft-drinks|sodas|waters|fruit-juices|juices|teas|coffees)(-|$)/.test(x));
  l.push("Per il fegato conta soprattutto il modello alimentare complessivo: in genere si privilegia uno stile mediterraneo e si limitano gli alimenti ultra-processati ricchi di zuccheri e grassi saturi.");
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
  const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
