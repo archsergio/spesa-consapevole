@@ -23,7 +23,7 @@ function fmt(v,u="g"){return v===null?"non disponibile":`${v.toLocaleString("it-
 function per(v,p){return v===null?null:v*p/100;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function findProduct(code){
- code=String(code).replace(/\\s/g,"");if(!/^\\d{8,14}$/.test(code)){alert("Inserisci un codice numerico valido di 8–14 cifre.");return;}
+ code=String(code).replace(/\\s/g,"");if(!/^\d{8,14}$/.test(code)){alert("Inserisci un codice numerico valido di 8–14 cifre.");return;}
  $("search").disabled=true;$("search").textContent="Cerco…";$("result").classList.add("hidden");
  try{
   const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,nova_group,categories_tags,quantity";
