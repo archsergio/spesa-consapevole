@@ -1,6 +1,33 @@
-
 const $=id=>document.getElementById(id);
 let stream=null,timer=null,detector=null,product=null;
+
+// Stile dei due semafori: viene aggiunto una sola volta alla pagina.
+(function setupTrafficLights(){
+ if(document.getElementById("trafficLightStyles"))return;
+
+ const style=document.createElement("style");
+ style.id="trafficLightStyles";
+ style.textContent=`
+  #trafficLights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+  .traffic-card{border:1px solid #dce7e1;border-radius:12px;padding:12px;background:#fff;min-width:0}
+  .traffic-heading{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:7px}
+  .traffic-dot{width:17px;height:17px;min-width:17px;border-radius:50%;display:inline-block;border:2px solid #ffffff;box-shadow:0 0 0 1px #aab8b0}
+  .traffic-dot.green{background:#239653}
+  .traffic-dot.yellow{background:#e5ad20}
+  .traffic-dot.red{background:#d94343}
+  .traffic-status{font-size:.92rem;font-weight:700;margin:0 0 5px}
+  .traffic-reason{font-size:.84rem;line-height:1.35;color:#52645b;margin:0}
+  .traffic-note{grid-column:1/-1;font-size:.78rem;line-height:1.4;color:#63736b;margin:0}
+  @media(max-width:430px){#trafficLights{grid-template-columns:1fr}}
+ `;
+ document.head.appendChild(style);
+
+ const container=document.createElement("div");
+ container.id="trafficLights";
+ container.setAttribute("aria-live","polite");
+ const brand=$("brand");
+ if(brand)brand.insertAdjacentElement("afterend",container);
+})();
 
 if("serviceWorker"in navigator){
  addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
@@ -13,7 +40,6 @@ $("search").onclick=()=>findProduct($("barcode").value.trim());
 $("barcode").addEventListener("keydown",e=>{
  if(e.key==="Enter")findProduct($("barcode").value.trim());
 });
-
 $("portion").addEventListener("input",()=>{
  if(product)showProduct(product);
 });
@@ -30,7 +56,6 @@ async function startScan(){
   msg.textContent="Questo browser non supporta la scansione automatica. Inserisci il codice manualmente.";
   return;
  }
-
  try{
   detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
   stream=await navigator.mediaDevices.getUserMedia({
@@ -51,7 +76,6 @@ async function startScan(){
 
    try{
     const found=await detector.detect(video);
-
     if(found.length){
      const code=found[0].rawValue;
      $("barcode").value=code;
@@ -73,7 +97,6 @@ function stopScan(){
 
  if(stream)stream.getTracks().forEach(t=>t.stop());
  stream=null;
-
  $("camera").srcObject=null;
  $("camera").style.display="none";
  $("start").disabled=false;
@@ -101,7 +124,6 @@ function fmt(v,u="g"){
 function per(v,p){
  return v===null?null:v*p/100;
 }
-
 function esc(s){
  return String(s).replace(/[&<>"']/g,c=>({
   "&":"&amp;",
@@ -110,6 +132,30 @@ function esc(s){
   '"':"&quot;",
   "'":"&#39;"
  }[c]));
+}
+
+// Aggiorna i due indicatori in base ai valori della porzione selezionata.
+function renderTrafficLights(diabetesLight,liverLight){
+ const container=$("trafficLights");
+ if(!container)return;
+
+ const card=(title,result)=>{
+  const labels={
+   green:"Verde · favorevole",
+   yellow:"Giallo · attenzione",
+   red:"Rosso · da limitare"
+  };
+  return `<div class="traffic-card">
+   <div class="traffic-heading"><span class="traffic-dot ${result.color}" aria-hidden="true"></span><span>${title}</span></div>
+   <p class="traffic-status">${labels[result.color]}</p>
+   <p class="traffic-reason">${esc(result.reason)}</p>
+  </div>`;
+ };
+
+ container.innerHTML=
+  card("Diabete tipo 2",diabetesLight)+
+  card("Fegato grasso",liverLight)+
+  `<p class="traffic-note">Indicatori orientativi: non sono divieti né sostituiscono il parere del medico. La valutazione dipende anche dalla porzione e dalla frequenza.</p>`;
 }
 
 async function findProduct(code){
@@ -123,7 +169,6 @@ async function findProduct(code){
  $("search").disabled=true;
  $("search").textContent="Cerco…";
  $("result").classList.add("hidden");
-
  try{
   const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,ingredients,ingredients_tags,ingredients_analysis_tags,additives_n,additives_tags,allergens,allergens_tags,traces,traces_tags,nova_group,categories_tags,quantity";
 
@@ -134,7 +179,6 @@ async function findProduct(code){
   if(!r.ok)throw Error("Connessione non riuscita");
 
   const data=await r.json();
-
   if(data.status!==1||!data.product){
    throw Error("Prodotto non trovato");
   }
@@ -154,7 +198,6 @@ async function findProduct(code){
   $("search").textContent="Cerca";
  }
 }
-
 function showProduct(p){
  const n=p.nutriments||{};
  const portion=Math.max(1,Math.min(2000,Number($("portion").value)||100));
@@ -168,7 +211,6 @@ function showProduct(p){
  const added=value(n,["added-sugars_100g"]);
  const nova=value(p,["nova_group"]);
  const alcohol=value(n,["alcohol_100g"]);
-
  const alcoholGrams=alcohol===null
   ?null
   :portion*alcohol/100*0.789;
@@ -184,7 +226,6 @@ function showProduct(p){
   ["Proteine",protein,"g"],
   ["Energia",kcal,"kcal"]
  ];
-
  $("metrics").innerHTML=rows.map(([name,v,u])=>
   `<div class="metric">
    <small>${name}</small>
@@ -193,9 +234,126 @@ function showProduct(p){
   </div>`
  ).join("");
 
+ // Riconoscimento delle bevande, usato anche dai semafori.
+ const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
+ const isDrink=categories.some(x=>
+  /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(x)
+ );
+
+ // Semaforo diabete: criterio principale, carboidrati totali della porzione.
+ const portionCarbs=per(carbs,portion);
+ let diabetesLight;
+ if(portionCarbs===null){
+  diabetesLight={
+   color:"yellow",
+   reason:"Carboidrati non disponibili: controlla l'etichetta prima di valutare il prodotto."
+  };
+ }else if(portionCarbs<=5){
+  diabetesLight={
+   color:"green",
+   reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati.`
+  };
+ }else if(portionCarbs<=15){
+  diabetesLight={
+   color:"yellow",
+   reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati: considera la quantità nel pasto.`
+  };
+ }else{
+  diabetesLight={
+   color:"red",
+   reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati: apporto elevato per la quantità scelta.`
+  };
+ }
+
+ // Semaforo fegato grasso: prima alcol e bevande, poi alimenti solidi.
+ const portionAdded=per(added,portion);
+ const portionSat=per(sat,portion);
+ const portionKcal=per(kcal,portion);
+ let liverLight;
+
+ if(alcohol!==null&&alcohol>0){
+  liverLight={
+   color:"red",
+   reason:"Contiene alcol. In presenza di fegato grasso è un elemento da evitare o valutare con il medico."
+  };
+ }else if(isDrink&&alcohol===null){
+  liverLight={
+   color:"yellow",
+   reason:"Gradazione alcolica non disponibile: verifica l'etichetta. Non è possibile considerarla certamente analcolica."
+  };
+ }else if(isDrink){
+  if(portionAdded===null){
+   liverLight={
+    color:"yellow",
+    reason:"Zuccheri aggiunti non disponibili: controlla l'etichetta e considera anche la quantità."
+   };
+  }else if(portionAdded>10){
+   liverLight={
+    color:"red",
+    reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti.`
+   };
+  }else if(portionAdded>5){
+   liverLight={
+    color:"yellow",
+    reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti.`
+   };
+  }else{
+   liverLight={
+    color:"green",
+    reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti. Verifica comunque la quantità consumata.`
+   };
+  }
+ }else{
+  const solidRed=
+   (portionAdded!==null&&portionAdded>10)||
+   (portionSat!==null&&portionSat>5)||
+   nova===4;
+
+  const solidYellow=
+   portionAdded===null||
+   portionSat===null||
+   portionKcal===null||
+   nova===null||
+   (portionAdded!==null&&portionAdded>5)||
+   (portionSat!==null&&portionSat>1.5)||
+   (portionKcal!==null&&portionKcal>300)||
+   nova===3;
+
+  if(solidRed){
+   const reasons=[];
+   if(portionAdded!==null&&portionAdded>10)reasons.push("zuccheri aggiunti oltre 10 g");
+   if(portionSat!==null&&portionSat>5)reasons.push("grassi saturi oltre 5 g");
+   if(nova===4)reasons.push("classificazione NOVA 4");
+   liverLight={
+    color:"red",
+    reason:`Elemento critico: ${reasons.join(", ")} nella valutazione della porzione.`
+   };
+  }else if(solidYellow){
+   const reasons=[];
+   if(portionAdded===null)reasons.push("zuccheri aggiunti non disponibili");
+   else if(portionAdded>5)reasons.push("zuccheri aggiunti oltre 5 g");
+   if(portionSat===null)reasons.push("grassi saturi non disponibili");
+   else if(portionSat>1.5)reasons.push("grassi saturi oltre 1,5 g");
+   if(portionKcal===null)reasons.push("calorie non disponibili");
+   else if(portionKcal>300)reasons.push("oltre 300 kcal");
+   if(nova===null)reasons.push("NOVA non disponibile");
+   else if(nova===3)reasons.push("prodotto NOVA 3");
+   liverLight={
+    color:"yellow",
+    reason:`Da valutare: ${reasons.join("; ")}.`
+   };
+  }else{
+   liverLight={
+    color:"green",
+    reason:"I dati disponibili non evidenziano valori elevati nei criteri considerati per questa porzione."
+   };
+  }
+ }
+
+ renderTrafficLights(diabetesLight,liverLight);
+
  // Valutazione per il diabete tipo 2
  let d=[];
-
  d.push(carbs===null
   ?"Carboidrati totali non disponibili: controlla la tabella nutrizionale sulla confezione."
   :`La porzione scelta apporta ${fmt(per(carbs,portion))} di carboidrati totali. È il dato principale da considerare per stimare l'apporto di carboidrati del pasto.`
@@ -204,7 +362,6 @@ function showProduct(p){
  if(sugars!==null){
   d.push(`Di questi, ${fmt(per(sugars,portion))} sono zuccheri. Sono già inclusi nei carboidrati totali: non sommarli una seconda volta.`);
  }
-
  d.push(fiber===null
   ?"Il dato sulle fibre non è disponibile."
   :`La porzione apporta ${fmt(per(fiber,portion))} di fibre. In generale è utile privilegiare fonti di carboidrati ricche di fibre e poco trasformate.`
@@ -214,13 +371,6 @@ function showProduct(p){
 
  $("diabetes").innerHTML=d.map(x=>`<p>${esc(x)}</p>`).join("");
 
- // Riconoscimento delle bevande
- const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
-
- const isDrink=categories.some(x=>
-  /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(x)
- );
-
  // Valutazione per il fegato grasso
  let l=[];
 
@@ -229,7 +379,6 @@ function showProduct(p){
   l.push(`Gradazione alcolica: ${fmt(alcohol,"% vol")}.`);
 
   l.push(`La porzione scelta apporta circa ${fmt(alcoholGrams,"g")} di alcol puro.`);
-
   l.push("L'alcol è un elemento da considerare con particolare attenzione in presenza di fegato grasso. L'assenza di zuccheri non rende questa bevanda priva di rischi.");
 
   l.push("L'opportunità di consumare alcol va valutata con il medico, in base alla propria situazione.");
@@ -241,7 +390,6 @@ function showProduct(p){
  }else if(alcohol===0){
 
   l.push("Il database riporta una gradazione alcolica pari a 0% vol.");
-
   if(sugars!==null){
    l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
   }
@@ -255,7 +403,6 @@ function showProduct(p){
   if(kcal!==null){
    l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
   }
-
   l.push("Per le bevande analcoliche, considera soprattutto zuccheri, calorie e quantità consumata.");
 
  }else if(isDrink){
@@ -269,7 +416,6 @@ function showProduct(p){
   if(kcal!==null){
    l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
   }
-
   l.push("Non considerare una bevanda priva di dati sull'alcol come certamente analcolica.");
 
  }else{
@@ -282,7 +428,6 @@ function showProduct(p){
   if(sugars!==null){
    l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
   }
-
   if(sat!==null){
    l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
   }
@@ -293,7 +438,6 @@ function showProduct(p){
 
   l.push("Per gli alimenti solidi, considera insieme zuccheri aggiunti (se dichiarati), grassi saturi, energia e grado di trasformazione.");
  }
-
  if(nova!==null){
   l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
  }
@@ -304,7 +448,6 @@ function showProduct(p){
  const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
 
  $("warning").classList.toggle("hidden",missing<2);
-
  $("warning").textContent="Mancano diversi dati nutrizionali: le informazioni non bastano per valutare bene il prodotto. Verifica l'etichetta sulla confezione.";
 
  // Ingredienti e informazioni aggiuntive
@@ -312,7 +455,6 @@ function showProduct(p){
 
  // Testo normalizzato per i controlli: rimuove i trattini bassi usati da Open Food Facts
  const ingredientTextForChecks=ingredientTextRaw.replace(/_/g," ");
-
  // Formattazione degli ingredienti evidenziati da Open Food Facts
  const ingredientTextHtml=esc(ingredientTextRaw).replace(
   /_([^_]+)_/g,
@@ -323,14 +465,12 @@ function showProduct(p){
  const allergens=Array.isArray(p.allergens_tags)?p.allergens_tags:[];
  const traces=Array.isArray(p.traces_tags)?p.traces_tags:[];
  const analysis=Array.isArray(p.ingredients_analysis_tags)?p.ingredients_analysis_tags:[];
-
  let ingredientHtml=
   `<p><strong>Ingredienti riportati da Open Food Facts</strong></p><p>${ingredientTextHtml}</p>`;
 
  if(p.additives_n!==undefined&&p.additives_n!==null&&p.additives_n!==""){
   ingredientHtml+=`<p><strong>Numero di additivi registrati:</strong> ${Number(p.additives_n)}</p>`;
  }
-
  if(additives.length){
   const codes=additives.map(x=>String(x).split(":").pop().toUpperCase());
   ingredientHtml+=`<p><strong>Additivi individuati nel database:</strong> ${esc(codes.join(", "))}</p>`;
@@ -377,7 +517,6 @@ function showProduct(p){
   "lupin":"lupini",
   "molluscs":"molluschi"
  };
-
  // Altre sostanze registrate nel database
  const otherNames={
   "corn":"granturco",
@@ -400,7 +539,6 @@ function showProduct(p){
 
  allergens.forEach(tag=>{
   const key=cleanTag(tag);
-
   if(euAllergenNames[key]){
    euAllergens.push(displayTag(tag));
   }else{
@@ -424,13 +562,11 @@ function showProduct(p){
   }
   return true;
  });
-
  if(otherNotAlreadyListed.length){
   ingredientHtml+=`<p><strong>Altre sostanze segnalate dal database, non comprese tra i 14 gruppi di allergeni UE:</strong> ${esc(otherNotAlreadyListed.join(", "))}</p>`;
  }else{
   ingredientHtml+="<p><strong>Altre sostanze segnalate dal database:</strong> nessun'altra sostanza da segnalare.</p>";
  }
-
  if(traces.length){
   const traceNames=[...new Set(traces.map(displayTag))];
   ingredientHtml+=`<p><strong>Possibili tracce registrate:</strong> ${esc(traceNames.join(", "))}</p>`;
@@ -442,7 +578,6 @@ function showProduct(p){
  if(/\b(orzo|barley)\b/i.test(ingredientTextForChecks)){
   ingredientHtml+="<p><strong>Nota sul glutine:</strong> nell'elenco degli ingredienti compare l'orzo, sotto forma di malto d'orzo o altro ingrediente. L'orzo è un cereale che contiene glutine. La normativa UE lo comprende nella categoria dei cereali contenenti glutine: non è necessario che sull'etichetta compaia anche questa espressione come dicitura separata.</p>";
  }
-
  ingredientHtml+="<p><em>Le informazioni sugli allergeni e sulle tracce provengono da Open Food Facts e non equivalgono necessariamente alle diciture riportate sulla confezione. Il database può contenere dati incompleti o non aggiornati. Per verificare gli allergeni effettivamente dichiarati, controlla sempre l'etichetta del prodotto.</em></p>";
 
  // Analisi aggiuntive degli ingredienti
@@ -455,7 +590,6 @@ function showProduct(p){
   "en:non-vegan":"Il database non classifica il prodotto come vegano.",
   "en:non-vegetarian":"Il database non classifica il prodotto come vegetariano."
  };
-
  const analysisTexts=analysis.map(tag=>analysisNames[tag]).filter(Boolean);
 
  if(analysisTexts.length){
@@ -467,7 +601,6 @@ function showProduct(p){
  // Visualizzazione dei risultati
  $("result").classList.remove("hidden");
  $("result").scrollIntoView({behavior:"smooth",block:"start"});
-
  $("nova").textContent=nova===null
   ?"Classificazione NOVA non disponibile."
   :`Gruppo NOVA: ${nova}/4.`;
