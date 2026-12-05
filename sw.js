@@ -1,7 +1,7 @@
 
-const CACHE="spesa-consapevole-v11";
+const CACHE = "spesa-consapevole-v11";
 
-const FILES=[
+const FILES = [
   "./",
   "./index.html",
   "./app.js",
@@ -10,47 +10,56 @@ const FILES=[
   "./icon-512.png"
 ];
 
-self.addEventListener("install",e=>{
-  e.waitUntil(
+self.addEventListener("install", event => {
+  event.waitUntil(
     caches.open(CACHE)
-      .then(c=>c.addAll(FILES))
-      .then(()=>self.skipWaiting())
+      .then(cache => cache.addAll(FILES))
+      .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener("activate",e=>{
-  e.waitUntil(
+self.addEventListener("activate", event => {
+  event.waitUntil(
     caches.keys()
-      .then(a=>Promise.all(
-        a.filter(x=>x!==CACHE).map(x=>caches.delete(x))
+      .then(keys => Promise.all(
+        keys
+          .filter(key => key.startsWith("spesa-consapevole-") && key !== CACHE)
+          .map(key => caches.delete(key))
       ))
-      .then(()=>self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch",e=>{
-  const u=new URL(e.request.url);
+self.addEventListener("fetch", event => {
+  const request = event.request;
 
-  if(u.origin!==location.origin || e.request.method!=="GET") return;
+  if (request.method !== "GET") return;
 
-  if(u.pathname.endsWith("/app.js")){
-    e.respondWith(
-      fetch(e.request)
-        .then(response=>{
-          if(response.ok){
-            const copy=response.clone();
-            caches.open(CACHE).then(c=>c.put(e.request,copy));
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  // Per app.js prova prima a scaricare la versione aggiornata.
+  if (url.pathname.endsWith("/app.js")) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(CACHE).then(cache => cache.put(request, copy))
+            );
           }
           return response;
         })
-        .catch(()=>caches.match(e.request))
+        .catch(() => caches.match(request))
     );
     return;
   }
 
-  e.respondWith(
-    caches.match(e.request)
-      .then(response=>response || fetch(e.request))
+  // Per gli altri file usa la cache, se disponibile.
+  event.respondWith(
+    caches.match(request)
+      .then(cached => cached || fetch(request))
   );
 });
-
