@@ -1,5 +1,5 @@
 
-const CACHE="spesa-consapevole-v7";
+const CACHE="spesa-consapevole-v8";
 
 const FILES=[
   "./",
@@ -53,3 +53,4 @@ self.addEventListener("fetch",e=>{
       .then(response=>response || fetch(e.request))
   );
 });
+
