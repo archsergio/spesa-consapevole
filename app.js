@@ -367,7 +367,7 @@ function showProduct(p){
   "molluscs":"molluschi"
  };
 
- // Altre sostanze che possono essere registrate nel database
+ // Altre sostanze registrate nel database
  const otherNames={
   "corn":"granturco",
   "maize":"granturco"
@@ -401,21 +401,25 @@ function showProduct(p){
  const uniqueOther=[...new Set(otherAllergens)];
 
  if(uniqueEu.length){
-  ingredientHtml+=`<p><strong>Allergeni previsti dalla normativa europea:</strong> ${esc(uniqueEu.join(", "))}</p>`;
+  ingredientHtml+=`<p><strong>Allergeni UE registrati da Open Food Facts:</strong> ${esc(uniqueEu.join(", "))}</p>`;
  }else{
-  ingredientHtml+="<p><strong>Allergeni previsti dalla normativa europea:</strong> nessuno registrato nel database. Controlla comunque l'etichetta sulla confezione.</p>";
+  ingredientHtml+="<p><strong>Allergeni UE registrati da Open Food Facts:</strong> nessun dato registrato.</p>";
  }
 
  if(uniqueOther.length){
-  ingredientHtml+=`<p><strong>Altre sostanze segnalate dal database:</strong> ${esc(uniqueOther.join(", "))}</p>`;
+  ingredientHtml+=`<p><strong>Altre sostanze registrate da Open Food Facts:</strong> ${esc(uniqueOther.join(", "))}</p>`;
+ }else{
+  ingredientHtml+="<p><strong>Altre sostanze registrate da Open Food Facts:</strong> nessun dato registrato.</p>";
  }
 
  if(traces.length){
   const traceNames=[...new Set(traces.map(displayTag))];
   ingredientHtml+=`<p><strong>Possibili tracce registrate:</strong> ${esc(traceNames.join(", "))}</p>`;
  }else{
-  ingredientHtml+="<p>Informazioni sulle possibili tracce non disponibili.</p>";
+  ingredientHtml+="<p><strong>Possibili tracce:</strong> informazione non disponibile nel database.</p>";
  }
+
+ ingredientHtml+="<p><em>Queste informazioni provengono da Open Food Facts e non equivalgono necessariamente alle diciture riportate sull'etichetta. Per verificare gli allergeni effettivamente dichiarati, controlla sempre la confezione.</em></p>";
 
  // Analisi aggiuntive degli ingredienti
  const analysisNames={
