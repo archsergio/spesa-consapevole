@@ -500,7 +500,7 @@ function showProduct(p){
  // Il testo originale viene comunque conservato e mostrato.
  if(!p.ingredients_text_it){
   const germanTranslations=[
-   [/Hartweizengrieß/gi,"semola di grano duro"],
+   [/Hartweizengrie(?:ß|ss)/gi,"semola di grano duro"],
    [/\bWasser\b/gi,"acqua"],
    [/\bWeizenmehl\b/gi,"farina di frumento"],
    [/\bRoggenmehl\b/gi,"farina di segale"],
@@ -546,7 +546,7 @@ function showProduct(p){
   `<p><strong>Ingredienti riportati da Open Food Facts</strong></p><p>${ingredientTextHtml}</p>`;
 
  if(translatedIngredients){
-  ingredientHtml+=`<p><em>Traduzione orientativa automatica. Testo originale del database: ${esc(ingredientTextOriginal)}</em></p>`;
+  ingredientHtml+=`<p><em>Traduzione automatica parziale e orientativa. Testo originale del database: ${esc(ingredientTextOriginal)}</em></p>`;
  }
 
  if(p.additives_n!==undefined&&p.additives_n!==null&&p.additives_n!==""){
