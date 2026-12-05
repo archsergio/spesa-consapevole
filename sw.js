@@ -1,5 +1,5 @@
 
-const CACHE="spesa-consapevole-v9";
+const CACHE="spesa-consapevole-v10";
 
 const FILES=[
   "./",
