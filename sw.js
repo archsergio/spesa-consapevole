@@ -1,5 +1,5 @@
 
-const CACHE = "spesa-consapevole-v12";
+const CACHE = "spesa-consapevole-v13";
 
 const FILES = [
   "./",
@@ -23,7 +23,10 @@ self.addEventListener("activate", event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key => key.startsWith("spesa-consapevole-") && key !== CACHE)
+          .filter(key =>
+            key.startsWith("spesa-consapevole-") &&
+            key !== CACHE
+          )
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -39,21 +42,25 @@ self.addEventListener("fetch", event => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Per app.js prova prima a scaricare la versione aggiornata.
+  // Per app.js scarica sempre la versione aggiornata dalla rete.
   if (url.pathname.endsWith("/app.js")) {
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request, { cache: "no-store" }))
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
+
             event.waitUntil(
-              caches.open(CACHE).then(cache => cache.put(request, copy))
+              caches.open(CACHE)
+                .then(cache => cache.put(request, copy))
             );
           }
+
           return response;
         })
         .catch(() => caches.match(request))
     );
+
     return;
   }
 
