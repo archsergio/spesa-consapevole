@@ -9,40 +9,49 @@ if("serviceWorker"in navigator){
 $("start").onclick=startScan;
 $("stop").onclick=stopScan;
 $("search").onclick=()=>findProduct($("barcode").value.trim());
+
 $("barcode").addEventListener("keydown",e=>{
  if(e.key==="Enter")findProduct($("barcode").value.trim());
 });
+
 $("portion").addEventListener("input",()=>{
  if(product)showProduct(product);
 });
 
 async function startScan(){
  const msg=$("scanMsg"),video=$("camera");
+
  if(!navigator.mediaDevices?.getUserMedia){
   msg.textContent="Fotocamera non disponibile: inserisci il codice manualmente.";
   return;
  }
+
  if(!("BarcodeDetector"in window)){
   msg.textContent="Questo browser non supporta la scansione automatica. Inserisci il codice manualmente.";
   return;
  }
+
  try{
   detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
   stream=await navigator.mediaDevices.getUserMedia({
    video:{facingMode:{ideal:"environment"}},
    audio:false
   });
+
   video.srcObject=stream;
   video.style.display="block";
   await video.play();
+
   $("start").disabled=true;
   $("stop").disabled=false;
   msg.textContent="Inquadra il codice a barre.";
 
   timer=setInterval(async()=>{
    if(video.readyState<2)return;
+
    try{
     const found=await detector.detect(video);
+
     if(found.length){
      const code=found[0].rawValue;
      $("barcode").value=code;
@@ -51,6 +60,7 @@ async function startScan(){
     }
    }catch(e){}
   },350);
+
  }catch(e){
   msg.textContent="Impossibile aprire la fotocamera. Verifica i permessi o inserisci il codice.";
   stopScan();
@@ -60,8 +70,10 @@ async function startScan(){
 function stopScan(){
  if(timer)clearInterval(timer);
  timer=null;
+
  if(stream)stream.getTracks().forEach(t=>t.stop());
  stream=null;
+
  $("camera").srcObject=null;
  $("camera").style.display="none";
  $("start").disabled=false;
@@ -71,10 +83,12 @@ function stopScan(){
 function value(obj,keys){
  for(const k of keys){
   const v=obj?.[k];
+
   if(v!==undefined&&v!==null&&v!==""&&Number.isFinite(Number(v))){
    return Number(v);
   }
  }
+
  return null;
 }
 
@@ -179,6 +193,7 @@ function showProduct(p){
   </div>`
  ).join("");
 
+ // Valutazione per il diabete tipo 2
  let d=[];
 
  d.push(carbs===null
@@ -199,59 +214,103 @@ function showProduct(p){
 
  $("diabetes").innerHTML=d.map(x=>`<p>${esc(x)}</p>`).join("");
 
- let l=[];
+ // Riconoscimento delle bevande
+ const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
 
- l.push(added===null
-  ?"Zuccheri aggiunti: dato non disponibile. La voce zuccheri totali non permette da sola di distinguere quelli aggiunti."
-  :`Zuccheri aggiunti dichiarati: ${fmt(per(added,portion))} nella porzione.`
+ const isDrink=categories.some(x=>
+  /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(x)
  );
 
- if(sugars!==null){
-  l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
- }
+ // Valutazione per il fegato grasso
+ let l=[];
 
- if(sat!==null){
-  l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
- }
+ if(alcohol!==null&&alcohol>0){
 
- if(kcal!==null){
-  l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+  l.push(`Gradazione alcolica: ${fmt(alcohol,"% vol")}.`);
+
+  l.push(`La porzione scelta apporta circa ${fmt(alcoholGrams,"g")} di alcol puro.`);
+
+  l.push("L'alcol è un elemento da considerare con particolare attenzione in presenza di fegato grasso. L'assenza di zuccheri non rende questa bevanda priva di rischi.");
+
+  l.push("L'opportunità di consumare alcol va valutata con il medico, in base alla propria situazione.");
+
+  if(kcal!==null){
+   l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+  }
+
+ }else if(alcohol===0){
+
+  l.push("Il database riporta una gradazione alcolica pari a 0% vol.");
+
+  if(sugars!==null){
+   l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
+  }
+
+  if(added!==null){
+   l.push(`Zuccheri aggiunti dichiarati: ${fmt(per(added,portion))} nella porzione.`);
+  }else{
+   l.push("Zuccheri aggiunti: dato non disponibile. Gli zuccheri totali non permettono da soli di distinguerli.");
+  }
+
+  if(kcal!==null){
+   l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+  }
+
+  l.push("Per le bevande analcoliche, considera soprattutto zuccheri, calorie e quantità consumata.");
+
+ }else if(isDrink){
+
+  l.push("Il contenuto di alcol non è disponibile nel database: verifica la gradazione riportata sulla confezione.");
+
+  if(sugars!==null){
+   l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
+  }
+
+  if(kcal!==null){
+   l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+  }
+
+  l.push("Non considerare una bevanda priva di dati sull'alcol come certamente analcolica.");
+
+ }else{
+
+  l.push(added===null
+   ?"Zuccheri aggiunti: dato non disponibile. La voce zuccheri totali non permette da sola di distinguere quelli aggiunti."
+   :`Zuccheri aggiunti dichiarati: ${fmt(per(added,portion))} nella porzione.`
+  );
+
+  if(sugars!==null){
+   l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
+  }
+
+  if(sat!==null){
+   l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
+  }
+
+  if(kcal!==null){
+   l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
+  }
+
+  l.push("Per gli alimenti solidi, considera insieme zuccheri aggiunti (se dichiarati), grassi saturi, energia e grado di trasformazione.");
  }
 
  if(nova!==null){
   l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
  }
 
- // Riconoscimento delle bevande, comprese quelle alcoliche
- const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
- const isDrink=categories.some(x=>
-  /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(x)
- );
-
- l.push(isDrink
-  ?"Per le bevande, considera soprattutto gli zuccheri per 100 ml e la quantità consumata. Gli zuccheri totali non indicano da soli se siano aggiunti."
-  :"Per gli alimenti solidi, considera insieme zuccheri aggiunti (se dichiarati), grassi saturi, energia e grado di trasformazione."
- );
-
- // Valutazione della gradazione alcolica
- if(alcohol!==null&&alcohol>0){
-  l.push(`Gradazione alcolica: ${fmt(alcohol,"% vol")}. La porzione scelta apporta circa ${fmt(alcoholGrams,"g")} di alcol puro.`);
-  l.push("In presenza di fegato grasso, l'opportunità di consumare alcol va valutata con il medico.");
- }else if(alcohol===0){
-  l.push("Il database riporta una gradazione alcolica pari a 0% vol.");
- }else if(isDrink){
-  l.push("Il contenuto di alcol non è disponibile nel database: verifica la gradazione riportata sulla confezione.");
- }
-
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
 
+ // Avviso sui dati nutrizionali mancanti
  const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
 
  $("warning").classList.toggle("hidden",missing<2);
+
  $("warning").textContent="Mancano diversi dati nutrizionali: le informazioni non bastano per valutare bene il prodotto. Verifica l'etichetta sulla confezione.";
 
+ // Ingredienti
  $("ingredients").textContent=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
 
+ // Visualizzazione dei risultati
  $("result").classList.remove("hidden");
  $("result").scrollIntoView({behavior:"smooth",block:"start"});
 
