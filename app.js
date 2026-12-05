@@ -333,7 +333,7 @@ function showProduct(p){
   mustard:"senape",
   sesame:"sesamo",
   lupin:"lupini",
-  "sulphur-dioxide":"anidride solforosa e solfiti"
+  sulphur-dioxide:"anidride solforosa e solfiti"
  };
 
  function translateTags(tags){
