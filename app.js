@@ -307,8 +307,87 @@ function showProduct(p){
 
  $("warning").textContent="Mancano diversi dati nutrizionali: le informazioni non bastano per valutare bene il prodotto. Verifica l'etichetta sulla confezione.";
 
- // Ingredienti
- $("ingredients").textContent=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
+ 
+ // Ingredienti e informazioni aggiuntive
+ const ingredientText=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
+
+ const additives=Array.isArray(p.additives_tags)?p.additives_tags:[];
+ const allergens=Array.isArray(p.allergens_tags)?p.allergens_tags:[];
+ const traces=Array.isArray(p.traces_tags)?p.traces_tags:[];
+ const analysis=Array.isArray(p.ingredients_analysis_tags)?p.ingredients_analysis_tags:[];
+
+ const allergenNames={
+  milk:"latte e derivati",
+  eggs:"uova",
+  gluten:"cereali contenenti glutine",
+  wheat:"grano",
+  soybeans:"soia",
+  peanuts:"arachidi",
+  nuts:"frutta a guscio",
+  hazelnuts:"nocciole",
+  almonds:"mandorle",
+  fish:"pesce",
+  crustaceans:"crostacei",
+  molluscs:"molluschi",
+  celery:"sedano",
+  mustard:"senape",
+  sesame:"sesamo",
+  lupin:"lupini",
+  sulphur-dioxide:"anidride solforosa e solfiti"
+ };
+
+ function translateTags(tags){
+  return tags.map(tag=>{
+   const name=String(tag).replace(/^[a-z]{2,3}:/,"");
+   return allergenNames[name]||name.replace(/-/g," ");
+  });
+ }
+
+ const analysisNames={
+  "en:palm-oil-free":"Il database segnala che il prodotto non contiene olio di palma.",
+  "en:vegan":"Il database classifica il prodotto come vegano.",
+  "en:vegetarian":"Il database classifica il prodotto come vegetariano.",
+  "en:maybe-vegan":"La classificazione vegana non è certa.",
+  "en:maybe-vegetarian":"La classificazione vegetariana non è certa.",
+  "en:non-vegan":"Il database non classifica il prodotto come vegano.",
+  "en:non-vegetarian":"Il database non classifica il prodotto come vegetariano."
+ };
+
+ let ingredientHtml=`<p><strong>Ingredienti dichiarati</strong></p><p>${esc(ingredientText)}</p>`;
+
+ if(Number.isFinite(Number(p.additives_n))){
+  ingredientHtml+=`<p><strong>Numero di additivi registrati:</strong> ${Number(p.additives_n)}</p>`;
+ }
+
+ if(additives.length){
+  const codes=additives.map(x=>String(x).split(":").pop().toUpperCase());
+  ingredientHtml+=`<p><strong>Additivi individuati nel database:</strong> ${esc(codes.join(", "))}</p>`;
+ }else if(p.additives_n===0){
+  ingredientHtml+="<p>Il database non segnala additivi.</p>";
+ }else{
+  ingredientHtml+="<p>Informazioni sugli additivi non disponibili.</p>";
+ }
+
+ if(allergens.length){
+  ingredientHtml+=`<p><strong>Allergeni registrati:</strong> ${esc(translateTags(allergens).join(", "))}</p>`;
+ }else{
+  ingredientHtml+="<p>Allergeni: nessuna informazione registrata nel database. Questo non garantisce l'assenza di allergeni.</p>";
+ }
+
+ if(traces.length){
+  ingredientHtml+=`<p><strong>Possibili tracce registrate:</strong> ${esc(translateTags(traces).join(", "))}</p>`;
+ }else{
+  ingredientHtml+="<p>Informazioni sulle possibili tracce non disponibili.</p>";
+ }
+
+ const analysisTexts=analysis.map(tag=>analysisNames[tag]).filter(Boolean);
+
+ if(analysisTexts.length){
+  ingredientHtml+=`<p><strong>Analisi degli ingredienti:</strong></p>${analysisTexts.map(x=>`<p>${esc(x)}</p>`).join("")}`;
+ }
+
+ $("ingredients").innerHTML=ingredientHtml;
+
 
  // Visualizzazione dei risultati
  $("result").classList.remove("hidden");
