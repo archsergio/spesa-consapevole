@@ -310,8 +310,7 @@ function showProduct(p){
  // Ingredienti e informazioni aggiuntive
  const ingredientTextRaw=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
 
- // Open Food Facts usa gli underscore per evidenziare alcuni ingredienti.
- // Li trasformiamo in grassetto senza mostrare i caratteri di formattazione.
+ // Formattazione degli ingredienti evidenziati da Open Food Facts
  const ingredientTextHtml=esc(ingredientTextRaw).replace(
   /_([^_]+)_/g,
   "<strong>$1</strong>"
@@ -376,8 +375,7 @@ function showProduct(p){
   "molluscs":"molluschi"
  };
 
- // Altre sostanze registrate nel database, non comprese
- // nell'elenco dei 14 gruppi di allergeni previsti dalla normativa UE.
+ // Altre sostanze registrate nel database
  const otherNames={
   "corn":"granturco",
   "maize":"granturco"
@@ -416,18 +414,18 @@ function showProduct(p){
   ingredientHtml+="<p><strong>Allergeni UE registrati da Open Food Facts:</strong> nessun dato registrato.</p>";
  }
 
- if(uniqueOther.length){
-  const cornInIngredients=/\b(granturco|mais|corn|maize)\b/i.test(ingredientTextRaw);
+ // Esclude le sostanze già presenti nell'elenco degli ingredienti
+ const otherNotAlreadyListed=uniqueOther.filter(name=>{
+  if(name==="granturco"){
+   return !/\b(granturco|mais|corn|maize)\b/i.test(ingredientTextRaw);
+  }
+  return true;
+ });
 
-  const otherDescriptions=uniqueOther.map(name=>
-   name==="granturco"&&cornInIngredients
-    ?"granturco (già indicato nell'elenco degli ingredienti)"
-    :name
-  );
-
-  ingredientHtml+=`<p><strong>Altre sostanze segnalate dal database, non comprese tra i 14 gruppi di allergeni UE:</strong> ${esc(otherDescriptions.join(", "))}</p>`;
+ if(otherNotAlreadyListed.length){
+  ingredientHtml+=`<p><strong>Altre sostanze segnalate dal database, non comprese tra i 14 gruppi di allergeni UE:</strong> ${esc(otherNotAlreadyListed.join(", "))}</p>`;
  }else{
-  ingredientHtml+="<p><strong>Altre sostanze segnalate dal database:</strong> nessuna.</p>";
+  ingredientHtml+="<p><strong>Altre sostanze segnalate dal database:</strong> nessun'altra sostanza da segnalare.</p>";
  }
 
  if(traces.length){
@@ -437,7 +435,7 @@ function showProduct(p){
   ingredientHtml+="<p><strong>Possibili tracce:</strong> informazione non disponibile nel database.</p>";
  }
 
- // Chiarimento quando nell'elenco compare l'orzo
+ // Chiarimento sulla presenza dell'orzo
  if(/\b(orzo|barley)\b/i.test(ingredientTextRaw)){
   ingredientHtml+="<p><strong>Nota sul glutine:</strong> nell'elenco degli ingredienti compare l'orzo, sotto forma di malto d'orzo o altro ingrediente. L'orzo è un cereale che contiene glutine. La normativa UE lo comprende nella categoria dei cereali contenenti glutine: non è necessario che sull'etichetta compaia anche questa espressione come dicitura separata.</p>";
  }
