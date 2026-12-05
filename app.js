@@ -115,10 +115,12 @@ function renderTrafficLights(diabetesLight,liverLight){
 
  const card=(title,result)=>{
   const labels={
-   green:"Verde · favorevole",
-   yellow:"Giallo · attenzione",
-   red:"Rosso · da limitare"
-  };
+ green:"Verde · favorevole",
+ yellow:"Giallo · attenzione",
+ red:title==="Diabete tipo 2"
+  ?"Rosso · carico di carboidrati elevato"
+  :"Rosso · da limitare"
+};
 
   return `<div class="traffic-card">
    <div class="traffic-heading">
