@@ -38,6 +38,7 @@ function showProduct(p){
  const carbs=value(n,["carbohydrates_100g"]),sugars=value(n,["sugars_100g"]),fiber=value(n,["fiber_100g"]);
  const sat=value(n,["saturated-fat_100g"]),kcal=value(n,["energy-kcal_100g"]),protein=value(n,["proteins_100g"]);
  const added=value(n,["added-sugars_100g"]),nova=value(p,["nova_group"]),alcohol=value(n,["alcohol_100g"]);
+ const alcoholGrams=alcohol===null?null:portion*alcohol/100*0.789;
  $("name").textContent=p.product_name_it||p.product_name||"Prodotto senza nome";
  $("brand").textContent=[p.brands,p.quantity].filter(Boolean).join(" · ");
  const rows=[["Carboidrati",carbs,"g"],["di cui zuccheri",sugars,"g"],["Fibre",fiber,"g"],["Grassi saturi",sat,"g"],["Proteine",protein,"g"],["Energia",kcal,"kcal"]];
