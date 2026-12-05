@@ -206,11 +206,13 @@ function showProduct(p){
   </div>`
  ).join("");
 
- // Riconoscimento delle bevande, usato anche dai semafori.
- const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
- const isDrink=categories.some(x=>
-  /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(x)
- );
+// Riconoscimento delle bevande, usato anche dai semafori.
+const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
+const isDrink=categories.some(x=>{
+ const tag=String(x).toLowerCase().replace(/_/g,"-");
+ if(tag.includes("plant-based-foods-and-beverages"))return false;
+ return /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(tag);
+});
 
  // Semaforo diabete: criterio principale, carboidrati totali della porzione.
  const portionCarbs=per(carbs,portion);
