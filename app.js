@@ -115,9 +115,11 @@ function renderTrafficLights(diabetesLight,liverLight){
 
  const card=(title,result)=>{
   const labels={
-   green:title==="Fegato grasso"
-    ?"Verde · criteri considerati favorevoli"
-    :"Verde · favorevole",
+   green:result.label||(
+    title==="Fegato grasso"
+     ?"Verde · criteri considerati favorevoli"
+     :"Verde · favorevole"
+   ),
    yellow:"Giallo · attenzione",
    red:title==="Diabete tipo 2"
     ?"Rosso · carico di carboidrati elevato"
@@ -254,7 +256,10 @@ function showProduct(p){
  }else if(portionCarbs<=5){
   diabetesLight={
    color:"green",
-   reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati.`
+   ...(alcohol!==null&&alcohol>0?{label:"Verde · pochi carboidrati"}:{}),
+   reason:alcohol!==null&&alcohol>0
+    ?`La porzione apporta ${fmt(portionCarbs)} di carboidrati. Il valore è contenuto, ma la valutazione non considera gli effetti dell'alcol sulla salute e sul controllo glicemico.`
+    :`La porzione apporta ${fmt(portionCarbs)} di carboidrati.`
   };
 
  }else if(portionCarbs<=15){
