@@ -59,6 +59,14 @@ function showProduct(p){
 l.push(isDrink
  ? "Per le bevande, considera soprattutto gli zuccheri per 100 ml e la quantità consumata. Gli zuccheri totali non indicano da soli se siano aggiunti."
  : "Per gli alimenti solidi, considera insieme zuccheri aggiunti (se dichiarati), grassi saturi, energia e grado di trasformazione.");
+ if(alcohol!==null && alcohol>0){
+ l.push(`Gradazione alcolica: ${fmt(alcohol,"% vol")}. La porzione scelta apporta circa ${fmt(alcoholGrams,"g")} di alcol puro.`);
+ l.push("In presenza di fegato grasso, è prudente evitare l'alcol o concordare con il medico indicazioni adatte alla propria situazione.");
+}else if(alcohol===0){
+ l.push("Il database riporta una gradazione alcolica pari a 0% vol.");
+}else if(isDrink){
+ l.push("Il contenuto di alcol non è disponibile nel database: verifica la gradazione riportata sulla confezione.");
+}
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
  const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
  $("warning").classList.toggle("hidden",missing<2);
