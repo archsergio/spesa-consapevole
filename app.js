@@ -115,7 +115,9 @@ function renderTrafficLights(diabetesLight,liverLight){
 
  const card=(title,result)=>{
   const labels={
-   green:"Verde · favorevole",
+   green:title==="Fegato grasso"
+    ?"Verde · criteri considerati favorevoli"
+    :"Verde · favorevole",
    yellow:"Giallo · attenzione",
    red:title==="Diabete tipo 2"
     ?"Rosso · carico di carboidrati elevato"
@@ -476,16 +478,16 @@ function showProduct(p){
 
  if(nova!==null){
   const novaDescriptions={
-   1:"alimenti non o minimamente trasformati",
-   2:"ingredienti culinari trasformati",
-   3:"alimenti trasformati",
-   4:"alimenti ultra-processati"
+    1:"alimenti non o minimamente trasformati",
+    2:"ingredienti culinari trasformati",
+    3:"alimenti trasformati",
+    4:"alimenti ultra-processati"
   };
 
   l.push(
-   `Classificazione NOVA riportata dal database: gruppo ${nova} su 4 (${novaDescriptions[nova]||"grado di trasformazione non identificato"}). La classificazione può mancare o essere imprecisa.`
+    `Classificazione NOVA riportata dal database: gruppo ${nova} su 4 (${novaDescriptions[nova]||"grado di trasformazione non identificato"}). La classificazione può mancare o essere imprecisa.`
   );
- }
+}
 
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
 
