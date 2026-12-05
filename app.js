@@ -1,3 +1,4 @@
+
 const $=id=>document.getElementById(id);
 let stream=null,timer=null,detector=null,product=null;
 
@@ -12,6 +13,7 @@ $("search").onclick=()=>findProduct($("barcode").value.trim());
 $("barcode").addEventListener("keydown",e=>{
  if(e.key==="Enter")findProduct($("barcode").value.trim());
 });
+
 $("portion").addEventListener("input",()=>{
  if(product)showProduct(product);
 });
@@ -28,6 +30,7 @@ async function startScan(){
   msg.textContent="Questo browser non supporta la scansione automatica. Inserisci il codice manualmente.";
   return;
  }
+
  try{
   detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
   stream=await navigator.mediaDevices.getUserMedia({
@@ -78,12 +81,10 @@ function stopScan(){
 function value(obj,keys){
  for(const k of keys){
   const v=obj?.[k];
-
   if(v!==undefined&&v!==null&&v!==""&&Number.isFinite(Number(v))){
    return Number(v);
   }
  }
-
  return null;
 }
 
@@ -96,6 +97,7 @@ function fmt(v,u="g"){
 function per(v,p){
  return v===null?null:v*p/100;
 }
+
 function esc(s){
  return String(s).replace(/[&<>"']/g,c=>({
   "&":"&amp;",
@@ -117,8 +119,12 @@ function renderTrafficLights(diabetesLight,liverLight){
    yellow:"Giallo · attenzione",
    red:"Rosso · da limitare"
   };
+
   return `<div class="traffic-card">
-   <div class="traffic-heading"><span class="traffic-dot ${result.color}" aria-hidden="true"></span><span>${title}</span></div>
+   <div class="traffic-heading">
+    <span class="traffic-dot ${result.color}" aria-hidden="true"></span>
+    <span>${title}</span>
+   </div>
    <p class="traffic-status">${labels[result.color]}</p>
    <p class="traffic-reason">${esc(result.reason)}</p>
   </div>`;
@@ -141,8 +147,9 @@ async function findProduct(code){
  $("search").disabled=true;
  $("search").textContent="Cerco…";
  $("result").classList.add("hidden");
+
  try{
-  const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,ingredients,ingredients_tags,ingredients_analysis_tags,additives_n,additives_tags,allergens,allergens_tags,traces,traces_tags,nova_group,categories_tags,quantity";
+  const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,ingredients,ingredients_tags,ingredients_analysis_tags,additives_n,additives_tags,allergens,allergens_tags,traces,traces_tags,nova_group,categories_tags,quantity";
 
   const r=await fetch(
    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`
@@ -151,6 +158,7 @@ async function findProduct(code){
   if(!r.ok)throw Error("Connessione non riuscita");
 
   const data=await r.json();
+
   if(data.status!==1||!data.product){
    throw Error("Prodotto non trovato");
   }
@@ -165,11 +173,13 @@ async function findProduct(code){
     ?"Prodotto non trovato nel database. Controlla il codice e riprova."
     :"Non riesco a recuperare il prodotto. Verifica la connessione."
   );
+
  }finally{
   $("search").disabled=false;
   $("search").textContent="Cerca";
  }
 }
+
 function showProduct(p){
  const n=p.nutriments||{};
  const portion=Math.max(1,Math.min(2000,Number($("portion").value)||100));
@@ -178,11 +188,21 @@ function showProduct(p){
  const sugars=value(n,["sugars_100g"]);
  const fiber=value(n,["fiber_100g"]);
  const sat=value(n,["saturated-fat_100g"]);
- const kcal=value(n,["energy-kcal_100g"]);
+
+ // Recupera le kcal direttamente oppure le calcola dai kJ.
+ const kcalDirect=value(n,["energy-kcal_100g"]);
+ const energyKj=value(n,["energy-kj_100g"]);
+ const kcal=kcalDirect!==null
+  ?kcalDirect
+  :energyKj!==null
+   ?energyKj/4.184
+   :null;
+
  const protein=value(n,["proteins_100g"]);
  const added=value(n,["added-sugars_100g"]);
  const nova=value(p,["nova_group"]);
  const alcohol=value(n,["alcohol_100g"]);
+
  const alcoholGrams=alcohol===null
   ?null
   :portion*alcohol/100*0.789;
@@ -190,6 +210,7 @@ function showProduct(p){
  $("name").textContent=p.product_name_it||p.product_name||"Prodotto senza nome";
  $("brand").textContent=[p.brands,p.quantity].filter(Boolean).join(" · ");
 
+ // Valori nutrizionali, compresa l'energia.
  const rows=[
   ["Carboidrati",carbs,"g"],
   ["di cui zuccheri",sugars,"g"],
@@ -198,6 +219,7 @@ function showProduct(p){
   ["Proteine",protein,"g"],
   ["Energia",kcal,"kcal"]
  ];
+
  $("metrics").innerHTML=rows.map(([name,v,u])=>
   `<div class="metric">
    <small>${name}</small>
@@ -206,32 +228,37 @@ function showProduct(p){
   </div>`
  ).join("");
 
-// Riconoscimento delle bevande, usato anche dai semafori.
-const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
-const isDrink=categories.some(x=>{
- const tag=String(x).toLowerCase().replace(/_/g,"-");
- if(tag.includes("plant-based-foods-and-beverages"))return false;
- return /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(tag);
-});
+ // Riconoscimento delle bevande, usato anche dai semafori.
+ const categories=Array.isArray(p.categories_tags)?p.categories_tags:[];
+
+ const isDrink=categories.some(x=>{
+  const tag=String(x).toLowerCase().replace(/_/g,"-");
+  if(tag.includes("plant-based-foods-and-beverages"))return false;
+  return /(beverage|drink|beer|lager|ale|wine|cider|spirit|vodka|whisky|whiskey|rum|gin|liqueur|sake)/i.test(tag);
+ });
 
  // Semaforo diabete: criterio principale, carboidrati totali della porzione.
  const portionCarbs=per(carbs,portion);
  let diabetesLight;
+
  if(portionCarbs===null){
   diabetesLight={
    color:"yellow",
    reason:"Carboidrati non disponibili: controlla l'etichetta prima di valutare il prodotto."
   };
+
  }else if(portionCarbs<=5){
   diabetesLight={
    color:"green",
    reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati.`
   };
+
  }else if(portionCarbs<=15){
   diabetesLight={
    color:"yellow",
    reason:`La porzione apporta ${fmt(portionCarbs)} di carboidrati: considera la quantità nel pasto.`
   };
+
  }else{
   diabetesLight={
    color:"red",
@@ -239,10 +266,11 @@ const isDrink=categories.some(x=>{
   };
  }
 
- // Semaforo fegato grasso: prima alcol e bevande, poi alimenti solidi.
+ // Semaforo fegato grasso.
+ // Le calorie vengono mostrate, ma non determinano da sole il colore.
  const portionAdded=per(added,portion);
  const portionSat=per(sat,portion);
- const portionKcal=per(kcal,portion);
+
  let liverLight;
 
  if(alcohol!==null&&alcohol>0){
@@ -250,34 +278,42 @@ const isDrink=categories.some(x=>{
    color:"red",
    reason:"Contiene alcol. In presenza di fegato grasso è un elemento da evitare o valutare con il medico."
   };
+
  }else if(isDrink&&alcohol===null){
   liverLight={
    color:"yellow",
    reason:"Gradazione alcolica non disponibile: verifica l'etichetta. Non è possibile considerarla certamente analcolica."
   };
+
  }else if(isDrink){
+
   if(portionAdded===null){
    liverLight={
     color:"yellow",
     reason:"Zuccheri aggiunti non disponibili: controlla l'etichetta e considera anche la quantità."
    };
+
   }else if(portionAdded>10){
    liverLight={
     color:"red",
     reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti.`
    };
+
   }else if(portionAdded>5){
    liverLight={
     color:"yellow",
     reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti.`
    };
+
   }else{
    liverLight={
     color:"green",
     reason:`La porzione contiene ${fmt(portionAdded)} di zuccheri aggiunti. Verifica comunque la quantità consumata.`
    };
   }
+
  }else{
+
   const solidRed=
    (portionAdded!==null&&portionAdded>10)||
    (portionSat!==null&&portionSat>5)||
@@ -286,36 +322,55 @@ const isDrink=categories.some(x=>{
   const solidYellow=
    portionAdded===null||
    portionSat===null||
-   portionKcal===null||
    nova===null||
    (portionAdded!==null&&portionAdded>5)||
    (portionSat!==null&&portionSat>1.5)||
-   (portionKcal!==null&&portionKcal>300)||
    nova===3;
 
   if(solidRed){
    const reasons=[];
-   if(portionAdded!==null&&portionAdded>10)reasons.push("zuccheri aggiunti oltre 10 g");
-   if(portionSat!==null&&portionSat>5)reasons.push("grassi saturi oltre 5 g");
-   if(nova===4)reasons.push("classificazione NOVA 4");
+
+   if(portionAdded!==null&&portionAdded>10){
+    reasons.push("zuccheri aggiunti oltre 10 g");
+   }
+   if(portionSat!==null&&portionSat>5){
+    reasons.push("grassi saturi oltre 5 g");
+   }
+   if(nova===4){
+    reasons.push("classificazione NOVA 4");
+   }
+
    liverLight={
     color:"red",
     reason:`Elemento critico: ${reasons.join(", ")} nella valutazione della porzione.`
    };
+
   }else if(solidYellow){
    const reasons=[];
-   if(portionAdded===null)reasons.push("zuccheri aggiunti non disponibili");
-   else if(portionAdded>5)reasons.push("zuccheri aggiunti oltre 5 g");
-   if(portionSat===null)reasons.push("grassi saturi non disponibili");
-   else if(portionSat>1.5)reasons.push("grassi saturi oltre 1,5 g");
-   if(portionKcal===null)reasons.push("calorie non disponibili");
-   else if(portionKcal>300)reasons.push("oltre 300 kcal");
-   if(nova===null)reasons.push("NOVA non disponibile");
-   else if(nova===3)reasons.push("prodotto NOVA 3");
+
+   if(portionAdded===null){
+    reasons.push("zuccheri aggiunti non disponibili");
+   }else if(portionAdded>5){
+    reasons.push("zuccheri aggiunti oltre 5 g");
+   }
+
+   if(portionSat===null){
+    reasons.push("grassi saturi non disponibili");
+   }else if(portionSat>1.5){
+    reasons.push("grassi saturi oltre 1,5 g");
+   }
+
+   if(nova===null){
+    reasons.push("NOVA non disponibile");
+   }else if(nova===3){
+    reasons.push("prodotto NOVA 3");
+   }
+
    liverLight={
     color:"yellow",
     reason:`Da valutare: ${reasons.join("; ")}.`
    };
+
   }else{
    liverLight={
     color:"green",
@@ -326,8 +381,9 @@ const isDrink=categories.some(x=>{
 
  renderTrafficLights(diabetesLight,liverLight);
 
- // Valutazione per il diabete tipo 2
+ // Valutazione per il diabete tipo 2.
  let d=[];
+
  d.push(carbs===null
   ?"Carboidrati totali non disponibili: controlla la tabella nutrizionale sulla confezione."
   :`La porzione scelta apporta ${fmt(per(carbs,portion))} di carboidrati totali. È il dato principale da considerare per stimare l'apporto di carboidrati del pasto.`
@@ -336,6 +392,7 @@ const isDrink=categories.some(x=>{
  if(sugars!==null){
   d.push(`Di questi, ${fmt(per(sugars,portion))} sono zuccheri. Sono già inclusi nei carboidrati totali: non sommarli una seconda volta.`);
  }
+
  d.push(fiber===null
   ?"Il dato sulle fibre non è disponibile."
   :`La porzione apporta ${fmt(per(fiber,portion))} di fibre. In generale è utile privilegiare fonti di carboidrati ricche di fibre e poco trasformate.`
@@ -345,16 +402,14 @@ const isDrink=categories.some(x=>{
 
  $("diabetes").innerHTML=d.map(x=>`<p>${esc(x)}</p>`).join("");
 
- // Valutazione per il fegato grasso
+ // Valutazione per il fegato grasso.
  let l=[];
 
  if(alcohol!==null&&alcohol>0){
 
   l.push(`Gradazione alcolica: ${fmt(alcohol,"% vol")}.`);
-
   l.push(`La porzione scelta apporta circa ${fmt(alcoholGrams,"g")} di alcol puro.`);
   l.push("L'alcol è un elemento da considerare con particolare attenzione in presenza di fegato grasso. L'assenza di zuccheri non rende questa bevanda priva di rischi.");
-
   l.push("L'opportunità di consumare alcol va valutata con il medico, in base alla propria situazione.");
 
   if(kcal!==null){
@@ -364,6 +419,7 @@ const isDrink=categories.some(x=>{
  }else if(alcohol===0){
 
   l.push("Il database riporta una gradazione alcolica pari a 0% vol.");
+
   if(sugars!==null){
    l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
   }
@@ -377,6 +433,7 @@ const isDrink=categories.some(x=>{
   if(kcal!==null){
    l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
   }
+
   l.push("Per le bevande analcoliche, considera soprattutto zuccheri, calorie e quantità consumata.");
 
  }else if(isDrink){
@@ -390,6 +447,7 @@ const isDrink=categories.some(x=>{
   if(kcal!==null){
    l.push(`Energia: ${fmt(per(kcal,portion),"kcal")} nella porzione.`);
   }
+
   l.push("Non considerare una bevanda priva di dati sull'alcol come certamente analcolica.");
 
  }else{
@@ -402,6 +460,7 @@ const isDrink=categories.some(x=>{
   if(sugars!==null){
    l.push(`Zuccheri totali: ${fmt(per(sugars,portion))} nella porzione.`);
   }
+
   if(sat!==null){
    l.push(`Grassi saturi: ${fmt(per(sat,portion))} nella porzione.`);
   }
@@ -412,25 +471,66 @@ const isDrink=categories.some(x=>{
 
   l.push("Per gli alimenti solidi, considera insieme zuccheri aggiunti (se dichiarati), grassi saturi, energia e grado di trasformazione.");
  }
+
  if(nova!==null){
   l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
  }
 
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
 
- // Avviso sui dati nutrizionali mancanti
+ // Avviso sui dati nutrizionali mancanti.
  const missing=[carbs,sugars,fiber,sat,kcal].filter(x=>x===null).length;
 
  $("warning").classList.toggle("hidden",missing<2);
  $("warning").textContent="Mancano diversi dati nutrizionali: le informazioni non bastano per valutare bene il prodotto. Verifica l'etichetta sulla confezione.";
 
- // Ingredienti e informazioni aggiuntive
- const ingredientTextRaw=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
+ // Ingredienti e informazioni aggiuntive.
+ const ingredientTextOriginal=
+  p.ingredients_text_it||
+  p.ingredients_text_de||
+  p.ingredients_text||
+  "Ingredienti non disponibili nel database.";
 
- // Testo normalizzato per i controlli: rimuove i trattini bassi usati da Open Food Facts
- const ingredientTextForChecks=ingredientTextRaw.replace(/_/g," ");
- // Formattazione degli ingredienti evidenziati da Open Food Facts
- const ingredientTextHtml=esc(ingredientTextRaw).replace(
+ let ingredientTextDisplay=ingredientTextOriginal;
+ let translatedIngredients=false;
+
+ // Traduzioni riconosciute dal tedesco all'italiano.
+ // Il testo originale viene comunque conservato e mostrato.
+ if(!p.ingredients_text_it){
+  const germanTranslations=[
+   [/\bHartweizengrieß\b/gi,"semola di grano duro"],
+   [/\bWasser\b/gi,"acqua"],
+   [/\bWeizenmehl\b/gi,"farina di frumento"],
+   [/\bRoggenmehl\b/gi,"farina di segale"],
+   [/\bGerstenmalz\b/gi,"malto d'orzo"],
+   [/\bSonnenblumenöl\b/gi,"olio di girasole"],
+   [/\bOlivenöl\b/gi,"olio d'oliva"],
+   [/\bZucker\b/gi,"zucchero"],
+   [/\bSalz\b/gi,"sale"],
+   [/\bKochsalz\b/gi,"sale"],
+   [/\bHefe\b/gi,"lievito"],
+   [/\bEier\b/gi,"uova"],
+   [/\bVollei\b/gi,"uova intere"],
+   [/\bMilch\b/gi,"latte"],
+   [/\bButter\b/gi,"burro"],
+   [/\bKakao\b/gi,"cacao"],
+   [/\bMais\b/gi,"mais"],
+   [/\bHafer\b/gi,"avena"],
+   [/\bDinkel\b/gi,"farro"],
+   [/\bRoggen\b/gi,"segale"]
+  ];
+
+  for(const [pattern,replacement] of germanTranslations){
+   if(pattern.test(ingredientTextDisplay)){
+    ingredientTextDisplay=ingredientTextDisplay.replace(pattern,replacement);
+    translatedIngredients=true;
+   }
+  }
+ }
+
+ const ingredientTextForChecks=ingredientTextDisplay.replace(/_/g," ");
+
+ const ingredientTextHtml=esc(ingredientTextDisplay).replace(
   /_([^_]+)_/g,
   "<strong>$1</strong>"
  );
@@ -439,22 +539,30 @@ const isDrink=categories.some(x=>{
  const allergens=Array.isArray(p.allergens_tags)?p.allergens_tags:[];
  const traces=Array.isArray(p.traces_tags)?p.traces_tags:[];
  const analysis=Array.isArray(p.ingredients_analysis_tags)?p.ingredients_analysis_tags:[];
+
  let ingredientHtml=
   `<p><strong>Ingredienti riportati da Open Food Facts</strong></p><p>${ingredientTextHtml}</p>`;
+
+ if(translatedIngredients){
+  ingredientHtml+=`<p><em>Traduzione orientativa automatica. Testo originale del database: ${esc(ingredientTextOriginal)}</em></p>`;
+ }
 
  if(p.additives_n!==undefined&&p.additives_n!==null&&p.additives_n!==""){
   ingredientHtml+=`<p><strong>Numero di additivi registrati:</strong> ${Number(p.additives_n)}</p>`;
  }
+
  if(additives.length){
   const codes=additives.map(x=>String(x).split(":").pop().toUpperCase());
   ingredientHtml+=`<p><strong>Additivi individuati nel database:</strong> ${esc(codes.join(", "))}</p>`;
+
  }else if(p.additives_n!==undefined&&p.additives_n!==null&&Number(p.additives_n)===0){
   ingredientHtml+="<p>Il database non segnala additivi.</p>";
+
  }else{
   ingredientHtml+="<p>Informazioni sugli additivi non disponibili.</p>";
  }
 
- // Allergeni previsti dalla normativa europea
+ // Allergeni previsti dalla normativa europea.
  const euAllergenNames={
   "gluten":"cereali contenenti glutine",
   "wheat":"cereali contenenti glutine (grano)",
@@ -491,7 +599,8 @@ const isDrink=categories.some(x=>{
   "lupin":"lupini",
   "molluscs":"molluschi"
  };
- // Altre sostanze registrate nel database
+
+ // Altre sostanze registrate nel database.
  const otherNames={
   "corn":"granturco",
   "maize":"granturco"
@@ -513,6 +622,7 @@ const isDrink=categories.some(x=>{
 
  allergens.forEach(tag=>{
   const key=cleanTag(tag);
+
   if(euAllergenNames[key]){
    euAllergens.push(displayTag(tag));
   }else{
@@ -529,18 +639,20 @@ const isDrink=categories.some(x=>{
   ingredientHtml+="<p><strong>Allergeni UE registrati da Open Food Facts:</strong> nessun dato registrato.</p>";
  }
 
- // Esclude le sostanze già presenti nell'elenco degli ingredienti
+ // Esclude le sostanze già presenti nell'elenco degli ingredienti.
  const otherNotAlreadyListed=uniqueOther.filter(name=>{
   if(name==="granturco"){
    return !/\b(granturco|mais|corn|maize)\b/i.test(ingredientTextForChecks);
   }
   return true;
  });
+
  if(otherNotAlreadyListed.length){
   ingredientHtml+=`<p><strong>Altre sostanze segnalate dal database, non comprese tra i 14 gruppi di allergeni UE:</strong> ${esc(otherNotAlreadyListed.join(", "))}</p>`;
  }else{
   ingredientHtml+="<p><strong>Altre sostanze segnalate dal database:</strong> nessun'altra sostanza da segnalare.</p>";
  }
+
  if(traces.length){
   const traceNames=[...new Set(traces.map(displayTag))];
   ingredientHtml+=`<p><strong>Possibili tracce registrate:</strong> ${esc(traceNames.join(", "))}</p>`;
@@ -548,13 +660,14 @@ const isDrink=categories.some(x=>{
   ingredientHtml+="<p><strong>Possibili tracce:</strong> informazione non disponibile nel database.</p>";
  }
 
- // Chiarimento sulla presenza dell'orzo
+ // Chiarimento sulla presenza dell'orzo.
  if(/\b(orzo|barley)\b/i.test(ingredientTextForChecks)){
   ingredientHtml+="<p><strong>Nota sul glutine:</strong> nell'elenco degli ingredienti compare l'orzo, sotto forma di malto d'orzo o altro ingrediente. L'orzo è un cereale che contiene glutine. La normativa UE lo comprende nella categoria dei cereali contenenti glutine: non è necessario che sull'etichetta compaia anche questa espressione come dicitura separata.</p>";
  }
+
  ingredientHtml+="<p><em>Le informazioni sugli allergeni e sulle tracce provengono da Open Food Facts e non equivalgono necessariamente alle diciture riportate sulla confezione. Il database può contenere dati incompleti o non aggiornati. Per verificare gli allergeni effettivamente dichiarati, controlla sempre l'etichetta del prodotto.</em></p>";
 
- // Analisi aggiuntive degli ingredienti
+ // Analisi aggiuntive degli ingredienti.
  const analysisNames={
   "en:palm-oil-free":"Il database segnala che il prodotto non contiene olio di palma.",
   "en:vegan":"Il database classifica il prodotto come vegano.",
@@ -564,6 +677,7 @@ const isDrink=categories.some(x=>{
   "en:non-vegan":"Il database non classifica il prodotto come vegano.",
   "en:non-vegetarian":"Il database non classifica il prodotto come vegetariano."
  };
+
  const analysisTexts=analysis.map(tag=>analysisNames[tag]).filter(Boolean);
 
  if(analysisTexts.length){
@@ -572,9 +686,10 @@ const isDrink=categories.some(x=>{
 
  $("ingredients").innerHTML=ingredientHtml;
 
- // Visualizzazione dei risultati
+ // Visualizzazione dei risultati.
  $("result").classList.remove("hidden");
  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+
  $("nova").textContent=nova===null
   ?"Classificazione NOVA non disponibile."
   :`Gruppo NOVA: ${nova}/4.`;
