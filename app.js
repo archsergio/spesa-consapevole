@@ -310,6 +310,9 @@ function showProduct(p){
  // Ingredienti e informazioni aggiuntive
  const ingredientTextRaw=p.ingredients_text_it||p.ingredients_text||"Ingredienti non disponibili nel database.";
 
+ // Testo normalizzato per i controlli: rimuove i trattini bassi usati da Open Food Facts
+ const ingredientTextForChecks=ingredientTextRaw.replace(/_/g," ");
+
  // Formattazione degli ingredienti evidenziati da Open Food Facts
  const ingredientTextHtml=esc(ingredientTextRaw).replace(
   /_([^_]+)_/g,
@@ -417,7 +420,7 @@ function showProduct(p){
  // Esclude le sostanze già presenti nell'elenco degli ingredienti
  const otherNotAlreadyListed=uniqueOther.filter(name=>{
   if(name==="granturco"){
-   return !/\b(granturco|mais|corn|maize)\b/i.test(ingredientTextRaw);
+   return !/\b(granturco|mais|corn|maize)\b/i.test(ingredientTextForChecks);
   }
   return true;
  });
@@ -436,7 +439,7 @@ function showProduct(p){
  }
 
  // Chiarimento sulla presenza dell'orzo
- if(/\b(orzo|barley)\b/i.test(ingredientTextRaw)){
+ if(/\b(orzo|barley)\b/i.test(ingredientTextForChecks)){
   ingredientHtml+="<p><strong>Nota sul glutine:</strong> nell'elenco degli ingredienti compare l'orzo, sotto forma di malto d'orzo o altro ingrediente. L'orzo è un cereale che contiene glutine. La normativa UE lo comprende nella categoria dei cereali contenenti glutine: non è necessario che sull'etichetta compaia anche questa espressione come dicitura separata.</p>";
  }
 
