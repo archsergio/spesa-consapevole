@@ -475,8 +475,17 @@ function showProduct(p){
  }
 
  if(nova!==null){
-  l.push(`Classificazione NOVA riportata dal database: gruppo ${nova} su 4. Il gruppo 4 indica alimenti ultra-processati; la classificazione può mancare o essere imprecisa.`);
- }
+  const novaDescriptions={
+    1:"alimenti non o minimamente trasformati",
+    2:"ingredienti culinari trasformati",
+    3:"alimenti trasformati",
+    4:"alimenti ultra-processati"
+  };
+
+  l.push(
+    `Classificazione NOVA riportata dal database: gruppo ${nova} su 4 (${novaDescriptions[nova]||"grado di trasformazione non identificato"}). La classificazione può mancare o essere imprecisa.`
+  );
+}
 
  $("liver").innerHTML=l.map(x=>`<p>${esc(x)}</p>`).join("");
 
@@ -692,7 +701,5 @@ function showProduct(p){
  $("result").classList.remove("hidden");
  $("result").scrollIntoView({behavior:"smooth",block:"start"});
 
- $("nova").textContent=nova===null
-  ?"Classificazione NOVA non disponibile."
-  :`Gruppo NOVA: ${nova}/4.`;
+ $("nova").textContent="";
 }
