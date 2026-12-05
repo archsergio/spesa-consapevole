@@ -125,7 +125,7 @@ async function findProduct(code){
  $("result").classList.add("hidden");
 
  try{
-  const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,nova_group,categories_tags,quantity";
+  const fields="product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,ingredients,ingredients_tags,ingredients_analysis_tags,additives_n,additives_tags,allergens,allergens_tags,traces,traces_tags,nova_group,categories_tags,quantity";
 
   const r=await fetch(
    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`
