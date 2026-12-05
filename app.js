@@ -1,34 +1,6 @@
 const $=id=>document.getElementById(id);
 let stream=null,timer=null,detector=null,product=null;
 
-// Stile dei due semafori: viene aggiunto una sola volta alla pagina.
-(function setupTrafficLights(){
- if(document.getElementById("trafficLightStyles"))return;
-
- const style=document.createElement("style");
- style.id="trafficLightStyles";
- style.textContent=`
-  #trafficLights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
-  .traffic-card{border:1px solid #dce7e1;border-radius:12px;padding:12px;background:#fff;min-width:0}
-  .traffic-heading{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:7px}
-  .traffic-dot{width:17px;height:17px;min-width:17px;border-radius:50%;display:inline-block;border:2px solid #ffffff;box-shadow:0 0 0 1px #aab8b0}
-  .traffic-dot.green{background:#239653}
-  .traffic-dot.yellow{background:#e5ad20}
-  .traffic-dot.red{background:#d94343}
-  .traffic-status{font-size:.92rem;font-weight:700;margin:0 0 5px}
-  .traffic-reason{font-size:.84rem;line-height:1.35;color:#52645b;margin:0}
-  .traffic-note{grid-column:1/-1;font-size:.78rem;line-height:1.4;color:#63736b;margin:0}
-  @media(max-width:430px){#trafficLights{grid-template-columns:1fr}}
- `;
- document.head.appendChild(style);
-
- const container=document.createElement("div");
- container.id="trafficLights";
- container.setAttribute("aria-live","polite");
- const brand=$("brand");
- if(brand)brand.insertAdjacentElement("afterend",container);
-})();
-
 if("serviceWorker"in navigator){
  addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 }
