@@ -72,48 +72,64 @@
     }[char]));
   }
 
-  // Formatta i testi anche quando Open Food Facts restituisce
-  // le informazioni consecutive, senza separazioni tra paragrafi.
+  // Separa correttamente i paragrafi anche quando il testo salvato
+  // contiene una sola interruzione di riga o nessuna separazione.
   function formatCell(value) {
     let raw = String(value ?? "").trim();
 
     if (!raw) return "Non disponibile";
 
-    // Uniforma le interruzioni di riga.
-    raw = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    raw = raw
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .replace(/\u00a0/g, " ");
 
-    // Conserva i paragrafi già presenti e normalizza il testo
-    // all'interno di ciascun paragrafo.
+    // Ogni interruzione di riga diventa un separatore di paragrafo.
     let paragraphs = raw
-      .split(/\n\s*\n/)
+      .split(/\n+/)
       .map(part => part.replace(/\s+/g, " ").trim())
       .filter(Boolean);
 
-    // Se il testo è arrivato tutto attaccato, riconosce
-    // l'inizio delle diverse informazioni e crea nuovi paragrafi.
+    // Se il testo è stato salvato senza interruzioni,
+    // riconosce le frasi che iniziano dopo un punto.
+    paragraphs = paragraphs.flatMap(paragraph =>
+      paragraph.split(/(?<=[.!?])\s*(?=[A-ZÀ-Ú])/u)
+        .map(part => part.trim())
+        .filter(Boolean)
+    );
+
+    // Riconosce anche le intestazioni informative quando
+    // il database le ha concatenate al testo precedente.
     const paragraphStarts = [
       /Di questi,/gi,
       /La porzione apporta/gi,
       /La risposta glicemica/gi,
-
+      /Zuccheri aggiunti dichiarati:/gi,
       /Zuccheri totali:/gi,
       /Grassi saturi:/gi,
       /Energia:/gi,
       /Per gli alimenti solidi,/gi,
+      /Per le bevande analcoliche,/gi,
       /Classificazione NOVA/gi,
-
+      /Gradazione alcolica:/gi,
+      /Il contenuto di alcol/gi,
       /Numero di additivi registrati:/gi,
       /Il database non segnala/gi,
+      /Informazioni sugli additivi/gi,
+      /Additivi individuati nel database:/gi,
+      /Ingredienti riportati da Open Food Facts/gi,
       /Allergeni UE registrati/gi,
       /Altre sostanze segnalate/gi,
       /Possibili tracce registrate:/gi,
+      /Possibili tracce:/gi,
       /Le informazioni sugli allergeni/gi,
       /Nota sul glutine:/gi,
       /Analisi degli ingredienti:/gi,
       /Il database segnala/gi,
       /Il database classifica/gi,
       /La classificazione vegana/gi,
-      /La classificazione vegetariana/gi
+      /La classificazione vegetariana/gi,
+      /Traduzione automatica parziale/gi
     ];
 
     paragraphs = paragraphs.flatMap(paragraph => {
@@ -121,11 +137,7 @@
 
       for (const pattern of paragraphStarts) {
         parts = parts.flatMap(part => {
-          const flags = pattern.flags.includes("g")
-            ? pattern.flags
-            : pattern.flags + "g";
-
-          const regex = new RegExp(pattern.source, flags);
+          const regex = new RegExp(pattern.source, pattern.flags);
           const matches = [...part.matchAll(regex)];
 
           if (matches.length === 0) return [part];
