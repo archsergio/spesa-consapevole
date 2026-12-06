@@ -381,62 +381,31 @@
     renderArchive();
   }
 
-  // Ricava il livello della valutazione già memorizzata.
-  // Verde = favorevole, giallo = intermedio, rosso = da limitare.
-  
-function getAssessment(value) {
-  const text = String(value || "");
+  // Legge il livello della valutazione già memorizzata.
+  function getAssessment(value) {
+    const text = String(value || "");
 
-  // Cerca la riga che contiene il giudizio colorato,
-  // anche quando il testo inizia con il nome della patologia.
-  const lines = text
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean);
+    const lines = text
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(Boolean);
 
-  const labelLine = lines.find(line =>
-    /\bverde\b|\bgiallo\b|\brosso\b/i.test(line)
-  );
+    const labelLine = lines.find(line =>
+      /\bverde\b|\bgiallo\b|\brosso\b/i.test(line)
+    );
 
-  const label = (labelLine || text).toLowerCase();
+    const label = (labelLine || text).toLowerCase();
 
-  if (/\bverde\b/.test(label)) {
-    return {
-      level: 3,
-      label: "Favorevole",
-      color: "#176b45",
-      background: "#e5f4eb"
-    };
-  }
+    if (/\bverde\b/.test(label)) {
+      return {
+        level: 3,
+        label: "Favorevole",
+        color: "#176b45",
+        background: "#e5f4eb"
+      };
+    }
 
-  if (/\bgiallo\b/.test(label)) {
-    return {
-      level: 2,
-      label: "Intermedio",
-      color: "#8a6100",
-      background: "#fff3d3"
-    };
-  }
-
-  if (/\brosso\b/.test(label)) {
-    return {
-      level: 1,
-      label: "Da limitare",
-      color: "#a52b2b",
-      background: "#fde9e7"
-    };
-  }
-
-  return {
-    level: 0,
-    label: "Non valutato",
-    color: "#59645e",
-    background: "#edf0ee"
-  };
-}
-
-
-    if (/giallo|intermedio|moderato/.test(firstLine)) {
+    if (/\bgiallo\b/.test(label)) {
       return {
         level: 2,
         label: "Intermedio",
@@ -445,7 +414,7 @@ function getAssessment(value) {
       };
     }
 
-    if (/rosso|limitare|sfavorevole|evitare/.test(firstLine)) {
+    if (/\brosso\b/.test(label)) {
       return {
         level: 1,
         label: "Da limitare",
@@ -480,8 +449,7 @@ function getAssessment(value) {
     `;
   }
 
-  // Stabilisce se un prodotto è almeno altrettanto favorevole
-  // su entrambe le condizioni e migliore in almeno una.
+  // Confronta le due condizioni senza sommare i colori.
   function getOverallComparison(a, b) {
     const aDiabetes = getAssessment(a.diabetes).level;
     const bDiabetes = getAssessment(b.diabetes).level;
