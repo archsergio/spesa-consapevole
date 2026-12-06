@@ -710,3 +710,83 @@ function showProduct(p){
 
  $("nova").textContent="";
 }
+// Funzioni utilizzate dall'archivio per conservare e ricalcolare
+// i dati originali dei prodotti senza duplicare le formule.
+
+window.getCurrentProductSourceData = function () {
+  if (!product) return null;
+  return JSON.parse(JSON.stringify(product));
+};
+
+window.fetchProductSourceData = async function (barcode) {
+  const code = String(barcode || "").replace(/\s/g, "");
+
+  if (!/^\d{8,14}$/.test(code)) {
+    throw new Error("Il codice a barre non è disponibile o non è valido.");
+  }
+
+  const fields = "product_name,product_name_it,brands,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,ingredients,ingredients_tags,ingredients_analysis_tags,additives_n,additives_tags,allergens,allergens_tags,traces,traces_tags,nova_group,categories_tags,quantity";
+
+  const response = await fetch(
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`
+  );
+
+  if (!response.ok) {
+    throw new Error("Non riesco a recuperare i dati del prodotto.");
+  }
+
+  const data = await response.json();
+
+  if (data.status !== 1 || !data.product) {
+    throw new Error("Prodotto non trovato su Open Food Facts.");
+  }
+
+  return data.product;
+};
+
+window.evaluateProductForArchive = function (sourceData, portion) {
+  if (!sourceData) {
+    throw new Error("Mancano i dati originali del prodotto.");
+  }
+
+  const result = $("result");
+
+  const previousHtml = result.innerHTML;
+  const previousHidden = result.classList.contains("hidden");
+  const previousPortion = $("portion").value;
+  const previousScrollIntoView = result.scrollIntoView;
+
+  try {
+    // Evita che il ricalcolo sposti la pagina.
+    result.scrollIntoView = function () {};
+
+    $("portion").value = String(portion);
+    showProduct(sourceData);
+
+    const metrics = [...document.querySelectorAll("#metrics .metric")].map(item => {
+      const small = item.querySelectorAll("small");
+      const bold = item.querySelector("b");
+
+      return {
+        name: small[0]?.textContent.trim() || "",
+        portionValue: bold?.textContent.trim() || "",
+        detail: small[1]?.textContent.trim() || ""
+      };
+    });
+
+    return {
+      metrics,
+      trafficLights: $("trafficLights")?.innerText || "",
+      diabetes: $("diabetes")?.innerText || "",
+      liver: $("liver")?.innerText || "",
+      ingredients: $("ingredients")?.innerText || ""
+    };
+
+  } finally {
+    // Ripristina la scheda che l'utente stava eventualmente consultando.
+    result.innerHTML = previousHtml;
+    $("portion").value = previousPortion;
+    result.classList.toggle("hidden", previousHidden);
+    result.scrollIntoView = previousScrollIntoView;
+  }
+};
