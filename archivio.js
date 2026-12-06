@@ -1,4 +1,3 @@
-
 "use strict";
 
 (() => {
@@ -74,6 +73,7 @@
 
   function dateLabel(value) {
     const date = new Date(value);
+
     return Number.isNaN(date.getTime())
       ? "Data non disponibile"
       : date.toLocaleDateString("it-IT");
@@ -117,7 +117,10 @@
       trafficLights: $("trafficLights")?.innerText || "",
       diabetes: $("diabetes")?.innerText || "",
       liver: $("liver")?.innerText || "",
-      ingredients: $("ingredients")?.innerText || ""
+      ingredients: $("ingredients")?.innerText || "",
+      sourceData: window.getCurrentProductSourceData
+        ? window.getCurrentProductSourceData()
+        : null
     };
   }
 
@@ -132,10 +135,94 @@
     try {
       const record = getCurrentSnapshot();
       await saveRecord(record);
+
       message.textContent = "Prodotto salvato nell'archivio.";
       await refreshArchive();
+
     } catch (error) {
-      message.textContent = error.message || "Non è stato possibile salvare il prodotto.";
+      message.textContent =
+        error.message || "Non è stato possibile salvare il prodotto.";
+    }
+  }
+
+  async function editPortion(id) {
+    const record = records.find(item => item.id === id);
+
+    if (!record) return;
+
+    const answer = prompt(
+      `Inserisci la nuova porzione per "${record.name}" in grammi o ml:`,
+      record.portion || "100"
+    );
+
+    if (answer === null) return;
+
+    const portion = Number(String(answer).replace(",", "."));
+
+    if (!Number.isFinite(portion) || portion < 1 || portion > 2000) {
+      alert("Inserisci una quantità compresa tra 1 e 2000 grammi o ml.");
+      return;
+    }
+
+    const button = document.querySelector(`[data-edit="${CSS.escape(id)}"]`);
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Aggiorno…";
+    }
+
+    try {
+      let sourceData = record.sourceData;
+
+      // I prodotti salvati prima di questa modifica non hanno
+      // i dati originali: li recuperiamo tramite codice a barre.
+      if (!sourceData) {
+        if (!record.barcode) {
+          throw new Error(
+            "Questo prodotto non contiene i dati originali e non ha un codice a barre valido. Cerca nuovamente il prodotto per poterlo aggiornare."
+          );
+        }
+
+        if (typeof window.fetchProductSourceData !== "function") {
+          throw new Error("Funzione di aggiornamento non disponibile.");
+        }
+
+        sourceData = await window.fetchProductSourceData(record.barcode);
+      }
+
+      if (typeof window.evaluateProductForArchive !== "function") {
+        throw new Error("Funzione di ricalcolo non disponibile.");
+      }
+
+      const evaluation = window.evaluateProductForArchive(
+        sourceData,
+        portion
+      );
+
+      const updatedRecord = {
+        ...record,
+        portion: String(portion),
+        metrics: evaluation.metrics,
+        trafficLights: evaluation.trafficLights,
+        diabetes: evaluation.diabetes,
+        liver: evaluation.liver,
+        ingredients: evaluation.ingredients,
+        sourceData
+      };
+
+      await saveRecord(updatedRecord);
+      await refreshArchive();
+
+      $("archiveMessage").textContent =
+        `Porzione aggiornata per "${record.name}". Valori e valutazioni sono stati ricalcolati.`;
+
+    } catch (error) {
+      alert(error.message || "Non è stato possibile aggiornare la porzione.");
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Modifica porzione";
+      }
     }
   }
 
@@ -178,7 +265,8 @@
     const filtered = getFilteredRecords();
 
     if (!filtered.length) {
-      container.innerHTML = '<p class="muted">Nessun prodotto trovato nell’archivio.</p>';
+      container.innerHTML =
+        '<p class="muted">Nessun prodotto trovato nell’archivio.</p>';
       return;
     }
 
@@ -196,12 +284,21 @@
               <small>${escapeHtml(record.brand)}</small>
               <small>Supermercato: ${escapeHtml(record.supermarket)}</small>
               <small>Salvato il ${dateLabel(record.savedAt)}</small>
+              <small>Porzione: ${escapeHtml(record.portion || "100")} g/ml</small>
               ${record.barcode
                 ? `<small>Codice: ${escapeHtml(record.barcode)}</small>`
                 : ""}
             </span>
           </label>
-          <button type="button" class="secondary archive-delete"
+
+          <button type="button"
+            class="secondary archive-edit"
+            data-edit="${escapeHtml(record.id)}">
+            Modifica porzione
+          </button>
+
+          <button type="button"
+            class="secondary archive-delete"
             data-delete="${escapeHtml(record.id)}">
             Elimina
           </button>
@@ -222,6 +319,12 @@
       });
     });
 
+    container.querySelectorAll("[data-edit]").forEach(button => {
+      button.addEventListener("click", () => {
+        editPortion(button.dataset.edit);
+      });
+    });
+
     container.querySelectorAll("[data-delete]").forEach(button => {
       button.addEventListener("click", async () => {
         const id = button.dataset.delete;
@@ -232,9 +335,12 @@
           await deleteRecord(id);
           selectedIds.delete(id);
           await refreshArchive();
+
           $("archiveMessage").textContent = "Prodotto eliminato.";
+
         } catch {
-          $("archiveMessage").textContent = "Errore durante l'eliminazione.";
+          $("archiveMessage").textContent =
+            "Errore durante l'eliminazione.";
         }
       });
     });
@@ -444,7 +550,14 @@
       db = await openDatabase();
       await refreshArchive();
 
-      $("saveProduct").addEventListener("click", saveCurrentProduct);
+      // Gestione del salvataggio con delegazione:
+      // resta attiva anche se la scheda del prodotto viene aggiornata.
+      document.addEventListener("click", event => {
+        if (event.target.closest("#saveProduct")) {
+          saveCurrentProduct();
+        }
+      });
+
       $("archiveSearch").addEventListener("input", renderArchive);
       $("storeFilter").addEventListener("change", renderArchive);
       $("compareButton").addEventListener("click", renderComparison);
