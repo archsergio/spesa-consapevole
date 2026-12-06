@@ -381,41 +381,82 @@
     renderArchive();
   }
 
-  // Legge il giudizio dalla sezione corretta di trafficLights.
+  // Cerca il giudizio associato alla condizione richiesta,
+  // senza dipendere dalle interruzioni di riga di innerText.
   function getAssessment(record, condition) {
-    const lines = String(record?.trafficLights || "")
-      .split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(Boolean);
+    const neutral = {
+      level: 0,
+      label: "Non valutato",
+      color: "#59645e",
+      background: "#edf0ee"
+    };
 
-    const conditionIndex = lines.findIndex(
-      line => line.toLowerCase() === condition.toLowerCase()
-    );
+    const headings = [
+      "Diabete tipo 2",
+      "Fegato grasso",
+      "Indicatori orientativi"
+    ];
 
-    if (conditionIndex === -1) {
-      return {
-        level: 0,
-        label: "Non valutato",
-        color: "#59645e",
-        background: "#edf0ee"
-      };
+    const normalize = value => String(value || "")
+      .replace(/\u00a0/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const text = normalize(record?.trafficLights);
+
+    if (!text) return neutral;
+
+    const escapeRegExp = value =>
+      value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    function findHeading(source, heading) {
+      const flexibleHeading = escapeRegExp(heading)
+        .replace(/\\ /g, "\\s+");
+
+      const pattern = new RegExp(
+        "(^|[^a-zà-ù])(" + flexibleHeading + ")(?=$|[^a-zà-ù])",
+        "i"
+      );
+
+      return pattern.exec(source);
     }
 
-    const nextSection = lines.findIndex((line, index) =>
-      index > conditionIndex &&
-      /^(diabete tipo 2|fegato grasso|indicatori orientativi)/i.test(line)
+    const requestedHeading = headings.find(
+      heading => heading.toLocaleLowerCase("it-IT") ===
+        condition.toLocaleLowerCase("it-IT")
     );
 
-    const section = lines.slice(
-      conditionIndex + 1,
-      nextSection === -1 ? undefined : nextSection
-    );
+    if (!requestedHeading) return neutral;
 
-    const judgment = section.find(line =>
-      /\b(verde|giallo|rosso)\b/i.test(line)
-    ) || "";
+    const headingMatch = findHeading(text, requestedHeading);
 
-    if (/\bverde\b/i.test(judgment)) {
+    if (!headingMatch) return neutral;
+
+    const sectionStart =
+      headingMatch.index + headingMatch[0].length;
+
+    const remainingText = text.slice(sectionStart);
+
+    let sectionEnd = remainingText.length;
+
+    for (const heading of headings) {
+      if (heading === requestedHeading) continue;
+
+      const nextHeading = findHeading(remainingText, heading);
+
+      if (nextHeading && nextHeading.index < sectionEnd) {
+        sectionEnd = nextHeading.index;
+      }
+    }
+
+    const section = remainingText.slice(0, sectionEnd);
+    const judgment = section.match(/\b(verde|giallo|rosso)\b/i);
+
+    if (!judgment) return neutral;
+
+    const color = judgment[1].toLowerCase();
+
+    if (color === "verde") {
       return {
         level: 3,
         label: "Favorevole",
@@ -424,7 +465,7 @@
       };
     }
 
-    if (/\bgiallo\b/i.test(judgment)) {
+    if (color === "giallo") {
       return {
         level: 2,
         label: "Intermedio",
@@ -433,7 +474,7 @@
       };
     }
 
-    if (/\brosso\b/i.test(judgment)) {
+    if (color === "rosso") {
       return {
         level: 1,
         label: "Da limitare",
@@ -442,12 +483,7 @@
       };
     }
 
-    return {
-      level: 0,
-      label: "Non valutato",
-      color: "#59645e",
-      background: "#edf0ee"
-    };
+    return neutral;
   }
 
   function assessmentBadge(record, condition) {
