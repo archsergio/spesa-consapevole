@@ -381,6 +381,123 @@
     renderArchive();
   }
 
+  // Ricava il livello della valutazione già memorizzata.
+  // Verde = favorevole, giallo = intermedio, rosso = da limitare.
+  function getAssessment(value) {
+    const text = String(value || "").trim();
+    const firstLine = text.split(/\r?\n/)[0].toLowerCase();
+
+    if (/verde|favorevole/.test(firstLine)) {
+      return {
+        level: 3,
+        label: "Favorevole",
+        color: "#176b45",
+        background: "#e5f4eb"
+      };
+    }
+
+    if (/giallo|intermedio|moderato/.test(firstLine)) {
+      return {
+        level: 2,
+        label: "Intermedio",
+        color: "#8a6100",
+        background: "#fff3d3"
+      };
+    }
+
+    if (/rosso|limitare|sfavorevole|evitare/.test(firstLine)) {
+      return {
+        level: 1,
+        label: "Da limitare",
+        color: "#a52b2b",
+        background: "#fde9e7"
+      };
+    }
+
+    return {
+      level: 0,
+      label: "Non valutato",
+      color: "#59645e",
+      background: "#edf0ee"
+    };
+  }
+
+  function assessmentBadge(value) {
+    const assessment = getAssessment(value);
+
+    return `
+      <span style="
+        display:inline-block;
+        padding:5px 9px;
+        border-radius:7px;
+        background:${assessment.background};
+        color:${assessment.color};
+        font-weight:700;
+        font-size:.88rem;
+      ">
+        ${assessment.label}
+      </span>
+    `;
+  }
+
+  // Stabilisce se un prodotto è almeno altrettanto favorevole
+  // su entrambe le condizioni e migliore in almeno una.
+  function getOverallComparison(a, b) {
+    const aDiabetes = getAssessment(a.diabetes).level;
+    const bDiabetes = getAssessment(b.diabetes).level;
+    const aLiver = getAssessment(a.liver).level;
+    const bLiver = getAssessment(b.liver).level;
+
+    if (
+      !aDiabetes || !bDiabetes ||
+      !aLiver || !bLiver
+    ) {
+      return {
+        text: "Confronto non conclusivo",
+        detail: "Una o più valutazioni non sono disponibili."
+      };
+    }
+
+    const aBetter =
+      aDiabetes >= bDiabetes &&
+      aLiver >= bLiver &&
+      (aDiabetes > bDiabetes || aLiver > bLiver);
+
+    const bBetter =
+      bDiabetes >= aDiabetes &&
+      bLiver >= aLiver &&
+      (bDiabetes > aDiabetes || bLiver > aLiver);
+
+    if (aBetter) {
+      return {
+        text: `Maggiore compatibilità: ${a.name}`,
+        detail: "Le valutazioni sono almeno altrettanto favorevoli su entrambe le condizioni e migliori su almeno una."
+      };
+    }
+
+    if (bBetter) {
+      return {
+        text: `Maggiore compatibilità: ${b.name}`,
+        detail: "Le valutazioni sono almeno altrettanto favorevoli su entrambe le condizioni e migliori su almeno una."
+      };
+    }
+
+    if (
+      aDiabetes === bDiabetes &&
+      aLiver === bLiver
+    ) {
+      return {
+        text: "Compatibilità simile",
+        detail: "Le valutazioni per le due condizioni sono uguali."
+      };
+    }
+
+    return {
+      text: "Nessun vincitore netto",
+      detail: "Le valutazioni differiscono tra le due condizioni. Conviene esaminare il confronto dettagliato."
+    };
+  }
+
   function renderComparison() {
     const chosen = records.filter(record => selectedIds.has(record.id));
 
@@ -389,9 +506,6 @@
     const [a, b] = chosen;
     const container = $("comparison");
 
-    // Riunisce le voci nutrizionali dei due prodotti.
-    // In questo modo vengono mostrate anche eventuali voci
-    // presenti in un prodotto ma non nell'altro.
     const metricNames = [
       ...new Set([
         ...(a.metrics || []).map(metric => metric.name),
@@ -421,14 +535,11 @@
         </tr>`;
     }).join("");
 
+    const overall = getOverallComparison(a, b);
+
     const infoRows = `
       <tr class="comparison-section">
         <th colspan="3">Valutazioni e informazioni</th>
-      </tr>
-      <tr>
-        <th>Indicatori</th>
-        <td>${formatCell(a.trafficLights)}</td>
-        <td>${formatCell(b.trafficLights)}</td>
       </tr>
       <tr>
         <th>Diabete tipo 2</th>
@@ -450,48 +561,140 @@
       <h2>Confronto dei prodotti</h2>
 
       <p class="hint">
-        I valori nutrizionali e le valutazioni sono riferiti alla porzione
-        indicata per ciascun prodotto.
+        Le valutazioni sono riferite alle porzioni indicate per ciascun prodotto.
       </p>
 
-      <div class="comparison-scroll">
-        <table class="comparison-table">
-          <thead>
-            <tr>
-              <th>Voce</th>
-              <th>
-                ${escapeHtml(a.name)}
-                <small>${escapeHtml(a.brand)}</small>
-                <small>${escapeHtml(a.supermarket)}</small>
-                <small>Porzione: ${escapeHtml(a.portion || "100")} g/ml</small>
-              </th>
-              <th>
-                ${escapeHtml(b.name)}
-                <small>${escapeHtml(b.brand)}</small>
-                <small>${escapeHtml(b.supermarket)}</small>
-                <small>Porzione: ${escapeHtml(b.portion || "100")} g/ml</small>
-              </th>
-            </tr>
-          </thead>
+      <div style="
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:10px;
+        margin:14px 0;
+      ">
+        <div style="
+          min-width:0;
+          padding:12px;
+          border:1px solid #dce7e1;
+          border-radius:10px;
+          background:#f3f7f4;
+        ">
+          <strong style="display:block;overflow-wrap:anywhere;">
+            ${escapeHtml(a.name)}
+          </strong>
+          <small style="display:block;color:#63736b;margin:4px 0 12px;">
+            ${escapeHtml(a.supermarket)} · ${escapeHtml(a.portion || "100")} g/ml
+          </small>
 
-          <tbody>
-            <tr class="comparison-section">
-              <th colspan="3">Valori nutrizionali</th>
-            </tr>
+          <div style="margin-bottom:10px;">
+            <small style="display:block;margin-bottom:5px;">Diabete tipo 2</small>
+            ${assessmentBadge(a.diabetes)}
+          </div>
 
-            ${metricRows}
+          <div>
+            <small style="display:block;margin-bottom:5px;">Fegato grasso</small>
+            ${assessmentBadge(a.liver)}
+          </div>
+        </div>
 
-            ${infoRows}
-          </tbody>
-        </table>
+        <div style="
+          min-width:0;
+          padding:12px;
+          border:1px solid #dce7e1;
+          border-radius:10px;
+          background:#f3f7f4;
+        ">
+          <strong style="display:block;overflow-wrap:anywhere;">
+            ${escapeHtml(b.name)}
+          </strong>
+          <small style="display:block;color:#63736b;margin:4px 0 12px;">
+            ${escapeHtml(b.supermarket)} · ${escapeHtml(b.portion || "100")} g/ml
+          </small>
+
+          <div style="margin-bottom:10px;">
+            <small style="display:block;margin-bottom:5px;">Diabete tipo 2</small>
+            ${assessmentBadge(b.diabetes)}
+          </div>
+
+          <div>
+            <small style="display:block;margin-bottom:5px;">Fegato grasso</small>
+            ${assessmentBadge(b.liver)}
+          </div>
+        </div>
       </div>
 
-      <p class="warning">
-        Il confronto aiuta a leggere le differenze tra i prodotti,
-        ma non individua un vincitore assoluto e non sostituisce
-        il parere del medico. Le porzioni possono essere diverse:
-        controlla sempre le quantità riportate nelle intestazioni.
-      </p>
+      <div style="
+        padding:12px;
+        border:1px solid #dce7e1;
+        border-radius:10px;
+        margin:12px 0 18px;
+      ">
+        <strong>${escapeHtml(overall.text)}</strong>
+        <p style="margin:6px 0 0;font-size:.88rem;">
+          ${escapeHtml(overall.detail)}
+        </p>
+      </div>
+
+      <details>
+        <summary style="
+          cursor:pointer;
+          font-weight:700;
+          padding:10px 0;
+        ">
+          Apri il confronto dettagliato
+        </summary>
+
+        <p class="hint">
+          I valori nutrizionali sono riferiti alla porzione indicata per ciascun prodotto.
+        </p>
+
+        <div class="comparison-scroll">
+          <table class="comparison-table" style="
+            table-layout:fixed;
+            width:100%;
+            min-width:650px;
+          ">
+            <colgroup>
+              <col style="width:25%">
+              <col style="width:37.5%">
+              <col style="width:37.5%">
+            </colgroup>
+
+            <thead>
+              <tr>
+                <th>Voce</th>
+                <th>
+                  ${escapeHtml(a.name)}
+                  <small>${escapeHtml(a.brand)}</small>
+                  <small>${escapeHtml(a.supermarket)}</small>
+                  <small>Porzione: ${escapeHtml(a.portion || "100")} g/ml</small>
+                </th>
+                <th>
+                  ${escapeHtml(b.name)}
+                  <small>${escapeHtml(b.brand)}</small>
+                  <small>${escapeHtml(b.supermarket)}</small>
+                  <small>Porzione: ${escapeHtml(b.portion || "100")} g/ml</small>
+                </th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr class="comparison-section">
+                <th colspan="3">Valori nutrizionali</th>
+              </tr>
+
+              ${metricRows}
+
+              ${infoRows}
+            </tbody>
+          </table>
+        </div>
+
+        <p class="warning">
+          Il confronto aiuta a leggere le differenze tra i prodotti,
+          ma non individua un vincitore assoluto e non sostituisce
+          il parere del medico. Le porzioni possono essere diverse:
+          controlla sempre le quantità riportate nelle intestazioni.
+        </p>
+      </details>
 
       <button type="button" class="secondary" id="closeComparison">
         Chiudi confronto
