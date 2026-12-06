@@ -1,3 +1,4 @@
+
 "use strict";
 
 (() => {
@@ -164,7 +165,8 @@
       return;
     }
 
-    const button = document.querySelector(`[data-edit="${CSS.escape(id)}"]`);
+    const button = [...document.querySelectorAll("[data-edit]")]
+      .find(item => item.dataset.edit === id);
 
     if (button) {
       button.disabled = true;
@@ -174,8 +176,8 @@
     try {
       let sourceData = record.sourceData;
 
-      // I prodotti salvati prima di questa modifica non hanno
-      // i dati originali: li recuperiamo tramite codice a barre.
+      // Recupera i dati originali per i prodotti salvati
+      // prima dell'introduzione di questa funzione.
       if (!sourceData) {
         if (!record.barcode) {
           throw new Error(
@@ -194,6 +196,7 @@
         throw new Error("Funzione di ricalcolo non disponibile.");
       }
 
+      // Ricalcola i valori e i semafori con la nuova porzione.
       const evaluation = window.evaluateProductForArchive(
         sourceData,
         portion
@@ -291,7 +294,7 @@
             </span>
           </label>
 
-                    <div class="archive-actions">
+          <div class="archive-actions">
             <button type="button"
               class="secondary archive-edit"
               data-edit="${escapeHtml(record.id)}">
@@ -304,6 +307,9 @@
               Elimina
             </button>
           </div>
+        </article>
+      `;
+    }).join("");
 
     container.querySelectorAll("[data-select]").forEach(input => {
       input.addEventListener("change", () => {
