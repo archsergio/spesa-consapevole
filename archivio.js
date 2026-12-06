@@ -291,19 +291,19 @@
             </span>
           </label>
 
-          <button type="button"
-            class="secondary archive-edit"
-            data-edit="${escapeHtml(record.id)}">
-            Modifica porzione
-          </button>
+                    <div class="archive-actions">
+            <button type="button"
+              class="secondary archive-edit"
+              data-edit="${escapeHtml(record.id)}">
+              Modifica porzione
+            </button>
 
-          <button type="button"
-            class="secondary archive-delete"
-            data-delete="${escapeHtml(record.id)}">
-            Elimina
-          </button>
-        </article>`;
-    }).join("");
+            <button type="button"
+              class="secondary archive-delete"
+              data-delete="${escapeHtml(record.id)}">
+              Elimina
+            </button>
+          </div>
 
     container.querySelectorAll("[data-select]").forEach(input => {
       input.addEventListener("change", () => {
