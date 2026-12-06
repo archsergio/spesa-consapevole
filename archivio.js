@@ -1,0 +1,467 @@
+
+"use strict";
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const DB_NAME = "spesa-consapevole-archivio";
+  const DB_VERSION = 1;
+  const STORE_NAME = "prodotti";
+
+  let db = null;
+  let records = [];
+  let selectedIds = new Set();
+
+  function openDatabase() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+      request.onupgradeneeded = () => {
+        const database = request.result;
+
+        if (!database.objectStoreNames.contains(STORE_NAME)) {
+          const store = database.createObjectStore(STORE_NAME, {
+            keyPath: "id"
+          });
+
+          store.createIndex("barcode", "barcode", { unique: false });
+          store.createIndex("store", "supermarket", { unique: false });
+          store.createIndex("name", "name", { unique: false });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function transaction(mode = "readonly") {
+    return db.transaction(STORE_NAME, mode).objectStore(STORE_NAME);
+  }
+
+  function getAll() {
+    return new Promise((resolve, reject) => {
+      const request = transaction().getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function saveRecord(record) {
+    return new Promise((resolve, reject) => {
+      const request = transaction("readwrite").put(record);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function deleteRecord(id) {
+    return new Promise((resolve, reject) => {
+      const request = transaction("readwrite").delete(id);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[char]));
+  }
+
+  function dateLabel(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Data non disponibile"
+      : date.toLocaleDateString("it-IT");
+  }
+
+  function getCurrentSnapshot() {
+    const name = $("name")?.textContent.trim();
+    const result = $("result");
+
+    if (!name || !result || result.classList.contains("hidden")) {
+      throw new Error("Prima cerca o inquadra un prodotto.");
+    }
+
+    const metrics = [...document.querySelectorAll("#metrics .metric")].map(item => {
+      const small = item.querySelectorAll("small");
+      const bold = item.querySelector("b");
+
+      return {
+        name: small[0]?.textContent.trim() || "",
+        portionValue: bold?.textContent.trim() || "",
+        detail: small[1]?.textContent.trim() || ""
+      };
+    });
+
+    const barcode = $("barcode")?.value.trim() || "";
+    const supermarket = $("supermarket")?.value.trim() || "";
+
+    if (!supermarket) {
+      throw new Error("Indica il supermercato prima di salvare il prodotto.");
+    }
+
+    return {
+      id: makeId(),
+      barcode,
+      name,
+      brand: $("brand")?.textContent.trim() || "",
+      supermarket,
+      savedAt: new Date().toISOString(),
+      portion: $("portion")?.value || "100",
+      metrics,
+      trafficLights: $("trafficLights")?.innerText || "",
+      diabetes: $("diabetes")?.innerText || "",
+      liver: $("liver")?.innerText || "",
+      ingredients: $("ingredients")?.innerText || ""
+    };
+  }
+
+  function makeId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return Date.now() + "-" + Math.random().toString(16).slice(2);
+  }
+
+  async function saveCurrentProduct() {
+    const message = $("saveMessage");
+
+    try {
+      const record = getCurrentSnapshot();
+      await saveRecord(record);
+      message.textContent = "Prodotto salvato nell'archivio.";
+      await refreshArchive();
+    } catch (error) {
+      message.textContent = error.message || "Non è stato possibile salvare il prodotto.";
+    }
+  }
+
+  function getFilteredRecords() {
+    const query = ($("archiveSearch")?.value || "").trim().toLowerCase();
+    const store = $("storeFilter")?.value || "";
+
+    return records.filter(record => {
+      const text = [
+        record.name,
+        record.brand,
+        record.barcode,
+        record.supermarket
+      ].join(" ").toLowerCase();
+
+      return (!query || text.includes(query)) &&
+        (!store || record.supermarket === store);
+    });
+  }
+
+  function updateStoreFilter() {
+    const select = $("storeFilter");
+    const previous = select.value;
+
+    const stores = [...new Set(
+      records.map(record => record.supermarket).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, "it"));
+
+    select.innerHTML =
+      '<option value="">Tutti i supermercati</option>' +
+      stores.map(store =>
+        `<option value="${escapeHtml(store)}">${escapeHtml(store)}</option>`
+      ).join("");
+
+    if (stores.includes(previous)) select.value = previous;
+  }
+
+  function renderArchive() {
+    const container = $("archiveList");
+    const filtered = getFilteredRecords();
+
+    if (!filtered.length) {
+      container.innerHTML = '<p class="muted">Nessun prodotto trovato nell’archivio.</p>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(record => {
+      const checked = selectedIds.has(record.id) ? "checked" : "";
+
+      return `
+        <article class="archive-item">
+          <label class="archive-select">
+            <input type="checkbox"
+              data-select="${escapeHtml(record.id)}"
+              ${checked}>
+            <span>
+              <strong>${escapeHtml(record.name)}</strong>
+              <small>${escapeHtml(record.brand)}</small>
+              <small>Supermercato: ${escapeHtml(record.supermarket)}</small>
+              <small>Salvato il ${dateLabel(record.savedAt)}</small>
+              ${record.barcode
+                ? `<small>Codice: ${escapeHtml(record.barcode)}</small>`
+                : ""}
+            </span>
+          </label>
+          <button type="button" class="secondary archive-delete"
+            data-delete="${escapeHtml(record.id)}">
+            Elimina
+          </button>
+        </article>`;
+    }).join("");
+
+    container.querySelectorAll("[data-select]").forEach(input => {
+      input.addEventListener("change", () => {
+        const id = input.dataset.select;
+
+        if (input.checked) {
+          selectedIds.add(id);
+        } else {
+          selectedIds.delete(id);
+        }
+
+        updateCompareButton();
+      });
+    });
+
+    container.querySelectorAll("[data-delete]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const id = button.dataset.delete;
+
+        if (!confirm("Vuoi eliminare questo prodotto dall'archivio?")) return;
+
+        try {
+          await deleteRecord(id);
+          selectedIds.delete(id);
+          await refreshArchive();
+          $("archiveMessage").textContent = "Prodotto eliminato.";
+        } catch {
+          $("archiveMessage").textContent = "Errore durante l'eliminazione.";
+        }
+      });
+    });
+
+    updateCompareButton();
+  }
+
+  function updateCompareButton() {
+    const count = selectedIds.size;
+    $("compareButton").disabled = count !== 2;
+
+    $("selectionMessage").textContent =
+      count === 0
+        ? "Seleziona due prodotti per confrontarli."
+        : count === 1
+          ? "Seleziona ancora un prodotto."
+          : count === 2
+            ? "Due prodotti selezionati: puoi confrontarli."
+            : "Puoi selezionare soltanto due prodotti.";
+  }
+
+  async function refreshArchive() {
+    records = await getAll();
+
+    records.sort((a, b) =>
+      new Date(b.savedAt) - new Date(a.savedAt)
+    );
+
+    updateStoreFilter();
+    renderArchive();
+  }
+
+  function renderComparison() {
+    const chosen = records.filter(record => selectedIds.has(record.id));
+
+    if (chosen.length !== 2) return;
+
+    const [a, b] = chosen;
+    const container = $("comparison");
+
+    const metricRows = a.metrics.map((metric, index) => {
+      const other = b.metrics[index] || {
+        portionValue: "non disponibile",
+        detail: ""
+      };
+
+      return `
+        <tr>
+          <th>${escapeHtml(metric.name)}</th>
+          <td>
+            <strong>${escapeHtml(metric.portionValue)}</strong>
+            <small>${escapeHtml(metric.detail)}</small>
+          </td>
+          <td>
+            <strong>${escapeHtml(other.portionValue)}</strong>
+            <small>${escapeHtml(other.detail)}</small>
+          </td>
+        </tr>`;
+    }).join("");
+
+    container.innerHTML = `
+      <h2>Confronto dei prodotti</h2>
+
+      <div class="comparison-products">
+        <div class="comparison-product">
+          <strong>${escapeHtml(a.name)}</strong>
+          <small>${escapeHtml(a.brand)}</small>
+          <small>${escapeHtml(a.supermarket)}</small>
+          <small>Salvato il ${dateLabel(a.savedAt)}</small>
+          <small>Porzione: ${escapeHtml(a.portion)} g/ml</small>
+        </div>
+
+        <div class="comparison-product">
+          <strong>${escapeHtml(b.name)}</strong>
+          <small>${escapeHtml(b.brand)}</small>
+          <small>${escapeHtml(b.supermarket)}</small>
+          <small>Salvato il ${dateLabel(b.savedAt)}</small>
+          <small>Porzione: ${escapeHtml(b.portion)} g/ml</small>
+        </div>
+      </div>
+
+      <h3>Valori nutrizionali</h3>
+      <p class="hint">I valori riportati sono quelli registrati al momento del salvataggio. Le porzioni possono essere diverse.</p>
+
+      <div class="comparison-scroll">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Valore</th>
+              <th>Prodotto 1</th>
+              <th>Prodotto 2</th>
+            </tr>
+          </thead>
+          <tbody>${metricRows}</tbody>
+        </table>
+      </div>
+
+      <h3>Valutazione per il diabete tipo 2</h3>
+      <div class="comparison-products">
+        <div class="comparison-product">${escapeHtml(a.diabetes).replace(/\n/g, "<br>")}</div>
+        <div class="comparison-product">${escapeHtml(b.diabetes).replace(/\n/g, "<br>")}</div>
+      </div>
+
+      <h3>Valutazione per il fegato grasso</h3>
+      <div class="comparison-products">
+        <div class="comparison-product">${escapeHtml(a.liver).replace(/\n/g, "<br>")}</div>
+        <div class="comparison-product">${escapeHtml(b.liver).replace(/\n/g, "<br>")}</div>
+      </div>
+
+      <p class="warning">
+        Il confronto riprende le valutazioni registrate quando i prodotti sono stati salvati.
+        Non individua un vincitore assoluto e non sostituisce il parere del medico.
+        Prima di confrontare le quantità, controlla sempre le porzioni indicate.
+      </p>
+
+      <button type="button" class="secondary" id="closeComparison">
+        Chiudi confronto
+      </button>
+    `;
+
+    container.classList.remove("hidden");
+
+    $("closeComparison").addEventListener("click", () => {
+      container.classList.add("hidden");
+      container.innerHTML = "";
+    });
+
+    container.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function exportArchive() {
+    const data = {
+      app: "Spesa Consapevole",
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      products: records
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(data, null, 2)],
+      { type: "application/json" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "spesa-consapevole-backup.json";
+    link.click();
+
+    URL.revokeObjectURL(url);
+    $("archiveMessage").textContent = "Backup preparato.";
+  }
+
+  async function importArchive(file) {
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+
+      if (
+        data.app !== "Spesa Consapevole" ||
+        data.formatVersion !== 1 ||
+        !Array.isArray(data.products)
+      ) {
+        throw new Error("Il file non è un backup valido di Spesa Consapevole.");
+      }
+
+      if (!confirm(
+        `Il backup contiene ${data.products.length} prodotti. Vuoi importarli? I prodotti già presenti non verranno cancellati.`
+      )) return;
+
+      let imported = 0;
+
+      for (const item of data.products) {
+        if (
+          !item ||
+          typeof item.id !== "string" ||
+          typeof item.name !== "string" ||
+          !Array.isArray(item.metrics)
+        ) continue;
+
+        await saveRecord(item);
+        imported++;
+      }
+
+      await refreshArchive();
+
+      $("archiveMessage").textContent =
+        `Importazione completata: ${imported} prodotti aggiunti o aggiornati.`;
+
+    } catch (error) {
+      $("archiveMessage").textContent =
+        error.message || "Non è stato possibile importare il backup.";
+    }
+
+    $("importFile").value = "";
+  }
+
+  async function init() {
+    try {
+      if (!("indexedDB" in window)) {
+        throw new Error("Questo browser non supporta l'archivio locale.");
+      }
+
+      db = await openDatabase();
+      await refreshArchive();
+
+      $("saveProduct").addEventListener("click", saveCurrentProduct);
+      $("archiveSearch").addEventListener("input", renderArchive);
+      $("storeFilter").addEventListener("change", renderArchive);
+      $("compareButton").addEventListener("click", renderComparison);
+      $("exportButton").addEventListener("click", exportArchive);
+
+      $("importFile").addEventListener("change", event => {
+        importArchive(event.target.files[0]);
+      });
+
+      $("archiveStatus").textContent =
+        "Archivio locale pronto. I prodotti restano memorizzati su questo dispositivo e in questo browser.";
+
+    } catch (error) {
+      $("archiveStatus").textContent =
+        error.message || "Impossibile inizializzare l'archivio.";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
