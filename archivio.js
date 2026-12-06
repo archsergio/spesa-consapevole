@@ -324,8 +324,8 @@
           <thead>
             <tr>
               <th>Valore</th>
-              <th>Prodotto 1</th>
-              <th>Prodotto 2</th>
+              <th>${escapeHtml(a.name)}</th>
+              <th>${escapeHtml(b.name)}</th>
             </tr>
           </thead>
           <tbody>${metricRows}</tbody>
