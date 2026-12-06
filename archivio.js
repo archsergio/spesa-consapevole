@@ -72,103 +72,16 @@
     }[char]));
   }
 
-  // Separa correttamente i paragrafi anche quando il testo salvato
-  // contiene una sola interruzione di riga o nessuna separazione.
   function formatCell(value) {
-    let raw = String(value ?? "").trim();
+    const raw = String(value ?? "").trim();
+    if (!raw) return '<p class="comparison-empty">Non disponibile</p>';
 
-    if (!raw) return "Non disponibile";
-
-    raw = raw
-      .replace(/\r\n/g, "\n")
-      .replace(/\r/g, "\n")
-      .replace(/\u00a0/g, " ");
-
-    // Ogni interruzione di riga diventa un separatore di paragrafo.
-    let paragraphs = raw
-      .split(/\n+/)
-      .map(part => part.replace(/\s+/g, " ").trim())
-      .filter(Boolean);
-
-    // Se il testo è stato salvato senza interruzioni,
-    // riconosce le frasi che iniziano dopo un punto.
-    paragraphs = paragraphs.flatMap(paragraph =>
-      paragraph.split(/(?<=[.!?])\s*(?=[A-ZÀ-Ú])/u)
-        .map(part => part.trim())
-        .filter(Boolean)
-    );
-
-    // Riconosce anche le intestazioni informative quando
-    // il database le ha concatenate al testo precedente.
-    const paragraphStarts = [
-      /Di questi,/gi,
-      /La porzione apporta/gi,
-      /La risposta glicemica/gi,
-      /Zuccheri aggiunti dichiarati:/gi,
-      /Zuccheri totali:/gi,
-      /Grassi saturi:/gi,
-      /Energia:/gi,
-      /Per gli alimenti solidi,/gi,
-      /Per le bevande analcoliche,/gi,
-      /Classificazione NOVA/gi,
-      /Gradazione alcolica:/gi,
-      /Il contenuto di alcol/gi,
-      /Numero di additivi registrati:/gi,
-      /Il database non segnala/gi,
-      /Informazioni sugli additivi/gi,
-      /Additivi individuati nel database:/gi,
-      /Ingredienti riportati da Open Food Facts/gi,
-      /Allergeni UE registrati/gi,
-      /Altre sostanze segnalate/gi,
-      /Possibili tracce registrate:/gi,
-      /Possibili tracce:/gi,
-      /Le informazioni sugli allergeni/gi,
-      /Nota sul glutine:/gi,
-      /Analisi degli ingredienti:/gi,
-      /Il database segnala/gi,
-      /Il database classifica/gi,
-      /La classificazione vegana/gi,
-      /La classificazione vegetariana/gi,
-      /Traduzione automatica parziale/gi
-    ];
-
-    paragraphs = paragraphs.flatMap(paragraph => {
-      let parts = [paragraph];
-
-      for (const pattern of paragraphStarts) {
-        parts = parts.flatMap(part => {
-          const regex = new RegExp(pattern.source, pattern.flags);
-          const matches = [...part.matchAll(regex)];
-
-          if (matches.length === 0) return [part];
-
-          const result = [];
-          let start = 0;
-
-          for (const match of matches) {
-            if (match.index > start) {
-              result.push(part.slice(start, match.index).trim());
-            }
-
-            start = match.index;
-          }
-
-          if (start < part.length) {
-            result.push(part.slice(start).trim());
-          }
-
-          return result.filter(Boolean);
-        });
-      }
-
-      return parts;
-    });
-
-    return paragraphs
-      .filter(Boolean)
+    return raw
+      .split(/\r?\n\s*\r?\n/)
       .map(paragraph => {
-        const text = escapeHtml(paragraph);
-        return `<p style="margin:0 0 12px;line-height:1.5;">${text}</p>`;
+        const text = escapeHtml(paragraph.trim())
+          .replace(/\r?\n/g, "<br>");
+        return `<p style="margin:0 0 10px;line-height:1.5;">${text}</p>`;
       })
       .join("");
   }
@@ -493,6 +406,8 @@
     renderArchive();
   }
 
+  // Cerca il giudizio associato alla condizione richiesta,
+  // senza dipendere dalle interruzioni di riga di innerText.
   function getAssessment(record, condition) {
     const neutral = {
       level: 0,
@@ -614,6 +529,9 @@
     `;
   }
 
+  // Non somma i giudizi: individua una prevalenza solo
+  // quando un prodotto è almeno altrettanto favorevole
+  // su entrambe le condizioni e migliore in almeno una.
   function getOverallComparison(a, b) {
     const aDiabetes = getAssessment(a, "Diabete tipo 2").level;
     const bDiabetes = getAssessment(b, "Diabete tipo 2").level;
@@ -703,27 +621,96 @@
 
     const overall = getOverallComparison(a, b);
 
-    const infoRows = `
-      <tr class="comparison-section">
-        <th colspan="3">Valutazioni e informazioni</th>
-      </tr>
-      <tr>
-        <th>Diabete tipo 2</th>
-        <td>${formatCell(a.diabetes)}</td>
-        <td>${formatCell(b.diabetes)}</td>
-      </tr>
-      <tr>
-        <th>Fegato grasso</th>
-        <td>${formatCell(a.liver)}</td>
-        <td>${formatCell(b.liver)}</td>
-      </tr>
-      <tr>
-        <th>Ingredienti</th>
-        <td>${formatCell(a.ingredients)}</td>
-        <td>${formatCell(b.ingredients)}</td>
-      </tr>`;
+    // Crea una sezione leggibile per ciascun argomento.
+    // I testi lunghi non vengono più inseriti nelle celle della tabella.
+    function renderInfoSection(title, valueA, valueB) {
+      return `
+        <section class="comparison-info-section">
+          <h4>${escapeHtml(title)}</h4>
+
+          <div class="comparison-info-grid">
+            <article class="comparison-info-card">
+              <strong class="comparison-info-product">
+                ${escapeHtml(a.name)}
+              </strong>
+              <div class="comparison-info-text">
+                ${formatCell(valueA)}
+              </div>
+            </article>
+
+            <article class="comparison-info-card">
+              <strong class="comparison-info-product">
+                ${escapeHtml(b.name)}
+              </strong>
+              <div class="comparison-info-text">
+                ${formatCell(valueB)}
+              </div>
+            </article>
+          </div>
+        </section>
+      `;
+    }
+
+    const detailedInformation = `
+      ${renderInfoSection("Diabete tipo 2", a.diabetes, b.diabetes)}
+      ${renderInfoSection("Fegato grasso", a.liver, b.liver)}
+      ${renderInfoSection("Ingredienti e altre informazioni", a.ingredients, b.ingredients)}
+    `;
 
     container.innerHTML = `
+      <style>
+        .comparison-info-section {
+          margin: 22px 0;
+        }
+
+        .comparison-info-section h4 {
+          margin: 0 0 10px;
+          font-size: 1rem;
+        }
+
+        .comparison-info-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .comparison-info-card {
+          min-width: 0;
+          padding: 13px;
+          border: 1px solid #dce7e1;
+          border-radius: 10px;
+          background: #f7f9f7;
+          overflow-wrap: anywhere;
+        }
+
+        .comparison-info-product {
+          display: block;
+          margin-bottom: 12px;
+          line-height: 1.4;
+        }
+
+        .comparison-info-text {
+          font-size: .92rem;
+          line-height: 1.5;
+        }
+
+        .comparison-info-text p:last-child {
+          margin-bottom: 0 !important;
+        }
+
+        .comparison-empty {
+          margin: 0;
+          color: #68756e;
+          font-style: italic;
+        }
+
+        @media (max-width: 600px) {
+          .comparison-info-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      </style>
+
       <h2>Confronto dei prodotti</h2>
 
       <p class="hint">
@@ -848,11 +835,13 @@
               </tr>
 
               ${metricRows}
-
-              ${infoRows}
             </tbody>
           </table>
         </div>
+
+        <h3 style="margin:24px 0 8px;">Valutazioni e ingredienti</h3>
+
+        ${detailedInformation}
 
         <p class="warning">
           Il confronto aiuta a leggere le differenze tra i prodotti,
