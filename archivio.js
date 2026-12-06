@@ -381,22 +381,41 @@
     renderArchive();
   }
 
-  // Legge il livello della valutazione già memorizzata.
-  function getAssessment(value) {
-    const text = String(value || "");
-
-    const lines = text
+  // Legge il giudizio dalla sezione corretta di trafficLights.
+  function getAssessment(record, condition) {
+    const lines = String(record?.trafficLights || "")
       .split(/\r?\n/)
       .map(line => line.trim())
       .filter(Boolean);
 
-    const labelLine = lines.find(line =>
-      /\bverde\b|\bgiallo\b|\brosso\b/i.test(line)
+    const conditionIndex = lines.findIndex(
+      line => line.toLowerCase() === condition.toLowerCase()
     );
 
-    const label = (labelLine || text).toLowerCase();
+    if (conditionIndex === -1) {
+      return {
+        level: 0,
+        label: "Non valutato",
+        color: "#59645e",
+        background: "#edf0ee"
+      };
+    }
 
-    if (/\bverde\b/.test(label)) {
+    const nextSection = lines.findIndex((line, index) =>
+      index > conditionIndex &&
+      /^(diabete tipo 2|fegato grasso|indicatori orientativi)/i.test(line)
+    );
+
+    const section = lines.slice(
+      conditionIndex + 1,
+      nextSection === -1 ? undefined : nextSection
+    );
+
+    const judgment = section.find(line =>
+      /\b(verde|giallo|rosso)\b/i.test(line)
+    ) || "";
+
+    if (/\bverde\b/i.test(judgment)) {
       return {
         level: 3,
         label: "Favorevole",
@@ -405,7 +424,7 @@
       };
     }
 
-    if (/\bgiallo\b/.test(label)) {
+    if (/\bgiallo\b/i.test(judgment)) {
       return {
         level: 2,
         label: "Intermedio",
@@ -414,7 +433,7 @@
       };
     }
 
-    if (/\brosso\b/.test(label)) {
+    if (/\brosso\b/i.test(judgment)) {
       return {
         level: 1,
         label: "Da limitare",
@@ -431,8 +450,8 @@
     };
   }
 
-  function assessmentBadge(value) {
-    const assessment = getAssessment(value);
+  function assessmentBadge(record, condition) {
+    const assessment = getAssessment(record, condition);
 
     return `
       <span style="
@@ -449,17 +468,16 @@
     `;
   }
 
-  // Confronta le due condizioni senza sommare i colori.
+  // Non somma i giudizi: individua una prevalenza solo
+  // quando un prodotto è almeno altrettanto favorevole
+  // su entrambe le condizioni e migliore in almeno una.
   function getOverallComparison(a, b) {
-    const aDiabetes = getAssessment(a.diabetes).level;
-    const bDiabetes = getAssessment(b.diabetes).level;
-    const aLiver = getAssessment(a.liver).level;
-    const bLiver = getAssessment(b.liver).level;
+    const aDiabetes = getAssessment(a, "Diabete tipo 2").level;
+    const bDiabetes = getAssessment(b, "Diabete tipo 2").level;
+    const aLiver = getAssessment(a, "Fegato grasso").level;
+    const bLiver = getAssessment(b, "Fegato grasso").level;
 
-    if (
-      !aDiabetes || !bDiabetes ||
-      !aLiver || !bLiver
-    ) {
+    if (!aDiabetes || !bDiabetes || !aLiver || !bLiver) {
       return {
         text: "Confronto non conclusivo",
         detail: "Una o più valutazioni non sono disponibili."
@@ -490,10 +508,7 @@
       };
     }
 
-    if (
-      aDiabetes === bDiabetes &&
-      aLiver === bLiver
-    ) {
+    if (aDiabetes === bDiabetes && aLiver === bLiver) {
       return {
         text: "Compatibilità simile",
         detail: "Le valutazioni per le due condizioni sono uguali."
@@ -594,12 +609,12 @@
 
           <div style="margin-bottom:10px;">
             <small style="display:block;margin-bottom:5px;">Diabete tipo 2</small>
-            ${assessmentBadge(a.diabetes)}
+            ${assessmentBadge(a, "Diabete tipo 2")}
           </div>
 
           <div>
             <small style="display:block;margin-bottom:5px;">Fegato grasso</small>
-            ${assessmentBadge(a.liver)}
+            ${assessmentBadge(a, "Fegato grasso")}
           </div>
         </div>
 
@@ -619,12 +634,12 @@
 
           <div style="margin-bottom:10px;">
             <small style="display:block;margin-bottom:5px;">Diabete tipo 2</small>
-            ${assessmentBadge(b.diabetes)}
+            ${assessmentBadge(b, "Diabete tipo 2")}
           </div>
 
           <div>
             <small style="display:block;margin-bottom:5px;">Fegato grasso</small>
-            ${assessmentBadge(b.liver)}
+            ${assessmentBadge(b, "Fegato grasso")}
           </div>
         </div>
       </div>
