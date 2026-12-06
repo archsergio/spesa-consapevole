@@ -383,18 +383,58 @@
 
   // Ricava il livello della valutazione già memorizzata.
   // Verde = favorevole, giallo = intermedio, rosso = da limitare.
-  function getAssessment(value) {
-    const text = String(value || "").trim();
-    const firstLine = text.split(/\r?\n/)[0].toLowerCase();
+  
+function getAssessment(value) {
+  const text = String(value || "");
 
-    if (/verde|favorevole/.test(firstLine)) {
-      return {
-        level: 3,
-        label: "Favorevole",
-        color: "#176b45",
-        background: "#e5f4eb"
-      };
-    }
+  // Cerca la riga che contiene il giudizio colorato,
+  // anche quando il testo inizia con il nome della patologia.
+  const lines = text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  const labelLine = lines.find(line =>
+    /\bverde\b|\bgiallo\b|\brosso\b/i.test(line)
+  );
+
+  const label = (labelLine || text).toLowerCase();
+
+  if (/\bverde\b/.test(label)) {
+    return {
+      level: 3,
+      label: "Favorevole",
+      color: "#176b45",
+      background: "#e5f4eb"
+    };
+  }
+
+  if (/\bgiallo\b/.test(label)) {
+    return {
+      level: 2,
+      label: "Intermedio",
+      color: "#8a6100",
+      background: "#fff3d3"
+    };
+  }
+
+  if (/\brosso\b/.test(label)) {
+    return {
+      level: 1,
+      label: "Da limitare",
+      color: "#a52b2b",
+      background: "#fde9e7"
+    };
+  }
+
+  return {
+    level: 0,
+    label: "Non valutato",
+    color: "#59645e",
+    background: "#edf0ee"
+  };
+}
+
 
     if (/giallo|intermedio|moderato/.test(firstLine)) {
       return {
