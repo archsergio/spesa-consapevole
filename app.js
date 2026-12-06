@@ -753,21 +753,19 @@ window.evaluateProductForArchive = function (sourceData, portion) {
     throw new Error("Mancano i dati originali del prodotto.");
   }
 
-  const result = $("result");
-
-  const previousHtml = result.innerHTML;
-  const previousHidden = result.classList.contains("hidden");
-  const previousPortion = $("portion").value;
-  const previousScrollIntoView = result.scrollIntoView;
+  // Crea una copia temporanea della scheda, senza modificare quella visibile.
+  const temporaryResult = $("result").cloneNode(true);
+  const previousRoot = calculationRoot;
 
   try {
-    // Evita che il ricalcolo sposti la pagina.
-    result.scrollIntoView = function () {};
+    calculationRoot = temporaryResult;
 
     $("portion").value = String(portion);
+
+    // Ricalcola tutti i valori usando i dati originali.
     showProduct(sourceData);
 
-    const metrics = [...document.querySelectorAll("#metrics .metric")].map(item => {
+    const metrics = [...$("metrics").querySelectorAll(".metric")].map(item => {
       const small = item.querySelectorAll("small");
       const bold = item.querySelector("b");
 
@@ -787,10 +785,7 @@ window.evaluateProductForArchive = function (sourceData, portion) {
     };
 
   } finally {
-    // Ripristina la scheda che l'utente stava eventualmente consultando.
-    result.innerHTML = previousHtml;
-    $("portion").value = previousPortion;
-    result.classList.toggle("hidden", previousHidden);
-    result.scrollIntoView = previousScrollIntoView;
+    // Ripristina il riferimento alla pagina originale.
+    calculationRoot = previousRoot;
   }
 };
