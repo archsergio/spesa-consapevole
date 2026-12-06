@@ -72,6 +72,11 @@
     }[char]));
   }
 
+  function formatCell(value) {
+    const text = escapeHtml(value || "Non disponibile");
+    return text.replace(/\r?\n/g, "<br>");
+  }
+
   function dateLabel(value) {
     const date = new Date(value);
 
@@ -176,8 +181,6 @@
     try {
       let sourceData = record.sourceData;
 
-      // Recupera i dati originali per i prodotti salvati
-      // prima dell'introduzione di questa funzione.
       if (!sourceData) {
         if (!record.barcode) {
           throw new Error(
@@ -196,7 +199,6 @@
         throw new Error("Funzione di ricalcolo non disponibile.");
       }
 
-      // Ricalcola i valori e i semafori con la nuova porzione.
       const evaluation = window.evaluateProductForArchive(
         sourceData,
         portion
@@ -387,79 +389,108 @@
     const [a, b] = chosen;
     const container = $("comparison");
 
-    const metricRows = a.metrics.map((metric, index) => {
-      const other = b.metrics[index] || {
-        portionValue: "non disponibile",
-        detail: ""
-      };
+    // Riunisce le voci nutrizionali dei due prodotti.
+    // In questo modo vengono mostrate anche eventuali voci
+    // presenti in un prodotto ma non nell'altro.
+    const metricNames = [
+      ...new Set([
+        ...(a.metrics || []).map(metric => metric.name),
+        ...(b.metrics || []).map(metric => metric.name)
+      ])
+    ];
+
+    const metricRows = metricNames.map(name => {
+      const metricA = (a.metrics || []).find(item => item.name === name);
+      const metricB = (b.metrics || []).find(item => item.name === name);
+
+      const valueA = metricA
+        ? `<strong>${escapeHtml(metricA.portionValue)}</strong>
+           <small>${escapeHtml(metricA.detail)}</small>`
+        : "Non disponibile";
+
+      const valueB = metricB
+        ? `<strong>${escapeHtml(metricB.portionValue)}</strong>
+           <small>${escapeHtml(metricB.detail)}</small>`
+        : "Non disponibile";
 
       return `
         <tr>
-          <th>${escapeHtml(metric.name)}</th>
-          <td>
-            <strong>${escapeHtml(metric.portionValue)}</strong>
-            <small>${escapeHtml(metric.detail)}</small>
-          </td>
-          <td>
-            <strong>${escapeHtml(other.portionValue)}</strong>
-            <small>${escapeHtml(other.detail)}</small>
-          </td>
+          <th>${escapeHtml(name)}</th>
+          <td>${valueA}</td>
+          <td>${valueB}</td>
         </tr>`;
     }).join("");
+
+    const infoRows = `
+      <tr class="comparison-section">
+        <th colspan="3">Valutazioni e informazioni</th>
+      </tr>
+      <tr>
+        <th>Indicatori</th>
+        <td>${formatCell(a.trafficLights)}</td>
+        <td>${formatCell(b.trafficLights)}</td>
+      </tr>
+      <tr>
+        <th>Diabete tipo 2</th>
+        <td>${formatCell(a.diabetes)}</td>
+        <td>${formatCell(b.diabetes)}</td>
+      </tr>
+      <tr>
+        <th>Fegato grasso</th>
+        <td>${formatCell(a.liver)}</td>
+        <td>${formatCell(b.liver)}</td>
+      </tr>
+      <tr>
+        <th>Ingredienti</th>
+        <td>${formatCell(a.ingredients)}</td>
+        <td>${formatCell(b.ingredients)}</td>
+      </tr>`;
 
     container.innerHTML = `
       <h2>Confronto dei prodotti</h2>
 
-      <div class="comparison-products">
-        <div class="comparison-product">
-          <strong>${escapeHtml(a.name)}</strong>
-          <small>${escapeHtml(a.brand)}</small>
-          <small>${escapeHtml(a.supermarket)}</small>
-          <small>Salvato il ${dateLabel(a.savedAt)}</small>
-          <small>Porzione: ${escapeHtml(a.portion)} g/ml</small>
-        </div>
-
-        <div class="comparison-product">
-          <strong>${escapeHtml(b.name)}</strong>
-          <small>${escapeHtml(b.brand)}</small>
-          <small>${escapeHtml(b.supermarket)}</small>
-          <small>Salvato il ${dateLabel(b.savedAt)}</small>
-          <small>Porzione: ${escapeHtml(b.portion)} g/ml</small>
-        </div>
-      </div>
-
-      <h3>Valori nutrizionali</h3>
-      <p class="hint">I valori riportati sono quelli registrati al momento del salvataggio. Le porzioni possono essere diverse.</p>
+      <p class="hint">
+        I valori nutrizionali e le valutazioni sono riferiti alla porzione
+        indicata per ciascun prodotto.
+      </p>
 
       <div class="comparison-scroll">
         <table class="comparison-table">
           <thead>
             <tr>
-              <th>Valore</th>
-              <th>${escapeHtml(a.name)}</th>
-              <th>${escapeHtml(b.name)}</th>
+              <th>Voce</th>
+              <th>
+                ${escapeHtml(a.name)}
+                <small>${escapeHtml(a.brand)}</small>
+                <small>${escapeHtml(a.supermarket)}</small>
+                <small>Porzione: ${escapeHtml(a.portion || "100")} g/ml</small>
+              </th>
+              <th>
+                ${escapeHtml(b.name)}
+                <small>${escapeHtml(b.brand)}</small>
+                <small>${escapeHtml(b.supermarket)}</small>
+                <small>Porzione: ${escapeHtml(b.portion || "100")} g/ml</small>
+              </th>
             </tr>
           </thead>
-          <tbody>${metricRows}</tbody>
+
+          <tbody>
+            <tr class="comparison-section">
+              <th colspan="3">Valori nutrizionali</th>
+            </tr>
+
+            ${metricRows}
+
+            ${infoRows}
+          </tbody>
         </table>
       </div>
 
-      <h3>Valutazione per il diabete tipo 2</h3>
-      <div class="comparison-products">
-        <div class="comparison-product">${escapeHtml(a.diabetes).replace(/\n/g, "<br>")}</div>
-        <div class="comparison-product">${escapeHtml(b.diabetes).replace(/\n/g, "<br>")}</div>
-      </div>
-
-      <h3>Valutazione per il fegato grasso</h3>
-      <div class="comparison-products">
-        <div class="comparison-product">${escapeHtml(a.liver).replace(/\n/g, "<br>")}</div>
-        <div class="comparison-product">${escapeHtml(b.liver).replace(/\n/g, "<br>")}</div>
-      </div>
-
       <p class="warning">
-        Il confronto riprende le valutazioni registrate quando i prodotti sono stati salvati.
-        Non individua un vincitore assoluto e non sostituisce il parere del medico.
-        Prima di confrontare le quantità, controlla sempre le porzioni indicate.
+        Il confronto aiuta a leggere le differenze tra i prodotti,
+        ma non individua un vincitore assoluto e non sostituisce
+        il parere del medico. Le porzioni possono essere diverse:
+        controlla sempre le quantità riportate nelle intestazioni.
       </p>
 
       <button type="button" class="secondary" id="closeComparison">
@@ -556,8 +587,6 @@
       db = await openDatabase();
       await refreshArchive();
 
-      // Gestione del salvataggio con delegazione:
-      // resta attiva anche se la scheda del prodotto viene aggiornata.
       document.addEventListener("click", event => {
         if (event.target.closest("#saveProduct")) {
           saveCurrentProduct();
