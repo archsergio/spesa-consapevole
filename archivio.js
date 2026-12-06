@@ -77,6 +77,22 @@
     return text.replace(/\r?\n/g, "<br>");
   }
 
+  function getPortionUnit(record) {
+    const unit = String(record?.sourceData?.product_quantity_unit || "")
+      .trim()
+      .toLowerCase();
+
+    if (unit === "ml") return "ml";
+    if (unit === "g") return "g";
+
+    const categories = record?.sourceData?.categories_tags || [];
+    const categoryText = categories.join(" ").toLowerCase();
+
+    return /beverages|drinks|waters|juices|milks|soft-drinks|tea|coffee/.test(categoryText)
+      ? "ml"
+      : "g";
+  }
+
   function dateLabel(value) {
     const date = new Date(value);
 
@@ -157,7 +173,7 @@
     if (!record) return;
 
     const answer = prompt(
-      `Inserisci la nuova porzione per "${record.name}" in grammi o ml:`,
+      `Inserisci la nuova porzione per "${record.name}" in ${getPortionUnit(record)}:`,
       record.portion || "100"
     );
 
@@ -166,7 +182,7 @@
     const portion = Number(String(answer).replace(",", "."));
 
     if (!Number.isFinite(portion) || portion < 1 || portion > 2000) {
-      alert("Inserisci una quantità compresa tra 1 e 2000 grammi o ml.");
+      alert(`Inserisci una quantità compresa tra 1 e 2000 ${getPortionUnit(record)}.`);
       return;
     }
 
@@ -289,7 +305,7 @@
               <small>${escapeHtml(record.brand)}</small>
               <small>Supermercato: ${escapeHtml(record.supermarket)}</small>
               <small>Salvato il ${dateLabel(record.savedAt)}</small>
-              <small>Porzione: ${escapeHtml(record.portion || "100")} g/ml</small>
+              <small>Porzione: ${escapeHtml(record.portion || "100")} ${getPortionUnit(record)}</small>
               ${record.barcode
                 ? `<small>Codice: ${escapeHtml(record.barcode)}</small>`
                 : ""}
@@ -640,7 +656,7 @@
             ${escapeHtml(a.name)}
           </strong>
           <small style="display:block;color:#63736b;margin:4px 0 12px;">
-            ${escapeHtml(a.supermarket)} · ${escapeHtml(a.portion || "100")} g/ml
+            ${escapeHtml(a.supermarket)} · ${escapeHtml(a.portion || "100")} ${getPortionUnit(a)}
           </small>
 
           <div style="margin-bottom:10px;">
@@ -665,7 +681,7 @@
             ${escapeHtml(b.name)}
           </strong>
           <small style="display:block;color:#63736b;margin:4px 0 12px;">
-            ${escapeHtml(b.supermarket)} · ${escapeHtml(b.portion || "100")} g/ml
+            ${escapeHtml(b.supermarket)} · ${escapeHtml(b.portion || "100")} ${getPortionUnit(b)}
           </small>
 
           <div style="margin-bottom:10px;">
@@ -724,13 +740,13 @@
                   ${escapeHtml(a.name)}
                   <small>${escapeHtml(a.brand)}</small>
                   <small>${escapeHtml(a.supermarket)}</small>
-                  <small>Porzione: ${escapeHtml(a.portion || "100")} g/ml</small>
+                  <small>Porzione: ${escapeHtml(a.portion || "100")} ${getPortionUnit(a)}</small>
                 </th>
                 <th>
                   ${escapeHtml(b.name)}
                   <small>${escapeHtml(b.brand)}</small>
                   <small>${escapeHtml(b.supermarket)}</small>
-                  <small>Porzione: ${escapeHtml(b.portion || "100")} g/ml</small>
+                  <small>Porzione: ${escapeHtml(b.portion || "100")} ${getPortionUnit(b)}</small>
                 </th>
               </tr>
             </thead>
