@@ -1,5 +1,9 @@
 
-const $=id=>document.getElementById(id);
+let calculationRoot = null;
+
+const $ = id => calculationRoot
+  ? (calculationRoot.id === id ? calculationRoot : calculationRoot.querySelector("#" + id))
+  : document.getElementById(id);
 let stream=null,timer=null,detector=null,product=null;
 
 if("serviceWorker"in navigator){
