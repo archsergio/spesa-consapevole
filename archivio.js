@@ -72,16 +72,91 @@
     }[char]));
   }
 
+  // Formatta i testi anche quando Open Food Facts restituisce
+  // le informazioni consecutive, senza separazioni tra paragrafi.
   function formatCell(value) {
-    const raw = String(value ?? "").trim();
+    let raw = String(value ?? "").trim();
+
     if (!raw) return "Non disponibile";
 
-    return raw
-      .split(/\r?\n\s*\r?\n/)
+    // Uniforma le interruzioni di riga.
+    raw = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+    // Conserva i paragrafi già presenti e normalizza il testo
+    // all'interno di ciascun paragrafo.
+    let paragraphs = raw
+      .split(/\n\s*\n/)
+      .map(part => part.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
+    // Se il testo è arrivato tutto attaccato, riconosce
+    // l'inizio delle diverse informazioni e crea nuovi paragrafi.
+    const paragraphStarts = [
+      /Di questi,/gi,
+      /La porzione apporta/gi,
+      /La risposta glicemica/gi,
+
+      /Zuccheri totali:/gi,
+      /Grassi saturi:/gi,
+      /Energia:/gi,
+      /Per gli alimenti solidi,/gi,
+      /Classificazione NOVA/gi,
+
+      /Numero di additivi registrati:/gi,
+      /Il database non segnala/gi,
+      /Allergeni UE registrati/gi,
+      /Altre sostanze segnalate/gi,
+      /Possibili tracce registrate:/gi,
+      /Le informazioni sugli allergeni/gi,
+      /Nota sul glutine:/gi,
+      /Analisi degli ingredienti:/gi,
+      /Il database segnala/gi,
+      /Il database classifica/gi,
+      /La classificazione vegana/gi,
+      /La classificazione vegetariana/gi
+    ];
+
+    paragraphs = paragraphs.flatMap(paragraph => {
+      let parts = [paragraph];
+
+      for (const pattern of paragraphStarts) {
+        parts = parts.flatMap(part => {
+          const flags = pattern.flags.includes("g")
+            ? pattern.flags
+            : pattern.flags + "g";
+
+          const regex = new RegExp(pattern.source, flags);
+          const matches = [...part.matchAll(regex)];
+
+          if (matches.length === 0) return [part];
+
+          const result = [];
+          let start = 0;
+
+          for (const match of matches) {
+            if (match.index > start) {
+              result.push(part.slice(start, match.index).trim());
+            }
+
+            start = match.index;
+          }
+
+          if (start < part.length) {
+            result.push(part.slice(start).trim());
+          }
+
+          return result.filter(Boolean);
+        });
+      }
+
+      return parts;
+    });
+
+    return paragraphs
+      .filter(Boolean)
       .map(paragraph => {
-        const text = escapeHtml(paragraph.trim())
-          .replace(/\r?\n/g, "<br>");
-        return `<p style="margin:0 0 10px;line-height:1.5;">${text}</p>`;
+        const text = escapeHtml(paragraph);
+        return `<p style="margin:0 0 12px;line-height:1.5;">${text}</p>`;
       })
       .join("");
   }
@@ -406,8 +481,6 @@
     renderArchive();
   }
 
-  // Cerca il giudizio associato alla condizione richiesta,
-  // senza dipendere dalle interruzioni di riga di innerText.
   function getAssessment(record, condition) {
     const neutral = {
       level: 0,
@@ -529,9 +602,6 @@
     `;
   }
 
-  // Non somma i giudizi: individua una prevalenza solo
-  // quando un prodotto è almeno altrettanto favorevole
-  // su entrambe le condizioni e migliore in almeno una.
   function getOverallComparison(a, b) {
     const aDiabetes = getAssessment(a, "Diabete tipo 2").level;
     const bDiabetes = getAssessment(b, "Diabete tipo 2").level;
