@@ -1,10 +1,11 @@
 
-const CACHE = "spesa-consapevole-v13";
+const CACHE = "spesa-consapevole-v14";
 
 const FILES = [
   "./",
   "./index.html",
   "./app.js",
+  "./archivio.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
@@ -42,8 +43,11 @@ self.addEventListener("fetch", event => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Per app.js scarica sempre la versione aggiornata dalla rete.
-  if (url.pathname.endsWith("/app.js")) {
+  // Per app.js e archivio.js scarica sempre la versione aggiornata.
+  if (
+    url.pathname.endsWith("/app.js") ||
+    url.pathname.endsWith("/archivio.js")
+  ) {
     event.respondWith(
       fetch(new Request(request, { cache: "no-store" }))
         .then(response => {
