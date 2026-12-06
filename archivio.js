@@ -73,8 +73,17 @@
   }
 
   function formatCell(value) {
-    const text = escapeHtml(value || "Non disponibile");
-    return text.replace(/\r?\n/g, "<br>");
+    const raw = String(value ?? "").trim();
+    if (!raw) return "Non disponibile";
+
+    return raw
+      .split(/\r?\n\s*\r?\n/)
+      .map(paragraph => {
+        const text = escapeHtml(paragraph.trim())
+          .replace(/\r?\n/g, "<br>");
+        return `<p style="margin:0 0 10px;line-height:1.5;">${text}</p>`;
+      })
+      .join("");
   }
 
   function getPortionUnit(record) {
@@ -593,13 +602,13 @@
       const metricB = (b.metrics || []).find(item => item.name === name);
 
       const valueA = metricA
-        ? `<strong>${escapeHtml(metricA.portionValue)}</strong>
-           <small>${escapeHtml(metricA.detail)}</small>`
+        ? `<strong style="display:block;margin-bottom:4px;">${escapeHtml(metricA.portionValue)}</strong>
+           <small style="display:block;line-height:1.45;">${escapeHtml(metricA.detail)}</small>`
         : "Non disponibile";
 
       const valueB = metricB
-        ? `<strong>${escapeHtml(metricB.portionValue)}</strong>
-           <small>${escapeHtml(metricB.detail)}</small>`
+        ? `<strong style="display:block;margin-bottom:4px;">${escapeHtml(metricB.portionValue)}</strong>
+           <small style="display:block;line-height:1.45;">${escapeHtml(metricB.detail)}</small>`
         : "Non disponibile";
 
       return `
