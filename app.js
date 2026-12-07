@@ -4,86 +4,143 @@ let calculationRoot = null;
 const $ = id => calculationRoot
   ? (calculationRoot.id === id ? calculationRoot : calculationRoot.querySelector("#" + id))
   : document.getElementById(id);
-let stream=null,timer=null,detector=null,product=null;
 
-if("serviceWorker"in navigator){
- addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+let scannerControls = null;
+let scannerReader = null;
+let scannerStarting = false;
+let scannerCancelled = false;
+let product = null;
+
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
-$("start").onclick=startScan;
-$("stop").onclick=stopScan;
-$("search").onclick=()=>findProduct($("barcode").value.trim());
+$("start").onclick = startScan;
+$("stop").onclick = stopScan;
+$("search").onclick = () => findProduct($("barcode").value.trim());
+
 window.addEventListener("load", () => {
   startScan();
 });
 
-$("barcode").addEventListener("keydown",e=>{
- if(e.key==="Enter")findProduct($("barcode").value.trim());
+$("barcode").addEventListener("keydown", e => {
+  if (e.key === "Enter") findProduct($("barcode").value.trim());
 });
 
-$("portion").addEventListener("input",()=>{
- if(product)showProduct(product);
+$("portion").addEventListener("input", () => {
+  if (product) showProduct(product);
 });
 
-async function startScan(){
- const msg=$("scanMsg"),video=$("camera");
+async function startScan() {
+  const msg = $("scanMsg");
+  const video = $("camera");
 
- if(!navigator.mediaDevices?.getUserMedia){
-  msg.textContent="Fotocamera non disponibile: inserisci il codice manualmente.";
-  return;
- }
+  if (scannerStarting || scannerControls) return;
 
- if(!("BarcodeDetector"in window)){
-  msg.textContent="Questo browser non supporta la scansione automatica. Inserisci il codice manualmente.";
-  return;
- }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    msg.textContent = "Fotocamera non disponibile: inserisci il codice manualmente.";
+    return;
+  }
 
- try{
-  detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
-  stream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:{ideal:"environment"}},
-   audio:false
-  });
+  scannerStarting = true;
+  scannerCancelled = false;
 
-  video.srcObject=stream;
-video.style.display="block";
-video.muted=true;
-await video.play();
+  $("start").disabled = true;
+  $("stop").disabled = false;
 
-  $("start").disabled=true;
-  $("stop").disabled=false;
-  msg.textContent="Inquadra il codice a barre.";
+  msg.textContent = "Preparazione della fotocamera...";
 
-  timer=setInterval(async()=>{
-   if(video.readyState<2)return;
+  let scanCompleted = false;
 
-   try{
-    const found=await detector.detect(video);
-    if(found.length){
-     const code=found[0].rawValue;
-     $("barcode").value=code;
-     stopScan();
-     findProduct(code);
+  try {
+    const { BrowserMultiFormatReader } = await import(
+      "https://esm.sh/@zxing/browser@0.2.1?bundle"
+    );
+
+    if (scannerCancelled) return;
+
+    scannerReader = new BrowserMultiFormatReader();
+
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.style.display = "block";
+
+    msg.textContent = "Attendo l'accesso alla fotocamera...";
+
+    const controls = await scannerReader.decodeFromVideoDevice(
+      undefined,
+      video,
+      (result, error, callbackControls) => {
+        if (!result || scanCompleted || scannerCancelled) return;
+
+        const code = result.getText();
+
+        // Accetta soltanto codici numerici compatibili con EAN/UPC.
+        if (!/^\d{8,14}$/.test(code)) return;
+
+        scanCompleted = true;
+
+        $("barcode").value = code;
+
+        if (callbackControls) {
+          callbackControls.stop();
+        }
+
+        scannerControls = null;
+        stopScan();
+        findProduct(code);
+      }
+    );
+
+    if (scannerCancelled || scanCompleted) {
+      controls.stop();
+      return;
     }
-   }catch(e){}
-  },350);
 
- }catch(e){
-  msg.textContent="Impossibile aprire la fotocamera. Verifica i permessi o inserisci il codice.";
-  stopScan();
- }
+    scannerControls = controls;
+    msg.textContent = "Inquadra il codice a barre.";
+
+  } catch (e) {
+    if (!scannerCancelled) {
+      msg.textContent =
+        "Impossibile avviare la scansione. Verifica la connessione e i permessi della fotocamera, oppure inserisci il codice manualmente.";
+    }
+
+    stopScan();
+
+  } finally {
+    scannerStarting = false;
+
+    if (!scannerControls) {
+      $("start").disabled = false;
+      $("stop").disabled = true;
+    }
+  }
 }
 
-function stopScan(){
- if(timer)clearInterval(timer);
- timer=null;
+function stopScan() {
+  scannerCancelled = true;
 
- if(stream)stream.getTracks().forEach(t=>t.stop());
- stream=null;
- $("camera").srcObject=null;
- $("camera").style.display="none";
- $("start").disabled=false;
- $("stop").disabled=true;
+  if (scannerControls) {
+    scannerControls.stop();
+    scannerControls = null;
+  }
+
+  const video = $("camera");
+
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(track => track.stop());
+  }
+
+  video.pause();
+  video.srcObject = null;
+  video.style.display = "none";
+
+  $("start").disabled = false;
+  $("stop").disabled = true;
 }
 
 function value(obj,keys){
@@ -718,6 +775,7 @@ function showProduct(p){
 
  $("nova").textContent="";
 }
+
 // Funzioni utilizzate dall'archivio per conservare e ricalcolare
 // i dati originali dei prodotti senza duplicare le formule.
 
