@@ -6,10 +6,9 @@
 <meta name="theme-color" content="#176b55">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Spesa Consapevole</title>
-
 <style>
 :root{
- font-family:system-ui,Arial,sans-serif;
+ font-family:system-ui,-apple-system,Arial,sans-serif;
  color:#1c2924;
  background:#f3f7f4;
 }
@@ -18,244 +17,351 @@ body{margin:0}
 header{
  background:#176b55;
  color:#fff;
- padding:20px;
+ padding:16px 18px 12px;
 }
-header h1{
- margin:0 0 5px;
- font-size:1.45rem;
+header h1{margin:0 0 4px;font-size:1.35rem}
+header p{margin:0;font-size:.88rem;opacity:.92}
+nav.tabs{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:6px;
+ background:#115342;
+ padding:8px 12px;
+ position:sticky;
+ top:0;
+ z-index:20;
 }
-main{
- max-width:760px;
- margin:auto;
- padding:15px;
+nav.tabs button{
+ background:#1d7a62;
+ color:#fff;
+ border:0;
+ border-radius:9px;
+ padding:9px 4px;
+ font-size:.84rem;
+ font-weight:650;
 }
+nav.tabs button.active{
+ background:#fff;
+ color:#176b55;
+}
+main{max-width:760px;margin:auto;padding:14px}
 .card{
  background:#fff;
  border-radius:15px;
- padding:16px;
+ padding:15px;
  margin:0 0 14px;
  box-shadow:0 2px 12px #163c2a12;
 }
-h2{
- font-size:1.08rem;
- margin:0 0 12px;
-}
-h3{
- font-size:1rem;
- margin:16px 0 8px;
-}
-p{line-height:1.45}
+h2{font-size:1.06rem;margin:0 0 10px}
+h3{font-size:.96rem;margin:14px 0 8px}
+p{line-height:1.45;margin:6px 0}
 button{
  border:0;
  border-radius:11px;
- padding:12px 15px;
+ padding:11px 14px;
  background:#176b55;
  color:#fff;
  font-weight:650;
- font-size:1rem;
+ font-size:.96rem;
+ cursor:pointer;
 }
-button.secondary{
- background:#e5efeb;
- color:#174c3e;
-}
-button:disabled{opacity:.55}
-.row{
- display:flex;
- gap:8px;
-}
-.row>*{
- flex:1;
- min-width:0;
-}
+button.secondary{background:#e5efeb;color:#174c3e}
+button.danger{background:#fdeaea;color:#a52828}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
 input{
  width:100%;
- padding:12px;
+ padding:11px;
  border:1px solid #cbd8d1;
  border-radius:10px;
  font:inherit;
 }
-label{
- display:block;
- font-weight:600;
- margin:12px 0 6px;
-}
-.hint,.muted{
- color:#63736b;
- font-size:.88rem;
+label{display:block;font-weight:600;margin:10px 0 5px}
+.hint,.muted{color:#63736b;font-size:.86rem}
+#cameraBox{
+ position:relative;
+ background:#17231f;
+ border-radius:12px;
+ overflow:hidden;
+ min-height:210px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ margin-bottom:10px;
 }
 #camera{
  width:100%;
- max-height:280px;
+ max-height:260px;
  object-fit:cover;
- background:#17231f;
+ display:block;
+}
+.scan-frame{
+ position:absolute;
+ inset:18% 12%;
+ border:2px solid #5eead4;
  border-radius:10px;
- display:none;
- margin-top:12px;
+ pointer-events:none;
+ box-shadow:0 0 0 999px #00000038;
 }
 .hidden{display:none!important}
 .sub{
  border:1px solid #dce7e1;
  border-radius:12px;
- padding:13px;
+ padding:12px;
  margin-top:12px;
 }
-.grid{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:8px;
+.prod-head{
+ display:flex;
+ gap:12px;
+ align-items:center;
 }
-.metric{
- background:#f3f7f4;
- padding:10px;
- border-radius:9px;
+.prod-thumb{
+ width:68px;
+ height:68px;
+ border-radius:10px;
+ object-fit:cover;
+ background:#eef4f1;
+ flex-shrink:0;
 }
-.metric b{
- display:block;
- font-size:1rem;
-}
-.metric small{color:#64736c}
-.warning{
- background:#fff5df;
- border-left:4px solid #d99a22;
- padding:11px;
- border-radius:8px;
- margin-top:12px;
-}
-footer{
+.badge{
+ display:inline-flex;
+ align-items:center;
+ gap:6px;
+ padding:4px 10px;
+ border-radius:999px;
  font-size:.82rem;
- color:#64736c;
- line-height:1.5;
- padding:4px 4px 24px;
+ font-weight:700;
 }
-a{color:#176b55}
-
-/* Semafori */
+.badge.green{background:#e3f6eb;color:#166534}
+.badge.orange{background:#fef3c7;color:#92400e}
+.badge.red{background:#fee2e2;color:#991b1b}
+.dot{
+ width:12px;
+ height:12px;
+ border-radius:50%;
+ display:inline-block;
+}
+.dot.green{background:#239653}
+.dot.orange{background:#e59417}
+.dot.red{background:#d94343}
 #trafficLights{
  display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr));
  gap:10px;
- margin:14px 0;
+ margin:12px 0;
 }
 .traffic-card{
  border:1px solid #dce7e1;
  border-radius:12px;
- padding:12px;
- background:#fff;
- min-width:0;
+ padding:11px;
 }
-.traffic-heading{
+.traffic-heading{display:flex;align-items:center;gap:7px;font-weight:700;margin-bottom:5px}
+.traffic-status{font-size:.9rem;font-weight:700;margin:0 0 4px}
+.traffic-reason{font-size:.83rem;color:#52645b;margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{background:#f3f7f4;padding:10px;border-radius:9px}
+.metric b{display:block;font-size:.98rem}
+.metric small{color:#64736c}
+.item-btn{
+ width:100%;
+ text-align:left;
+ background:#f8fbf9;
+ color:#1c2924;
+ border:1px solid #dce7e1;
+ border-radius:10px;
+ padding:10px 12px;
+ margin-bottom:7px;
  display:flex;
+ justify-content:space-between;
  align-items:center;
  gap:8px;
- font-weight:700;
- margin-bottom:7px;
 }
-.traffic-dot{
- width:17px;
- height:17px;
- min-width:17px;
+.scale-box{
+ background:#f3f7f4;
+ border-radius:10px;
+ padding:11px;
+ margin-top:8px;
+ border:1px solid #d5e2db;
+}
+.scale-bar{
+ position:relative;
+ height:14px;
+ border-radius:999px;
+ background:linear-gradient(90deg,#239653 0%,#239653 33%,#e59417 33%,#e59417 66%,#d94343 66%,#d94343 100%);
+ margin:12px 0 6px;
+}
+.scale-pin{
+ position:absolute;
+ top:-5px;
+ width:24px;
+ height:24px;
  border-radius:50%;
- display:inline-block;
- border:2px solid #fff;
- box-shadow:0 0 0 1px #aab8b0;
+ background:#1c2924;
+ border:3px solid #fff;
+ transform:translateX(-50%);
+ box-shadow:0 2px 6px #00000044;
 }
-.traffic-dot.green{background:#239653}
-.traffic-dot.yellow{background:#e5ad20}
-.traffic-dot.red{background:#d94343}
-.traffic-status{
- font-size:.92rem;
- font-weight:700;
- margin:0 0 5px;
-}
-.traffic-reason{
- font-size:.84rem;
- line-height:1.35;
+.scale-labels{
+ display:flex;
+ justify-content:space-between;
+ font-size:.76rem;
  color:#52645b;
- margin:0;
 }
-.traffic-note{
- grid-column:1/-1;
- font-size:.78rem;
- line-height:1.4;
- color:#63736b;
- margin:0;
+.archive-item{
+ display:flex;
+ align-items:center;
+ gap:11px;
+ padding:10px;
+ border:1px solid #dce7e1;
+ border-radius:12px;
+ margin-bottom:9px;
+ cursor:pointer;
+ background:#fff;
 }
-@media(max-width:430px){
- #trafficLights{grid-template-columns:1fr}
+.additive-row{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:8px;
+ padding:8px 10px;
+ border-radius:9px;
+ background:#f8fbf9;
+ border:1px solid #e2ece7;
+ margin-bottom:6px;
+}
+.warning{
+ background:#fff5df;
+ border-left:4px solid #d99a22;
+ padding:10px;
+ border-radius:8px;
+ margin-top:10px;
+ font-size:.88rem;
+}
+footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
+@media(max-width:460px){
+ #trafficLights,.grid{grid-template-columns:1fr}
 }
 </style>
 </head>
-
 <body>
 <header>
 <h1>Spesa Consapevole</h1>
-<div>Leggi il codice a barre e interpreta i valori nutrizionali.</div>
+<p>Scansiona, confronta e salva i prodotti per diabete tipo 2 e fegato grasso.</p>
 </header>
 
-<main>
-<section class="card">
-<h2>Trova un prodotto</h2>
-<div class="row">
-<button id="start">Inquadra codice a barre</button>
-<button class="secondary" id="stop" disabled>Ferma fotocamera</button>
-</div>
-<video id="camera" playsinline></video>
-<p id="scanMsg" class="hint">Consenti l'accesso alla fotocamera. Se la scansione non è disponibile, inserisci il codice manualmente.</p>
+<nav class="tabs" aria-label="Menu principale">
+<button id="tabScan" class="active">Scansiona</button>
+<button id="tabArchive">Archivio</button>
+<button id="tabRank">Classifica</button>
+<button id="tabAlt">Alternative</button>
+</nav>
 
-<label for="barcode">Codice a barre (EAN)</label>
+<main>
+<!-- SCHEDA 1: SCANSIONE -->
+<section id="viewScan">
+<div class="card">
+<h2>Inquadra o digita il codice a barre</h2>
+<div id="cameraBox">
+<video id="camera" playsinline muted></video>
+<div class="scan-frame"></div>
+</div>
+<div class="row">
+<button id="start">Avvia fotocamera</button>
+<button class="secondary" id="stop" disabled>Ferma</button>
+</div>
+<p id="scanMsg" class="hint">Avvio fotocamera in corso… oppure digita il codice qui sotto.</p>
+
+<label for="barcode">Codice a barre manuale (EAN)</label>
 <div class="row">
 <input id="barcode" inputmode="numeric" placeholder="Es. 8000500037560">
-<button id="search">Cerca</button>
+<button id="search">Cerca prodotto</button>
 </div>
-<p class="hint">I dati sono recuperati dal database pubblico Open Food Facts e potrebbero essere incompleti.</p>
-</section>
+</div>
 
-<section class="card hidden" id="result" aria-live="polite">
-<h2 id="name"></h2>
-<p class="muted" id="brand"></p>
-<div id="trafficLights" aria-live="polite"></div>
+<div class="card hidden" id="result" aria-live="polite">
+<div class="prod-head">
+<img id="prodImg" class="prod-thumb hidden" alt="Foto prodotto">
+<div>
+<h2 id="name" style="margin-bottom:3px"></h2>
+<p class="muted" id="brand" style="margin:0 0 6px"></p>
+<span id="overallBadge" class="badge green"></span>
+</div>
+</div>
+
+<div class="row" style="margin-top:12px">
+<button id="saveProduct">Salva in Archivio</button>
+<button class="secondary" id="goAlt">Cerca alternative</button>
+</div>
+
+<div id="trafficLights"></div>
 
 <div class="sub">
-<h2>Valori per la quantità che consumerai</h2>
-<label for="portion">Porzione (grammi o ml)</label>
+<h2>Porzione da valutare (grammi o ml)</h2>
 <input id="portion" type="number" min="1" max="2000" value="100">
-<p class="hint">I valori sono stimati proporzionalmente dai dati per 100 g/ml. Per le bevande, i ml sono un'approssimazione.</p>
-<div class="grid" id="metrics"></div>
+<div class="grid" id="metrics" style="margin-top:10px"></div>
 </div>
 
 <div class="sub">
-<h2>Valutazione per il diabete tipo 2</h2>
+<h2>Elementi positivi e negativi (tocca una voce per la linea graduata)</h2>
+<div id="factorList"></div>
+<div id="scaleDetail" class="scale-box hidden"></div>
+</div>
+
+<div class="sub">
+<h2>Additivi rilevati e livello di rischio</h2>
+<div id="additivesBox"></div>
+</div>
+
+<div class="sub">
+<h2>Dettaglio diabete tipo 2 e fegato grasso</h2>
 <div id="diabetes"></div>
-</div>
-
-<div class="sub">
-<h2>Valutazione per il fegato grasso</h2>
+<hr style="border:0;border-top:1px solid #e3ece7;margin:10px 0">
 <div id="liver"></div>
 </div>
 
 <div id="warning" class="warning hidden"></div>
-<h3>Ingredienti</h3>
+<h3>Elenco ingredienti dichiarato</h3>
 <div id="ingredients" class="muted"></div>
-<p id="nova" class="muted"></p>
+</div>
 </section>
 
-<section class="card">
-<h2>Come interpretare i risultati</h2>
-<p><b>Diabete tipo 2.</b> Considera soprattutto i carboidrati totali della porzione e la quota di zuccheri. Gli zuccheri sono già compresi nei carboidrati: non sommarli una seconda volta. Fibre, tipo di alimento e composizione del pasto aiutano a interpretare il dato.</p>
-<p><b>Fegato grasso.</b> Considera il modello alimentare complessivo e, per il singolo prodotto, zuccheri aggiunti (se dichiarati), grassi saturi, energia, bevande zuccherate e grado di trasformazione. Gli zuccheri totali non equivalgono agli zuccheri aggiunti.</p>
-<p class="muted">Non esistono soglie universali che permettano di classificare ogni prodotto come permesso o vietato. Porzione, frequenza e alimentazione complessiva contano.</p>
+<!-- SCHEDA 2: ARCHIVIO -->
+<section id="viewArchive" class="hidden">
+<div class="card">
+<div class="row" style="align-items:center">
+<h2 style="margin:0">Archivio prodotti salvati</h2>
+<button class="danger" id="clearArchive" style="flex:0 0 auto">Svuota tutto</button>
+</div>
+<p class="hint">Tocca un prodotto per rivedere porzione, elementi positivi/negativi e linea graduata.</p>
+<div id="archiveList" style="margin-top:10px"></div>
+</div>
+</section>
+
+<!-- SCHEDA 3: CLASSIFICA -->
+<section id="viewRank" class="hidden">
+<div class="card">
+<h2>Classifica dei prodotti salvati</h2>
+<p class="hint">Ordinati dal profilo migliore (bollino verde) al mediocre (arancione) e scarso (rosso).</p>
+<div id="rankList" style="margin-top:10px"></div>
+</div>
+</section>
+
+<!-- SCHEDA 4: ALTERNATIVE -->
+<section id="viewAlt" class="hidden">
+<div class="card">
+<h2>Prodotti alternativi sul mercato</h2>
+<p id="altIntro" class="hint">Scansiona o apri un prodotto per cercare alternative nella stessa categoria con meno zuccheri, carboidrati o grassi saturi.</p>
+<div id="altList" style="margin-top:10px"></div>
+</div>
 </section>
 
 <footer>
-<b>Avvertenza:</b> questa app è informativa, non è un dispositivo medico e non sostituisce diabetologo o dietista. Non considera terapia, glicemie, funzione renale, situazione clinica epatica o obiettivi individuali. Controlla sempre l'etichetta: il database può contenere dati mancanti o inesatti.<br><br>
-Fonti di riferimento:
-<a href="https://diabetesjournals.org/care/issue/49/Supplement_1" target="_blank" rel="noopener">ADA Standards of Care 2026</a>;
-<a href="https://easl.eu/publication/easl-easd-easo-clinical-practice-guidelines-on-the-management-of-metabolic-dysfunction-associated-steatotic-liver-disease-masld/" target="_blank" rel="noopener">linee guida EASL-EASD-EASO 2024 sulla MASLD</a>.
-Dati dei prodotti:
-<a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>.
+<b>Nota informativa:</b> strumento personale di orientamento basato su dati Open Food Facts. Non sostituisce il parere del medico o del diabetologo. Controlla sempre l'etichetta fisica sulla confezione.
 </footer>
 </main>
 
+<script src="rules.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
