@@ -13,6 +13,9 @@ if("serviceWorker"in navigator){
 $("start").onclick=startScan;
 $("stop").onclick=stopScan;
 $("search").onclick=()=>findProduct($("barcode").value.trim());
+window.addEventListener("load", () => {
+  startScan();
+});
 
 $("barcode").addEventListener("keydown",e=>{
  if(e.key==="Enter")findProduct($("barcode").value.trim());
@@ -43,8 +46,9 @@ async function startScan(){
   });
 
   video.srcObject=stream;
-  video.style.display="block";
-  await video.play();
+video.style.display="block";
+video.muted=true;
+await video.play();
 
   $("start").disabled=true;
   $("stop").disabled=false;
