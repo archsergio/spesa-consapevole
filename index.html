@@ -77,7 +77,13 @@ input{
  border-radius:10px;
  font:inherit;
 }
-label{display:block;font-weight:600;margin:10px 0 5px}
+input[type="checkbox"]{
+ width:20px;
+ height:20px;
+ accent-color:#176b55;
+ flex-shrink:0;
+}
+label{display:block;font-weight:600;margin:10px 0 5px;font-size:.92rem}
 .hint,.muted{color:#63736b;font-size:.86rem}
 #cameraBox{
  position:relative;
@@ -117,8 +123,8 @@ label{display:block;font-weight:600;margin:10px 0 5px}
  align-items:center;
 }
 .prod-thumb{
- width:68px;
- height:68px;
+ width:64px;
+ height:64px;
  border-radius:10px;
  object-fit:cover;
  background:#eef4f1;
@@ -130,15 +136,15 @@ label{display:block;font-weight:600;margin:10px 0 5px}
  gap:6px;
  padding:4px 10px;
  border-radius:999px;
- font-size:.82rem;
+ font-size:.8rem;
  font-weight:700;
 }
 .badge.green{background:#e3f6eb;color:#166534}
 .badge.orange{background:#fef3c7;color:#92400e}
 .badge.red{background:#fee2e2;color:#991b1b}
 .dot{
- width:12px;
- height:12px;
+ width:11px;
+ height:11px;
  border-radius:50%;
  display:inline-block;
 }
@@ -211,13 +217,17 @@ label{display:block;font-weight:600;margin:10px 0 5px}
 .archive-item{
  display:flex;
  align-items:center;
- gap:11px;
+ gap:10px;
  padding:10px;
  border:1px solid #dce7e1;
  border-radius:12px;
  margin-bottom:9px;
- cursor:pointer;
  background:#fff;
+}
+.archive-body{
+ flex:1;
+ min-width:0;
+ cursor:pointer;
 }
 .additive-row{
  display:flex;
@@ -229,6 +239,25 @@ label{display:block;font-weight:600;margin:10px 0 5px}
  background:#f8fbf9;
  border:1px solid #e2ece7;
  margin-bottom:6px;
+}
+.compare-wrap{
+ overflow-x:auto;
+ margin-top:10px;
+}
+.compare-table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:.86rem;
+}
+.compare-table th,.compare-table td{
+ border:1px solid #dce7e1;
+ padding:8px;
+ text-align:left;
+ vertical-align:top;
+}
+.compare-table th{
+ background:#f3f7f4;
+ font-weight:700;
 }
 .warning{
  background:#fff5df;
@@ -247,7 +276,7 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 <body>
 <header>
 <h1>Spesa Consapevole</h1>
-<p>Scansiona, confronta e salva i prodotti per diabete tipo 2 e fegato grasso.</p>
+<p>Scansiona, confronta qualità e prezzo, salva i prodotti adatti a te.</p>
 </header>
 
 <nav class="tabs" aria-label="Menu principale">
@@ -289,6 +318,31 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 </div>
 
+<div class="sub">
+<h2>Porzione, prezzo e punto vendita (facoltativi)</h2>
+<div class="row">
+<div>
+<label for="portion">Porzione (g o ml)</label>
+<input id="portion" type="number" min="1" max="2000" value="100">
+</div>
+<div>
+<label for="packWeight">Peso confezione (g/ml)</label>
+<input id="packWeight" type="number" min="1" max="20000" placeholder="Es. 250">
+</div>
+</div>
+<div class="row">
+<div>
+<label for="priceInput">Prezzo confezione (€)</label>
+<input id="priceInput" type="number" step="0.01" min="0" placeholder="Es. 2.49">
+</div>
+<div>
+<label for="storeInput">Supermercato</label>
+<input id="storeInput" placeholder="Es. Esselunga, Coop, Lidl">
+</div>
+</div>
+<p id="unitPriceNote" class="hint" style="margin-top:6px"></p>
+</div>
+
 <div class="row" style="margin-top:12px">
 <button id="saveProduct">Salva in Archivio</button>
 <button class="secondary" id="goAlt">Cerca alternative</button>
@@ -297,9 +351,8 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 <div id="trafficLights"></div>
 
 <div class="sub">
-<h2>Porzione da valutare (grammi o ml)</h2>
-<input id="portion" type="number" min="1" max="2000" value="100">
-<div class="grid" id="metrics" style="margin-top:10px"></div>
+<h2>Valori nutrizionali sulla porzione</h2>
+<div class="grid" id="metrics"></div>
 </div>
 
 <div class="sub">
@@ -326,14 +379,21 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 </section>
 
-<!-- SCHEDA 2: ARCHIVIO -->
+<!-- SCHEDA 2: ARCHIVIO E CONFRONTO -->
 <section id="viewArchive" class="hidden">
 <div class="card">
 <div class="row" style="align-items:center">
-<h2 style="margin:0">Archivio prodotti salvati</h2>
-<button class="danger" id="clearArchive" style="flex:0 0 auto">Svuota tutto</button>
+<h2 style="margin:0">Archivio e confronto prodotti</h2>
+<button class="danger" id="clearArchive" style="flex:0 0 auto">Svuota</button>
 </div>
-<p class="hint">Tocca un prodotto per rivedere porzione, elementi positivi/negativi e linea graduata.</p>
+<p class="hint">Spunta 2 o più prodotti per confrontarli su diabete, fegato grasso e prezzo. Tocca il nome per riaprire la scheda.</p>
+
+<div class="row" style="margin:10px 0">
+<button id="compareBtn" disabled>Confronta selezionati (0)</button>
+<button class="secondary" id="resetCompareBtn" class="hidden">Azzera spunte</button>
+</div>
+
+<div id="compareBox" class="sub hidden"></div>
 <div id="archiveList" style="margin-top:10px"></div>
 </div>
 </section>
@@ -342,7 +402,7 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 <section id="viewRank" class="hidden">
 <div class="card">
 <h2>Classifica dei prodotti salvati</h2>
-<p class="hint">Ordinati dal profilo migliore (bollino verde) al mediocre (arancione) e scarso (rosso).</p>
+<p class="hint">Ordinati dal profilo migliore per diabete e fegato grasso (verde) al mediocre (arancione) e scarso (rosso).</p>
 <div id="rankList" style="margin-top:10px"></div>
 </div>
 </section>
