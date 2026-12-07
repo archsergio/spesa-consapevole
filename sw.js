@@ -1,12 +1,13 @@
-
 const CACHE = "spesa-consapevole-v14";
 
-const FILES = [
+const CORE_FILES = [
   "./",
   "./index.html",
   "./app.js",
-  "./archivio.js",
-  "./manifest.webmanifest",
+  "./manifest.webmanifest"
+];
+
+const OPTIONAL_FILES = [
   "./icon-192.png",
   "./icon-512.png"
 ];
@@ -14,7 +15,12 @@ const FILES = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(FILES))
+      .then(async cache => {
+        await cache.addAll(CORE_FILES);
+        await Promise.allSettled(
+          OPTIONAL_FILES.map(file => cache.add(file))
+        );
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -43,32 +49,31 @@ self.addEventListener("fetch", event => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Per app.js e archivio.js scarica sempre la versione aggiornata.
-  if (
-    url.pathname.endsWith("/app.js") ||
-    url.pathname.endsWith("/archivio.js")
-  ) {
+  // Per app.js, index.html e la root prova prima la rete per ricevere sempre gli aggiornamenti.
+  const isAppShell =
+    request.mode === "navigate" ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith("/index.html") ||
+    url.pathname.endsWith("/app.js");
+
+  if (isAppShell) {
     event.respondWith(
       fetch(new Request(request, { cache: "no-store" }))
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
-
             event.waitUntil(
-              caches.open(CACHE)
-                .then(cache => cache.put(request, copy))
+              caches.open(CACHE).then(cache => cache.put(request, copy))
             );
           }
-
           return response;
         })
         .catch(() => caches.match(request))
     );
-
     return;
   }
 
-  // Per gli altri file usa la cache, se disponibile.
+  // Per icone e manifest usa la cache, se disponibile.
   event.respondWith(
     caches.match(request)
       .then(cached => cached || fetch(request))
