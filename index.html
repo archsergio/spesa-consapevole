@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="it">
 <head>
@@ -54,7 +53,6 @@ button{
  color:#fff;
  font-weight:650;
  font-size:1rem;
- cursor:pointer;
 }
 button.secondary{
  background:#e5efeb;
@@ -69,13 +67,12 @@ button:disabled{opacity:.55}
  flex:1;
  min-width:0;
 }
-input,select{
+input{
  width:100%;
  padding:12px;
  border:1px solid #cbd8d1;
  border-radius:10px;
  font:inherit;
- background:#fff;
 }
 label{
  display:block;
@@ -183,128 +180,8 @@ a{color:#176b55}
  color:#63736b;
  margin:0;
 }
-
-/* Archivio */
-.archive-item{
- display:flex;
- align-items:center;
- justify-content:space-between;
- gap:10px;
- border:1px solid #dce7e1;
- border-radius:11px;
- padding:11px;
- margin-top:9px;
-}
-.archive-select{
- display:flex;
- align-items:flex-start;
- gap:10px;
- flex:1;
- min-width:0;
- margin:0;
- font-weight:400;
-}
-.archive-select input{
- width:20px;
- min-width:20px;
- height:20px;
- margin-top:3px;
-}
-.archive-select span{
- display:grid;
- gap:3px;
- min-width:0;
- overflow-wrap:anywhere;
-}
-.archive-select small,
-.comparison-product small{
- display:block;
- color:#63736b;
- font-size:.82rem;
-}
-.archive-actions{
- display:flex;
- flex-direction:column;
- gap:6px;
- flex-shrink:0;
-}
-
-.archive-edit,
-.archive-delete{
- padding:9px 11px;
- font-size:.85rem;
- flex-shrink:0;
-}
-
-@media(max-width:430px){
- .archive-item{
-  flex-wrap:wrap;
- }
- .archive-actions{
-  width:100%;
-  flex-direction:row;
- }
- .archive-actions button{
-  flex:1;
- }
-}
-.archive-tools{
- display:grid;
- gap:9px;
- margin:12px 0;
-}
-.comparison-products{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:9px;
-}
-.comparison-product{
- min-width:0;
- overflow-wrap:anywhere;
- background:#f3f7f4;
- border:1px solid #dce7e1;
- border-radius:10px;
- padding:11px;
- line-height:1.5;
-}
-.comparison-product strong{
- display:block;
- margin-bottom:5px;
-}
-.comparison-scroll{
- overflow-x:auto;
- margin-top:10px;
-}
-.comparison-table{
- border-collapse:collapse;
- width:100%;
- min-width:470px;
- font-size:.88rem;
-}
-.comparison-table th,
-.comparison-table td{
- border:1px solid #dce7e1;
- padding:9px;
- text-align:left;
- vertical-align:top;
-}
-.comparison-table th{
- background:#f3f7f4;
-}
-.comparison-table td small{
- display:block;
- color:#63736b;
- margin-top:4px;
-}
-#archiveStatus,#archiveMessage,#saveMessage{
- font-size:.85rem;
- color:#52645b;
-}
 @media(max-width:430px){
  #trafficLights{grid-template-columns:1fr}
- .comparison-products{grid-template-columns:1fr}
- .archive-item{align-items:flex-start}
- .archive-delete{padding:8px}
 }
 </style>
 </head>
@@ -358,56 +235,13 @@ a{color:#176b55}
 
 <div id="warning" class="warning hidden"></div>
 <h3>Ingredienti</h3>
-<p id="ingredients" class="muted"></p>
+<div id="ingredients" class="muted"></div>
 <p id="nova" class="muted"></p>
-
-<div class="sub">
-<h2>Salva questo prodotto</h2>
-<label for="supermarket">Supermercato</label>
-<input id="supermarket" type="text" placeholder="Es. Esselunga, Coop, Lidl...">
-<button id="saveProduct" style="margin-top:10px;width:100%">
-Salva nell'archivio
-</button>
-<p id="saveMessage" aria-live="polite"></p>
-</div>
 </section>
-
-<section class="card" id="archiveSection">
-<h2>Archivio prodotti</h2>
-<p class="hint">I prodotti salvati restano su questo dispositivo e nel browser utilizzato. Puoi conservarli anche con un backup.</p>
-<p id="archiveStatus" class="muted">Preparazione archivio...</p>
-
-<div class="archive-tools">
-<input id="archiveSearch" type="search" placeholder="Cerca per nome, marca o codice">
-<select id="storeFilter">
-<option value="">Tutti i supermercati</option>
-</select>
-</div>
-
-<div class="row">
-<button id="compareButton" disabled>Confronta due prodotti</button>
-</div>
-<p id="selectionMessage" class="hint">Seleziona due prodotti per confrontarli.</p>
-
-<div id="archiveList"></div>
-<p id="archiveMessage" aria-live="polite"></p>
-
-<div class="sub">
-<h3>Backup dell'archivio</h3>
-<p class="hint">Esporta una copia dei prodotti salvati oppure importa un backup precedente. L'importazione non cancella i prodotti già presenti.</p>
-<div class="archive-tools">
-<button class="secondary" id="exportButton">Esporta archivio</button>
-<label for="importFile">Importa un backup</label>
-<input id="importFile" type="file" accept=".json,application/json">
-</div>
-</div>
-</section>
-
-<section class="card hidden" id="comparison"></section>
 
 <section class="card">
 <h2>Come interpretare i risultati</h2>
-<p><b>Diabete tipo 2.</b> Considera soprattutto i carboidrati totali della porzione. Gli zuccheri sono già compresi nei carboidrati: non sommarli una seconda volta. Fibre, tipo di alimento e composizione del pasto aiutano a interpretare il dato.</p>
+<p><b>Diabete tipo 2.</b> Considera soprattutto i carboidrati totali della porzione e la quota di zuccheri. Gli zuccheri sono già compresi nei carboidrati: non sommarli una seconda volta. Fibre, tipo di alimento e composizione del pasto aiutano a interpretare il dato.</p>
 <p><b>Fegato grasso.</b> Considera il modello alimentare complessivo e, per il singolo prodotto, zuccheri aggiunti (se dichiarati), grassi saturi, energia, bevande zuccherate e grado di trasformazione. Gli zuccheri totali non equivalgono agli zuccheri aggiunti.</p>
 <p class="muted">Non esistono soglie universali che permettano di classificare ogni prodotto come permesso o vietato. Porzione, frequenza e alimentazione complessiva contano.</p>
 </section>
@@ -423,6 +257,5 @@ Dati dei prodotti:
 </main>
 
 <script src="app.js"></script>
-<script src="archivio.js"></script>
 </body>
 </html>
