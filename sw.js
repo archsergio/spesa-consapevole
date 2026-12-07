@@ -1,4 +1,4 @@
-const CACHE = "spesa-consapevole-v20";
+const CACHE = "spesa-consapevole-v21";
 
 const CORE_FILES = [
   "./",
