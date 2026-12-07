@@ -1,14 +1,14 @@
 const $ = id => document.getElementById(id);
-const STORAGE_KEY = "spesa_consapevole_archive_v1";
+const STORAGE_KEY = "spesa_consapevole_archive_v2";
 
 let stream = null, timer = null, detector = null;
 let currentProduct = null;
+let selectedCodes = new Set();
 
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
 
-// Navigazione tra le 4 schede
 const TABS = [
   ["tabScan", "viewScan"],
   ["tabArchive", "viewArchive"],
@@ -31,25 +31,37 @@ TABS.forEach(([tabId]) => {
   $(tabId).onclick = () => switchTab(tabId);
 });
 
-$("start").onclick = startScan;
+$("start").onclick = () => startScan(false);
 $("stop").onclick = stopScan;
 $("search").onclick = () => findProduct($("barcode").value.trim());
 $("barcode").addEventListener("keydown", e => {
   if (e.key === "Enter") findProduct($("barcode").value.trim());
 });
+
 $("portion").addEventListener("input", () => {
   if (currentProduct) renderProduct(currentProduct);
 });
+$("packWeight").addEventListener("input", updateUnitPriceNote);
+$("priceInput").addEventListener("input", updateUnitPriceNote);
+
 $("saveProduct").onclick = saveCurrentToArchive;
 $("goAlt").onclick = () => switchTab("tabAlt");
+
 $("clearArchive").onclick = () => {
   if (confirm("Vuoi cancellare tutti i prodotti salvati nell'archivio?")) {
     localStorage.removeItem(STORAGE_KEY);
+    selectedCodes.clear();
     renderArchive();
   }
 };
 
-// Avvio automatico fotocamera all'apertura
+$("compareBtn").onclick = renderComparison;
+$("resetCompareBtn").onclick = () => {
+  selectedCodes.clear();
+  $("compareBox").classList.add("hidden");
+  renderArchive();
+};
+
 window.addEventListener("load", () => {
   startScan(true);
 });
@@ -119,6 +131,12 @@ function fmt(v, u = "g") {
   return v === null ? "n.d." : `${v.toLocaleString("it-IT", { maximumFractionDigits: 1 })} ${u}`;
 }
 
+function fmtEuro(v) {
+  return v === null || !Number.isFinite(v)
+    ? "n.d."
+    : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}
+
 function per(v, p) {
   return v === null ? null : v * p / 100;
 }
@@ -129,7 +147,36 @@ function esc(s) {
   }[c]));
 }
 
-async function findProduct(code, savedPortion = 100) {
+function parseQuantityGrams(qtyText) {
+  if (!qtyText) return null;
+  const m = String(qtyText).toLowerCase().replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|l|ml)\b/);
+  if (!m) return null;
+  const num = parseFloat(m[1]);
+  const unit = m[2];
+  if (unit === "kg" || unit === "l") return Math.round(num * 1000);
+  return Math.round(num);
+}
+
+function updateUnitPriceNote() {
+  const price = parseFloat($("priceInput").value);
+  const weight = parseFloat($("packWeight").value);
+  const portion = parseFloat($("portion").value) || 100;
+  const note = $("unitPriceNote");
+
+  if (!Number.isFinite(price) || price <= 0) {
+    note.textContent = "Inserisci il prezzo visto a scaffale per confrontare anche la convenienza.";
+    return;
+  }
+  if (Number.isFinite(weight) && weight > 0) {
+    const perKg = (price / weight) * 1000;
+    const perPortion = (price / weight) * portion;
+    note.textContent = `Prezzo al kg/l: ${fmtEuro(perKg)} · Costo stimato per porzione da ${portion} g: ${fmtEuro(perPortion)}`;
+  } else {
+    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso in g/ml per calcolare il prezzo al kg/l).`;
+  }
+}
+
+async function findProduct(code, savedMeta = null) {
   code = String(code).replace(/\s/g, "");
   if (!/^\d{8,14}$/.test(code)) {
     alert("Inserisci un codice a barre valido di 8-14 cifre.");
@@ -148,7 +195,15 @@ async function findProduct(code, savedPortion = 100) {
 
     currentProduct = data.product;
     currentProduct.code = code;
-    $("portion").value = savedPortion;
+
+    const existing = getArchive().find(x => x.code === code);
+    const meta = savedMeta || existing || {};
+
+    $("portion").value = meta.portion || 100;
+    $("packWeight").value = meta.packWeight || parseQuantityGrams(currentProduct.quantity) || "";
+    $("priceInput").value = meta.price || "";
+    $("storeInput").value = meta.store || "";
+
     switchTab("tabScan");
     renderProduct(currentProduct);
   } catch (e) {
@@ -184,7 +239,6 @@ function evaluateProduct(p, portion) {
   const pProtein = per(protein, portion);
   const pAdded = per(added, portion);
 
-  // Semaforo Diabete tipo 2
   let dScore = 0;
   if (pCarbs !== null) {
     if (pCarbs > 15) dScore += 2;
@@ -204,7 +258,6 @@ function evaluateProduct(p, portion) {
         ? { color: "orange", label: "Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
         : { color: "green", label: "Verde · favorevole", reason: `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
 
-  // Semaforo Fegato grasso
   let liver;
   if (alcohol !== null && alcohol > 0) {
     liver = { color: "red", label: "Rosso · contiene alcol", reason: `Alcol ${fmt(alcohol, "% vol")}: da evitare con fegato grasso.` };
@@ -216,7 +269,6 @@ function evaluateProduct(p, portion) {
     liver = { color: "green", label: "Verde · favorevole", reason: "Nessuna criticità rilevante su saturi, zuccheri aggiunti o alcol." };
   }
 
-  // Classifica generale (Verde = Eccellente/Buono, Arancione = Mediocre, Rosso = Scarso)
   const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(classifyAdditive);
   const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
@@ -236,7 +288,6 @@ function evaluateProduct(p, portion) {
     if (pFiber !== null && pFiber >= 4) rankPoints += 10;
   }
 
-  // Fattori positivi e negativi con scala graduata (0..100%)
   const factors = [];
   if (pSugars !== null) {
     factors.push({
@@ -267,7 +318,6 @@ function evaluateProduct(p, portion) {
       name: "Fibre nella porzione",
       valueText: fmt(pFiber),
       positive: pFiber >= 3,
-      // Per le fibre più è alto meglio è, quindi invertiamo il cursore verso il verde
       pct: Math.max(0, Math.min(100, Math.round(100 - (pFiber / 8) * 100))),
       minLabel: "8+ g (Ricco)",
       midLabel: "4 g",
@@ -301,8 +351,8 @@ function evaluateProduct(p, portion) {
   }
 
   return {
-    carbs, sugars, fiber, sat, protein, kcal,
-    pCarbs, pSugars, pFiber, pSat, pProtein,
+    carbs, sugars, fiber, sat, salt, protein, kcal,
+    pCarbs, pSugars, pFiber, pSat, pSalt, pProtein,
     diabetes, liver, rankColor, rankText, rankPoints,
     additives, factors
   };
@@ -311,6 +361,7 @@ function evaluateProduct(p, portion) {
 function renderProduct(p) {
   const portion = Math.max(1, Math.min(2000, Number($("portion").value) || 100));
   const ev = evaluateProduct(p, portion);
+  updateUnitPriceNote();
 
   $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   $("brand").textContent = [p.brands, p.quantity].filter(Boolean).join(" · ");
@@ -344,7 +395,7 @@ function renderProduct(p) {
     ["di cui zuccheri", ev.sugars, "g"],
     ["Fibre", ev.fiber, "g"],
     ["Grassi saturi", ev.sat, "g"],
-    ["Proteine", ev.protein, "g"],
+    ["Sale", ev.salt, "g"],
     ["Energia", ev.kcal, "kcal"]
   ];
   $("metrics").innerHTML = rows.map(([label, v, u]) => `
@@ -354,7 +405,6 @@ function renderProduct(p) {
       <small>su ${portion}g · ${fmt(v, u)} / 100g</small>
     </div>`).join("");
 
-  // Lista cliccabile elementi positivi e negativi
   $("scaleDetail").classList.add("hidden");
   $("factorList").innerHTML = ev.factors.map((f, idx) => `
     <button type="button" class="item-btn" data-fidx="${idx}">
@@ -375,7 +425,6 @@ function renderProduct(p) {
     };
   });
 
-  // Additivi classificati
   if (!ev.additives.length) {
     $("additivesBox").innerHTML = `<p class="muted">Nessun additivo registrato nel database per questo prodotto.</p>`;
   } else {
@@ -414,6 +463,10 @@ function getArchive() {
 function saveCurrentToArchive() {
   if (!currentProduct) return;
   const portion = Math.max(1, Math.min(2000, Number($("portion").value) || 100));
+  const packWeight = parseFloat($("packWeight").value) || null;
+  const price = parseFloat($("priceInput").value) || null;
+  const store = $("storeInput").value.trim();
+
   const ev = evaluateProduct(currentProduct, portion);
   const archive = getArchive().filter(x => x.code !== currentProduct.code);
 
@@ -423,6 +476,9 @@ function saveCurrentToArchive() {
     brand: currentProduct.brands || "",
     img: currentProduct.image_front_small_url || currentProduct.image_url || "",
     portion,
+    packWeight,
+    price,
+    store,
     rankColor: ev.rankColor,
     rankText: ev.rankText,
     rankPoints: ev.rankPoints,
@@ -430,36 +486,155 @@ function saveCurrentToArchive() {
   });
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-  alert("Prodotto salvato nell'archivio!");
+  alert("Prodotto salvato nell'archivio (con porzione e prezzo)!");
+}
+
+function updateCompareButtons() {
+  const count = selectedCodes.size;
+  $("compareBtn").disabled = count < 2;
+  $("compareBtn").textContent = `Confronta selezionati (${count})`;
+  $("resetCompareBtn").classList.toggle("hidden", count === 0);
 }
 
 function renderArchive() {
   const list = getArchive();
   const box = $("archiveList");
+  updateCompareButtons();
+
   if (!list.length) {
-    box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice e premi "Salva in Archivio".</p>`;
+    $("compareBox").classList.add("hidden");
+    box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice, inserisci eventualmente prezzo e supermercato, e premi "Salva in Archivio".</p>`;
     return;
   }
-  box.innerHTML = list.map((item, idx) => `
-    <div class="archive-item" data-idx="${idx}">
-      ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-      <div style="flex:1;min-width:0">
-        <b>${esc(item.name)}</b>
-        <div class="muted">${esc(item.brand)} · Porzione ${item.portion} g</div>
-        <span class="badge ${item.rankColor}" style="margin-top:5px"><span class="dot ${item.rankColor}"></span> ${esc(item.rankText)}</span>
-      </div>
-    </div>`).join("");
 
-  box.querySelectorAll(".archive-item").forEach(el => {
+  box.innerHTML = list.map((item, idx) => {
+    const checked = selectedCodes.has(item.code) ? "checked" : "";
+    const priceInfo = item.price
+      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/kg)` : ""}`
+      : "";
+    const storeInfo = item.store ? ` · ${item.store}` : "";
+
+    return `
+      <div class="archive-item">
+        <input type="checkbox" class="cmp-check" data-code="${esc(item.code)}" ${checked} aria-label="Seleziona per confronto">
+        ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+        <div class="archive-body" data-idx="${idx}">
+          <b>${esc(item.name)}</b>
+          <div class="muted">${esc(item.brand)} · Porzione ${item.portion} g${esc(priceInfo)}${esc(storeInfo)}</div>
+          <span class="badge ${item.rankColor}" style="margin-top:5px"><span class="dot ${item.rankColor}"></span> ${esc(item.rankText)}</span>
+        </div>
+      </div>`;
+  }).join("");
+
+  box.querySelectorAll(".cmp-check").forEach(cb => {
+    cb.onchange = () => {
+      const code = cb.dataset.code;
+      if (cb.checked) selectedCodes.add(code);
+      else selectedCodes.delete(code);
+      updateCompareButtons();
+    };
+  });
+
+  box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
       const item = list[Number(el.dataset.idx)];
       currentProduct = item.raw;
       $("barcode").value = item.code;
       $("portion").value = item.portion || 100;
+      $("packWeight").value = item.packWeight || "";
+      $("priceInput").value = item.price || "";
+      $("storeInput").value = item.store || "";
       switchTab("tabScan");
       renderProduct(currentProduct);
     };
   });
+}
+
+function renderComparison() {
+  const archive = getArchive();
+  const items = archive
+    .filter(x => selectedCodes.has(x.code))
+    .map(item => {
+      const ev = evaluateProduct(item.raw, item.portion || 100);
+      const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
+      return { item, ev, pricePerKg };
+    })
+    // Ordina prima per qualità (punti salute) e poi per prezzo al kg/confezione più basso
+    .sort((a, b) => {
+      if (b.ev.rankPoints !== a.ev.rankPoints) return b.ev.rankPoints - a.ev.rankPoints;
+      const pa = a.pricePerKg ?? a.item.price ?? 999999;
+      const pb = b.pricePerKg ?? b.item.price ?? 999999;
+      return pa - pb;
+    });
+
+  if (items.length < 2) return;
+
+  const box = $("compareBox");
+  box.classList.remove("hidden");
+
+  const best = items[0];
+  const bestReason = `Scelta consigliata in base ai criteri: <b>${esc(best.item.name)}</b> (${esc(best.ev.rankText)}${best.item.store ? ` presso ${esc(best.item.store)}` : ""}).`;
+
+  box.innerHTML = `
+    <h3 style="margin-top:0">Confronto diretto (ordinato per idoneità salute, poi prezzo)</h3>
+    <p class="hint">${bestReason}</p>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Parametro</th>
+            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}</small></th>`).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Giudizio globale</b></td>
+            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span></td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Diabete tipo 2</b></td>
+            ${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.label)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Fegato grasso</b></td>
+            ${items.map(({ ev }) => `<td><span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.label)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Porzione valutata</b></td>
+            ${items.map(({ item }) => `<td>${item.portion} g</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Carboidrati / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Zuccheri / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Fibre / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Grassi saturi / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Additivi</b></td>
+            ${items.map(({ ev }) => `<td>${ev.additives.length ? ev.additives.map(a => a.code).join(", ") : "Nessuno"}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Prezzo e negozio</b></td>
+            ${items.map(({ item, pricePerKg }) => {
+              if (!item.price) return `<td><span class="muted">Non inserito</span></td>`;
+              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / kg-l</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
+            }).join("")}
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // CLASSIFICA
@@ -471,25 +646,20 @@ function renderRanking() {
     return;
   }
   box.innerHTML = list.map((item, idx) => `
-    <div class="archive-item" data-code="${esc(item.code)}">
+    <div class="archive-item">
       <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
       ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-      <div style="flex:1">
+      <div class="archive-body" data-code="${esc(item.code)}">
         <b>${esc(item.name)}</b>
-        <div class="muted">${esc(item.brand)}</div>
+        <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
         <span class="badge ${item.rankColor}" style="margin-top:4px"><span class="dot ${item.rankColor}"></span> ${esc(item.rankText)}</span>
       </div>
     </div>`).join("");
 
-  box.querySelectorAll(".archive-item").forEach(el => {
+  box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
       const found = getArchive().find(x => x.code === el.dataset.code);
-      if (found) {
-        currentProduct = found.raw;
-        $("portion").value = found.portion || 100;
-        switchTab("tabScan");
-        renderProduct(currentProduct);
-      }
+      if (found) findProduct(found.code, found);
     };
   });
 }
@@ -512,7 +682,7 @@ async function loadAlternatives() {
   box.innerHTML = `<p class="muted">Ricerca alternative su Open Food Facts…</p>`;
 
   try {
-    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,image_front_small_url,nutriments,additives_tags,nova_group`;
+    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group`;
     const r = await fetch(url);
     const data = await r.json();
     const products = (data.products || []).filter(x => x.code && x.code !== currentProduct.code);
@@ -528,17 +698,17 @@ async function loadAlternatives() {
     }
 
     box.innerHTML = better.map(({ p, ev }) => `
-      <div class="archive-item" data-code="${esc(p.code)}">
+      <div class="archive-item">
         ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div style="flex:1">
+        <div class="archive-body" data-code="${esc(p.code)}">
           <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
           <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g</div>
           <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
         </div>
       </div>`).join("");
 
-    box.querySelectorAll(".archive-item").forEach(el => {
-      el.onclick = () => findProduct(el.dataset.code, 100);
+    box.querySelectorAll(".archive-body").forEach(el => {
+      el.onclick = () => findProduct(el.dataset.code);
     });
   } catch (e) {
     box.innerHTML = `<p class="muted">Errore durante la ricerca delle alternative. Controlla la connessione.</p>`;
