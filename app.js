@@ -147,16 +147,33 @@ function esc(s) {
   }[c]));
 }
 
-// Converte anche i cl (1 cl = 10 ml/g) in ml/g.
-function parseQuantityGrams(qtyText) {
-  if (!qtyText) return null;
-  const m = String(qtyText).toLowerCase().replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|cl|l|ml)\b/);
-  if (!m) return null;
-  const num = parseFloat(m[1]);
-  const unit = m[2];
-  if (unit === "kg" || unit === "l") return Math.round(num * 1000);
-  if (unit === "cl") return Math.round(num * 10);
-  return Math.round(num);
+// Converte anche i cl (1 cl = 10 ml/g) in ml/g; se manca su un alcolico propone 750 ml (75 cl).
+function parseQuantityGrams(p) {
+  const qtyText = p?.quantity || "";
+  if (qtyText) {
+    const m = String(qtyText).toLowerCase().replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|cl|l|ml)\b/);
+    if (m) {
+      const num = parseFloat(m[1]);
+      const unit = m[2];
+      if (unit === "kg" || unit === "l") return Math.round(num * 1000);
+      if (unit === "cl") return Math.round(num * 10);
+      return Math.round(num);
+    }
+  }
+
+  const rawQty = val(p, ["product_quantity"]);
+  if (rawQty !== null && rawQty > 0) {
+    const u = String(p?.product_quantity_unit || "g").toLowerCase();
+    if (u === "kg" || u === "l") return Math.round(rawQty * 1000);
+    if (u === "cl") return Math.round(rawQty * 10);
+    return Math.round(rawQty);
+  }
+
+  const alcohol = val(p?.nutriments, ["alcohol_100g"]);
+  if (detectLikelyAlcoholic(p, alcohol)) {
+    return 750;
+  }
+  return "";
 }
 
 // Riconosce bevande potenzialmente alcoliche anche quando manca alcohol_100g.
@@ -164,8 +181,8 @@ function detectLikelyAlcoholic(p, alcohol) {
   if (alcohol !== null && alcohol > 0) return true;
   if (alcohol === 0) return false;
 
-  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ") : "";
-  const title = `${p.product_name_it || ""} ${p.product_name || ""} ${p.brands || ""}`;
+  const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
+  const title = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`;
   const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
 
   if (/(non-alcoholic|alcohol-free|analcol|0[,.]0\s*%?\s*vol)/i.test(hay)) {
@@ -182,7 +199,7 @@ function updateUnitPriceNote() {
   const note = $("unitPriceNote");
 
   if (!Number.isFinite(price) || price <= 0) {
-    note.textContent = "Inserisci il prezzo visto a scaffale (es. 75 cl = 750) per confrontare anche la convenienza.";
+    note.textContent = "Inserisci il prezzo visto a scaffale (75 cl = 750) per confrontare anche la convenienza.";
     return;
   }
   if (Number.isFinite(weight) && weight > 0) {
@@ -190,7 +207,7 @@ function updateUnitPriceNote() {
     const perPortion = (price / weight) * portion;
     note.textContent = `Prezzo al kg/l: ${fmtEuro(perKg)} · Costo stimato per porzione da ${portion} g/ml: ${fmtEuro(perPortion)}`;
   } else {
-    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso/volume in g o ml — es. 75 cl = 750 — per calcolare il prezzo al kg/l).`;
+    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso/volume in g o ml — 75 cl = 750 — per calcolare il prezzo al kg/l).`;
   }
 }
 
@@ -205,7 +222,7 @@ async function findProduct(code, savedMeta = null) {
   $("search").textContent = "Cerco…";
 
   try {
-    const fields = "code,product_name,product_name_it,brands,quantity,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
+    const fields = "code,product_name,product_name_it,brands,quantity,product_quantity,product_quantity_unit,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`);
     if (!r.ok) throw Error("Errore rete");
     const data = await r.json();
@@ -218,7 +235,7 @@ async function findProduct(code, savedMeta = null) {
     const meta = savedMeta || existing || {};
 
     $("portion").value = meta.portion || 100;
-    $("packWeight").value = meta.packWeight || parseQuantityGrams(currentProduct.quantity) || "";
+    $("packWeight").value = meta.packWeight || parseQuantityGrams(currentProduct);
     $("priceInput").value = meta.price || "";
     $("storeInput").value = meta.store || "";
 
