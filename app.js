@@ -147,14 +147,32 @@ function esc(s) {
   }[c]));
 }
 
+// Converte anche i cl (1 cl = 10 ml/g) in ml/g.
 function parseQuantityGrams(qtyText) {
   if (!qtyText) return null;
-  const m = String(qtyText).toLowerCase().replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|l|ml)\b/);
+  const m = String(qtyText).toLowerCase().replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|cl|l|ml)\b/);
   if (!m) return null;
   const num = parseFloat(m[1]);
   const unit = m[2];
   if (unit === "kg" || unit === "l") return Math.round(num * 1000);
+  if (unit === "cl") return Math.round(num * 10);
   return Math.round(num);
+}
+
+// Riconosce bevande potenzialmente alcoliche anche quando manca alcohol_100g.
+function detectLikelyAlcoholic(p, alcohol) {
+  if (alcohol !== null && alcohol > 0) return true;
+  if (alcohol === 0) return false;
+
+  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ") : "";
+  const title = `${p.product_name_it || ""} ${p.product_name || ""} ${p.brands || ""}`;
+  const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
+
+  if (/(non-alcoholic|alcohol-free|analcol|0[,.]0\s*%?\s*vol)/i.test(hay)) {
+    return false;
+  }
+
+  return /(alcoholic|wine|vino|barbera|nebbiolo|dolcetto|chianti|merlot|cabernet|prosecco|spumante|champagne|beer|birra|\bale\b|lager|stout|cider|sidro|spirit|liquor|amaro|grappa|whisky|whiskey|rum|gin|vodka|vermouth|aperitif|aperitivo)/i.test(hay);
 }
 
 function updateUnitPriceNote() {
@@ -164,15 +182,15 @@ function updateUnitPriceNote() {
   const note = $("unitPriceNote");
 
   if (!Number.isFinite(price) || price <= 0) {
-    note.textContent = "Inserisci il prezzo visto a scaffale per confrontare anche la convenienza.";
+    note.textContent = "Inserisci il prezzo visto a scaffale (es. 75 cl = 750) per confrontare anche la convenienza.";
     return;
   }
   if (Number.isFinite(weight) && weight > 0) {
     const perKg = (price / weight) * 1000;
     const perPortion = (price / weight) * portion;
-    note.textContent = `Prezzo al kg/l: ${fmtEuro(perKg)} · Costo stimato per porzione da ${portion} g: ${fmtEuro(perPortion)}`;
+    note.textContent = `Prezzo al kg/l: ${fmtEuro(perKg)} · Costo stimato per porzione da ${portion} g/ml: ${fmtEuro(perPortion)}`;
   } else {
-    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso in g/ml per calcolare il prezzo al kg/l).`;
+    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso/volume in g o ml — es. 75 cl = 750 — per calcolare il prezzo al kg/l).`;
   }
 }
 
@@ -231,6 +249,10 @@ function evaluateProduct(p, portion) {
   const energyKj = val(n, ["energy-kj_100g"]);
   const kcal = kcalDirect !== null ? kcalDirect : (energyKj !== null ? energyKj / 4.184 : null);
 
+  const hasKnownAlcohol = alcohol !== null && alcohol > 0;
+  const likelyAlcoholic = detectLikelyAlcoholic(p, alcohol);
+  const missingAlcoholOnAlcoholic = likelyAlcoholic && (alcohol === null || alcohol === 0);
+
   const pCarbs = per(carbs, portion);
   const pSugars = per(sugars, portion);
   const pFiber = per(fiber, portion);
@@ -256,17 +278,45 @@ function evaluateProduct(p, portion) {
       ? { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` }
       : dScore >= 1
         ? { color: "orange", label: "Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
-        : { color: "green", label: "Verde · favorevole", reason: `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
+        : {
+            color: hasKnownAlcohol ? "orange" : "green",
+            label: hasKnownAlcohol ? "Arancione · alcol da valutare" : "Verde · favorevole",
+            reason: hasKnownAlcohol
+              ? `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri, ma l'alcol va valutato con il medico.`
+              : `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.`
+          };
 
   let liver;
-  if (alcohol !== null && alcohol > 0) {
-    liver = { color: "red", label: "Rosso · contiene alcol", reason: `Alcol ${fmt(alcohol, "% vol")}: da evitare con fegato grasso.` };
+  if (hasKnownAlcohol) {
+    liver = {
+      color: "red",
+      label: "Rosso · contiene alcol",
+      reason: `Alcol ${fmt(alcohol, "% vol")}: da evitare o limitare con fegato grasso.`
+    };
+  } else if (missingAlcoholOnAlcoholic) {
+    liver = {
+      color: "orange",
+      label: "Arancione · gradazione n.d.",
+      reason: "Bevanda/prodotto alcolico senza gradazione nel database: controlla l'etichetta sulla bottiglia."
+    };
   } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || nova === 4) {
-    liver = { color: "red", label: "Rosso · da limitare", reason: "Presenza elevata di grassi saturi, zuccheri aggiunti o prodotto ultra-processato (NOVA 4)." };
+    liver = {
+      color: "red",
+      label: "Rosso · da limitare",
+      reason: "Presenza elevata di grassi saturi, zuccheri aggiunti o prodotto ultra-processato (NOVA 4)."
+    };
   } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 1.5) || nova === 3) {
-    liver = { color: "orange", label: "Arancione · attenzione", reason: "Valori intermedi di grassi saturi, zuccheri aggiunti o trasformazione." };
+    liver = {
+      color: "orange",
+      label: "Arancione · attenzione",
+      reason: "Valori intermedi di grassi saturi, zuccheri aggiunti o trasformazione."
+    };
   } else {
-    liver = { color: "green", label: "Verde · favorevole", reason: "Nessuna criticità rilevante su saturi, zuccheri aggiunti o alcol." };
+    liver = {
+      color: "green",
+      label: "Verde · favorevole",
+      reason: "Nessuna criticità rilevante su saturi, zuccheri aggiunti o alcol."
+    };
   }
 
   const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(classifyAdditive);
@@ -276,11 +326,11 @@ function evaluateProduct(p, portion) {
   let rankText = "Eccellente / Buono";
   let rankPoints = 85;
 
-  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0) {
+  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol) {
     rankColor = "red";
     rankText = "Scarso";
     rankPoints = 25;
-  } else if (diabetes.color === "orange" || liver.color === "orange" || additives.length >= 3) {
+  } else if (diabetes.color === "orange" || liver.color === "orange" || additives.length >= 3 || missingAlcoholOnAlcoholic) {
     rankColor = "orange";
     rankText = "Mediocre";
     rankPoints = 55;
@@ -289,6 +339,20 @@ function evaluateProduct(p, portion) {
   }
 
   const factors = [];
+  if (likelyAlcoholic) {
+    factors.push({
+      name: "Contenuto alcolico",
+      valueText: hasKnownAlcohol ? fmt(alcohol, "% vol") : "Non indicato nel database",
+      positive: false,
+      pct: hasKnownAlcohol ? Math.min(100, Math.round((alcohol / 16) * 100)) : 60,
+      minLabel: "0% (Assente)",
+      midLabel: "8% vol",
+      maxLabel: "16%+ vol",
+      note: hasKnownAlcohol
+        ? "L'alcol è sfavorevole per il fegato grasso e va gestito con attenzione nel diabete."
+        : "Il database non riporta la gradazione: verifica sempre la percentuale sull'etichetta."
+    });
+  }
   if (pSugars !== null) {
     factors.push({
       name: "Zuccheri nella porzione",
@@ -351,8 +415,9 @@ function evaluateProduct(p, portion) {
   }
 
   return {
-    carbs, sugars, fiber, sat, salt, protein, kcal,
+    carbs, sugars, fiber, sat, salt, protein, kcal, alcohol,
     pCarbs, pSugars, pFiber, pSat, pSalt, pProtein,
+    hasKnownAlcohol, missingAlcoholOnAlcoholic,
     diabetes, liver, rankColor, rankText, rankPoints,
     additives, factors
   };
@@ -402,7 +467,7 @@ function renderProduct(p) {
     <div class="metric">
       <small>${label}</small>
       <b>${fmt(per(v, portion), u)}</b>
-      <small>su ${portion}g · ${fmt(v, u)} / 100g</small>
+      <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
     </div>`).join("");
 
   $("scaleDetail").classList.add("hidden");
@@ -418,7 +483,7 @@ function renderProduct(p) {
       const box = $("scaleDetail");
       box.classList.remove("hidden");
       box.innerHTML = `
-        <b>${esc(f.name)}: ${esc(f.valueText)} (porzione ${portion} g)</b>
+        <b>${esc(f.name)}: ${esc(f.valueText)} (porzione ${portion} g/ml)</b>
         <div class="scale-bar"><div class="scale-pin" style="left:${f.pct}%"></div></div>
         <div class="scale-labels"><span>${esc(f.minLabel)}</span><span>${esc(f.midLabel)}</span><span>${esc(f.maxLabel)}</span></div>
         <p class="hint" style="margin:8px 0 0">${esc(f.note)}</p>`;
@@ -438,11 +503,20 @@ function renderProduct(p) {
   }
 
   $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}). Gli zuccheri sono già inclusi nei carboidrati totali.</p>`;
-  $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Preferisci alimenti poco trasformati e privi di zuccheri aggiunti.</p>`;
+
+  let liverExtra = "";
+  if (ev.hasKnownAlcohol) {
+    liverExtra = " Il prodotto contiene alcol: è un fattore critico per il fegato grasso e va valutato con il medico.";
+  } else if (ev.missingAlcoholOnAlcoholic) {
+    liverExtra = " Attenzione: il database non indica la gradazione alcolica ma il prodotto risulta alcolico o potenzialmente tale; verifica l'etichetta sulla bottiglia.";
+  }
+  $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Preferisci alimenti poco trasformati e privi di zuccheri aggiunti.${esc(liverExtra)}</p>`;
 
   const missing = [ev.carbs, ev.sugars, ev.fiber, ev.sat].filter(x => x === null).length;
-  $("warning").classList.toggle("hidden", missing < 2);
-  $("warning").textContent = "Attenzione: mancano alcuni dati nutrizionali su Open Food Facts. Controlla l'etichetta sulla confezione.";
+  $("warning").classList.toggle("hidden", missing < 2 && !ev.missingAlcoholOnAlcoholic);
+  $("warning").textContent = ev.missingAlcoholOnAlcoholic
+    ? "Attenzione: la gradazione alcolica non è indicata nel database o mancano dati nutrizionali. Controlla sempre l'etichetta sulla confezione."
+    : "Attenzione: mancano alcuni dati nutrizionali su Open Food Facts. Controlla l'etichetta sulla confezione.";
 
   const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile nel database.";
   $("ingredients").textContent = ingText;
@@ -508,9 +582,10 @@ function renderArchive() {
   }
 
   box.innerHTML = list.map((item, idx) => {
+    const ev = evaluateProduct(item.raw, item.portion || 100);
     const checked = selectedCodes.has(item.code) ? "checked" : "";
     const priceInfo = item.price
-      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/kg)` : ""}`
+      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
       : "";
     const storeInfo = item.store ? ` · ${item.store}` : "";
 
@@ -520,8 +595,8 @@ function renderArchive() {
         ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-idx="${idx}">
           <b>${esc(item.name)}</b>
-          <div class="muted">${esc(item.brand)} · Porzione ${item.portion} g${esc(priceInfo)}${esc(storeInfo)}</div>
-          <span class="badge ${item.rankColor}" style="margin-top:5px"><span class="dot ${item.rankColor}"></span> ${esc(item.rankText)}</span>
+          <div class="muted">${esc(item.brand)} · Porzione ${item.portion} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
+          <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
         </div>
       </div>`;
   }).join("");
@@ -559,7 +634,6 @@ function renderComparison() {
       const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
       return { item, ev, pricePerKg };
     })
-    // Ordina prima per qualità (punti salute) e poi per prezzo al kg/confezione più basso
     .sort((a, b) => {
       if (b.ev.rankPoints !== a.ev.rankPoints) return b.ev.rankPoints - a.ev.rankPoints;
       const pa = a.pricePerKg ?? a.item.price ?? 999999;
@@ -601,7 +675,7 @@ function renderComparison() {
           </tr>
           <tr>
             <td><b>Porzione valutata</b></td>
-            ${items.map(({ item }) => `<td>${item.portion} g</td>`).join("")}
+            ${items.map(({ item }) => `<td>${item.portion} g/ml</td>`).join("")}
           </tr>
           <tr>
             <td><b>Carboidrati / porzione</b></td>
@@ -627,7 +701,7 @@ function renderComparison() {
             <td><b>Prezzo e negozio</b></td>
             ${items.map(({ item, pricePerKg }) => {
               if (!item.price) return `<td><span class="muted">Non inserito</span></td>`;
-              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / kg-l</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
+              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / l-kg</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
             }).join("")}
           </tr>
         </tbody>
@@ -639,20 +713,23 @@ function renderComparison() {
 
 // CLASSIFICA
 function renderRanking() {
-  const list = [...getArchive()].sort((a, b) => b.rankPoints - a.rankPoints);
+  const list = [...getArchive()]
+    .map(item => ({ item, ev: evaluateProduct(item.raw, item.portion || 100) }))
+    .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
+
   const box = $("rankList");
   if (!list.length) {
     box.innerHTML = `<p class="muted">Salva almeno un prodotto in Archivio per vedere la classifica.</p>`;
     return;
   }
-  box.innerHTML = list.map((item, idx) => `
+  box.innerHTML = list.map(({ item, ev }, idx) => `
     <div class="archive-item">
       <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
       ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
       <div class="archive-body" data-code="${esc(item.code)}">
         <b>${esc(item.name)}</b>
         <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
-        <span class="badge ${item.rankColor}" style="margin-top:4px"><span class="dot ${item.rankColor}"></span> ${esc(item.rankText)}</span>
+        <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
       </div>
     </div>`).join("");
 
