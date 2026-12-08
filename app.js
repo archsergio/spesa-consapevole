@@ -278,13 +278,19 @@ function evaluateProduct(p, portion) {
       ? { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` }
       : dScore >= 1
         ? { color: "orange", label: "Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
-        : {
-            color: hasKnownAlcohol ? "orange" : "green",
-            label: hasKnownAlcohol ? "Arancione · alcol da valutare" : "Verde · favorevole",
-            reason: hasKnownAlcohol
-              ? `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri, ma l'alcol va valutato con il medico.`
-              : `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.`
-          };
+        : (hasKnownAlcohol || missingAlcoholOnAlcoholic)
+          ? {
+              color: "orange",
+              label: "Arancione · alcol da valutare",
+              reason: hasKnownAlcohol
+                ? `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri, ma l'alcol va valutato con il medico.`
+                : "Prodotto alcolico senza gradazione nel database: verifica etichetta e impatto glicemico."
+            }
+          : {
+              color: "green",
+              label: "Verde · favorevole",
+              reason: `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.`
+            };
 
   let liver;
   if (hasKnownAlcohol) {
