@@ -36,10 +36,8 @@ function classifyAdditive(tag) {
   return { code, name: "Additivo alimentare", risk: "limited", label: "Da valutare" };
 }
 
-// Limite giornaliero prudenziale zuccheri liberi/semplici (OMS: 25 g/die)
 const DAILY_SUGAR_LIMIT_G = 25;
 
-// Rilevamento categoria prodotto per alternative e consigli a casa
 function detectProductCategoryKey(p) {
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
   const text = `${cats} ${p?.product_name_it || ""} ${p?.product_name || ""}`.toLowerCase().replace(/_/g, "-");
@@ -50,20 +48,21 @@ function detectProductCategoryKey(p) {
   if (/(rice|riso|risotto|basmati|carnaroli|arborio)/i.test(text)) return "rice";
   if (/(bread|pane|panbauletto|pancarre|piadina|focaccia|sandwich)/i.test(text)) return "bread";
   if (/(breakfast-cereals|cereali|muesli|granola|corn-flakes|avena|porridge)/i.test(text)) return "cereals";
-  if (/(yogurt|kefir|dessert-lattiero|budino)/i.test(text)) return "yogurt";
+  if (/(yogurt|kefir|skyr|dessert-lattiero|budino)/i.test(text)) return "yogurt";
   if (/(juice|succo|nettare|soda|cola|bibita|tea|te-freddo|bevanda|drink|energy-drink)/i.test(text)) return "drinks";
   if (/(sauce|sugo|pesto|condimento|maionese|ketchup|ragu)/i.test(text)) return "sauces";
-  if (/(ham|prosciutto|salame|mortadella|wurstel|pancetta|affettati|salumi|bacon)/i.test(text)) return "cured_meats";
-  if (/(cheese|formaggio|mozzarella|gorgonzola|scamorza|fontina|brie|cheddar)/i.test(text)) return "cheese";
+  if (/(ham|prosciutto|salame|mortadella|wurstel|pancetta|affettati|salumi|bacon|bresaola)/i.test(text)) return "cured_meats";
+  if (/(cheese|formaggio|mozzarella|gorgonzola|scamorza|fontina|brie|cheddar|ricotta)/i.test(text)) return "cheese";
   if (/(chocolate|cioccolato|crema-spalmabile|nutella|cacao)/i.test(text)) return "chocolate";
+  if (/(fish|pesce|tonno|sgombro|salmone|merluzzo|sardine|alice|acciug)/i.test(text)) return "fish";
+  if (/(legum|ceci|lenticchie|fagioli|piselli|lupini)/i.test(text)) return "legumes";
   return "general";
 }
 
-// Alternative reperibili nei supermercati italiani (paracadute curato + affiancamento ricerca live)
 const ITALIAN_SUPERMARKET_ALTERNATIVES = {
   crackers: [
     { name: "Cracker integrali ai semi di lino e girasole (es. Misura Fibrextra / Wasa Integrali)", benefit: "Metà impatto glicemico grazie alle fibre e ai grassi buoni dei semi." },
-    { name: "Gallette di lenticchie rosse o ceci 100% legumi (es. Fiorentini / Riseria)", benefit: "Più proteine vegetali, zero farine raffinate e sazietà prolungata." },
+    { name: "Gallette di lenticchie rosse o ceci 100% legumi (es. Fiorentini)", benefit: "Più proteine vegetali, zero farine raffinate e sazietà prolungata." },
     { name: "Pane di segale integrale a fette sottili (tipo Pema)", benefit: "Rilascio lento degli zuccheri e basso carico glicemico." }
   ],
   biscuits: [
@@ -89,7 +88,7 @@ const ITALIAN_SUPERMARKET_ALTERNATIVES = {
   cereals: [
     { name: "Fiocchi d'avena integrali al naturale (senza zuccheri aggiunti)", benefit: "Beta-glucani utili sia per la glicemia sia per il colesterolo LDL." },
     { name: "Muesli croccante senza zuccheri aggiunti con frutta secca", benefit: "Niente sciroppo di glucosio-fruttosio né grassi vegetali raffinati." },
-    { name: "Crusca d'avena o bastoncini integrali di frumento ad alto contenuto di fibre", benefit: "Fino a 15-25g di fibre per 100g per frenare il picco glicemico." }
+    { name: "Crusca d'avena o bastoncini integrali ad alto contenuto di fibre", benefit: "Fino a 15-25g di fibre per 100g per frenare il picco glicemico." }
   ],
   yogurt: [
     { name: "Yogurt greco bianco intero o 2% senza zuccheri (es. Fage Total / Mevgal)", benefit: "Solo zuccheri naturali del latte (~3-4g) e 9-10g di proteine sazianti." },
@@ -97,8 +96,8 @@ const ITALIAN_SUPERMARKET_ALTERNATIVES = {
     { name: "Skyr bianco naturale + cannella e frutti di bosco freschi", benefit: "Cremoso come un dessert ma a bassissimo impatto insulinico." }
   ],
   drinks: [
-    { name: "Acqua frizzante con succo di limone fresco o fettine di zenzero/cetriolo", benefit: "Zero zuccheri e zero fruttosio liquido diretto al fegato." },
-    { name: "Infuso freddo o tè verde non zuccherato (es. San Benedetto Zero / infusi in bustina)", benefit: "Polifenoli antiossidanti senza carico glicemico." },
+    { name: "Acqua frizzante con succo di limone fresco o zenzero", benefit: "Zero zuccheri e zero fruttosio liquido diretto al fegato." },
+    { name: "Infuso freddo o tè verde non zuccherato (es. San Benedetto Zero)", benefit: "Polifenoli antiossidanti senza carico glicemico." },
     { name: "Acqua tonica Zero / bibita senza zuccheri né sciroppo di fruttosio", benefit: "Elimina i 20-35g di zuccheri liberi per lattina." }
   ],
   sauces: [
@@ -108,7 +107,7 @@ const ITALIAN_SUPERMARKET_ALTERNATIVES = {
   ],
   cured_meats: [
     { name: "Bresaola della Valtellina IGP o Carpaccio di manzo magro", benefit: "Pochissimi grassi saturi (< 1g) e alto apporto proteico." },
-    { name: "Fesa di tacchino o petto di pollo arrosto al forno (senza polifosfati/zuccheri)", benefit: "Leggero per il fegato e povero di grassi saturi." },
+    { name: "Fesa di tacchino o petto di pollo arrosto al forno (senza zuccheri aggiunti)", benefit: "Leggero per il fegato e povero di grassi saturi." },
     { name: "Sgombro o filetti di tonno al naturale / in olio extravergine d'oliva", benefit: "Apporta Omega-3 antinfiammatori amici di fegato e cuore." }
   ],
   cheese: [
@@ -127,12 +126,10 @@ const ITALIAN_SUPERMARKET_ALTERNATIVES = {
   ]
 };
 
-// Spie specifiche su ingredienti (Fruttosio/Sciroppi, Grassi infiammatori, Farine raffinate, Terapia)
 function analyzeIngredientRedFlags(p, ev) {
   const rawIng = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""}`.toLowerCase();
   const flags = [];
 
-  // 1. Spia Fruttosio libero e sciroppi (fegato grasso / MASLD)
   const fructoseMatch = rawIng.match(/(sciroppo di glucosio[- ]fruttosio|sciroppo di fruttosio|fruttosio|sciroppo d['’]agave|agave|succo d['’]uva concentrato|succo di mela concentrato|sciroppo di mais|zucchero invertito|destrosio|maltosio)/i);
   if (fructoseMatch) {
     flags.push({
@@ -142,7 +139,6 @@ function analyzeIngredientRedFlags(p, ev) {
     });
   }
 
-  // 2. Spia Grassi infiammatori (palma, idrogenati, saturi alti)
   const fatMatch = rawIng.match(/(olio di palma|olio di palmisto|grassi idrogenati|parzialmente idrogenati|grasso vegetale raffinato|margarina|strutto)/i);
   if (fatMatch || (ev.pSat !== null && ev.pSat > 3.5)) {
     const why = fatMatch
@@ -155,7 +151,6 @@ function analyzeIngredientRedFlags(p, ev) {
     });
   }
 
-  // 3. Spia Farine ultra-raffinate senza fibre
   const refinedFlourMatch = rawIng.match(/(farina di frumento tipo 00|farina di grano tenero tipo 00|farina 00|farina di frumento tipo 0|farina di grano tenero tipo 0|farina raffinata|amido modificato|fecola)/i);
   const lowFiber = ev.fiber === null || ev.fiber < 3.5;
   if (refinedFlourMatch && lowFiber) {
@@ -166,7 +161,6 @@ function analyzeIngredientRedFlags(p, ev) {
     });
   }
 
-  // 4. Spia Sodio / Sale
   if (ev.pSalt !== null && ev.pSalt >= 0.6) {
     flags.push({
       level: ev.pSalt >= 1.2 ? "red" : "orange",
@@ -175,7 +169,6 @@ function analyzeIngredientRedFlags(p, ev) {
     });
   }
 
-  // 5. Nota Pompelmo / Alcol per terapia (Rosuvastatina + Metformina)
   if (/(pompelmo|grapefruit)/i.test(rawIng)) {
     flags.push({
       level: "orange",
@@ -187,7 +180,6 @@ function analyzeIngredientRedFlags(p, ev) {
   return flags;
 }
 
-// Calcolo porzione consigliata + % sul limite giornaliero zuccheri (25g)
 function buildPortionAndTherapyAdvice(p, ev, currentPortion) {
   const pSugars = ev.pSugars ?? 0;
   const sugarPct = Math.round((pSugars / DAILY_SUGAR_LIMIT_G) * 100);
@@ -228,90 +220,133 @@ function buildPortionAndTherapyAdvice(p, ev, currentPortion) {
   };
 }
 
-// Guida anti-picco per prodotti Arancioni/Gialli + Ricette veloci da 15 minuti
-function buildHomeMealAndRecipes(p, ev) {
+// Pianificazione mirata sul prodotto scansionato:
+// 1) Momento migliore della giornata
+// 2) Abbinamento calibrato sui suoi nutrienti reali
+// 3) Ricetta rapida da 10-15 minuti che usa proprio quel prodotto
+function buildTailoredProductPlan(p, ev, portion) {
   const cat = detectProductCategoryKey(p);
+  const rawName = (p?.product_name_it || p?.product_name || "questo prodotto").trim();
+  const shortName = rawName.length > 42 ? rawName.slice(0, 40) + "…" : rawName;
 
-  const mealGuides = {
+  const isHighCarb = ev.pCarbs !== null && ev.pCarbs > 15;
+  const isHighSugar = ev.pSugars !== null && ev.pSugars > 6;
+  const isLowProtein = ev.pProtein === null || ev.pProtein < 7;
+  const isLowFiber = ev.pFiber === null || ev.pFiber < 3;
+  const isHighSatFat = ev.pSat !== null && ev.pSat > 2.5;
+
+  // --- A. MOMENTO IDEALE DELLA GIORNATA ---
+  let bestTiming = "";
+  if (cat === "yogurt") {
+    bestTiming = isHighSugar
+      ? "Colazione (abbinato a fibre/frutta secca) oppure subito dopo pranzo come dessert: evita di mangiarlo da solo a metà pomeriggio o prima di dormire perché contiene zuccheri semplici."
+      : "Colazione o spuntino di metà mattina/pomeriggio: le proteine del latte siero/caseina e i fermenti lattici danno sazietà stabile senza alzare l'insulina.";
+  } else if (cat === "cereals" || cat === "biscuits") {
+    bestTiming = "Colazione, ma solo accompagnato da una base proteica (yogurt greco bianco o ricotta) e grassi buoni: mai da solo o a tarda sera.";
+  } else if (cat === "pasta" || cat === "rice") {
+    bestTiming = "Pranzo (fascia 12:30–14:30), quando la sensibilità all'insulina è fisiologicamente più alta rispetto alla cena; se lo mangi a cena, riduci la porzione a 50–60 g e raddoppia le verdure.";
+  } else if (cat === "bread" || cat === "crackers") {
+    bestTiming = "Pranzo o colazione salata al posto di altri carboidrati: evita di sgranocchiarlo fuori pasto a stomaco vuoto.";
+  } else if (cat === "cheese" || cat === "cured_meats") {
+    bestTiming = "Pranzo o cena come secondo piatto principale, evitando di sommarlo ad altri formaggi, salumi o piatti ricchi di grassi nello stesso pasto.";
+  } else if (cat === "fish" || cat === "legumes") {
+    bestTiming = "Pranzo o cena: ottimo anche la sera perché sazia a lungo senza provocare picchi glicemici notturni.";
+  } else if (cat === "chocolate") {
+    bestTiming = "Subito dopo pranzo (1–2 quadratini) o a merenda insieme a 3–4 mandorle: mai a stomaco vuoto.";
+  } else if (cat === "drinks") {
+    bestTiming = isHighSugar
+      ? "Da evitare fuori pasto: se proprio la consumi, solo in piccola quantità durante un pasto completo ricco di fibre."
+      : "In qualsiasi momento della giornata, ideale ai pasti o per idratarsi senza impatto glicemico.";
+  } else {
+    bestTiming = (isHighCarb || isHighSugar)
+      ? "Preferibilmente a pranzo o a fine pasto dopo verdure e proteine, evitando il consumo isolato fuori pasto o tarda serata."
+      : "Adatto sia a pranzo sia a cena come componente leggero del pasto.";
+  }
+
+  // --- B. ABBINAMENTO MIRATO SUI MACRO REALI DEL PRODOTTO ---
+  const pairingSteps = [];
+  if (cat === "yogurt") {
+    pairingSteps.push("Aggiungi 1 cucchiaio raso di semi di chia o lino macinati + 3 noci o 6 mandorle per apportare fibre e grassi Omega-3/monoinsaturi che rallentano gli zuccheri del lattosio.");
+    if (!isHighSugar) {
+      pairingSteps.push("Per renderlo goloso senza zuccheri: spolverata di cannella (aiuta la sensibilità insulinica) e una manciata di mirtilli o lamponi freschi.");
+    } else {
+      pairingSteps.push("Dato che ha già zuccheri aggiunti, non aggiungere miele, marmellata o cereali dolci: usa solo frutta secca al naturale.");
+    }
+  } else if (cat === "pasta" || cat === "rice" || cat === "bread" || cat === "crackers") {
+    pairingSteps.push("Prima del piatto: mangia una ciotola di finocchi crudi, insalata amara (radicchio/rucola) o zucchine grigliate per creare una barriera di fibre.");
+    if (isLowProtein) {
+      pairingSteps.push(`Questo prodotto ha poche proteine (${fmt(ev.pProtein)} nella porzione): affianca sempre 100–120 g di tonno/sgombro al naturale, petto di pollo, 2 uova o 80 g di legumi.`);
+    }
+    if (!isHighSatFat) {
+      pairingSteps.push("Completa con 1 cucchiaio di olio extravergine d'oliva a crudo per abbassare ulteriormente l'indice glicemico del pasto.");
+    }
+  } else if (cat === "cheese" || cat === "cured_meats") {
+    pairingSteps.push(`Apporta già grassi saturi (${fmt(ev.pSat)}) e sale (${fmt(ev.pSalt)}): non aggiungere burro, salse o altri formaggi, e accompagna con abbondanti verdure drenanti (finocchi, cetrioli, zucchine, insalata).`);
+    pairingSteps.push("Se aggiungi carboidrati, limitati a una fetta sottile di pane integrale o di segale.");
+  } else if (cat === "fish" || cat === "legumes") {
+    pairingSteps.push("Base proteica già ottima per glicemia e fegato: abbinala a verdure di stagione (broccoli, spinaci, pomodorini) e un filo d'olio EVO.");
+  } else {
+    if (isHighCarb || isHighSugar) {
+      pairingSteps.push("Bilancia i carboidrati affiancando prima verdure fibrose e una quota proteica (uova, pesce, yogurt greco, legumi o carne bianca).");
+    }
+    if (isLowFiber) {
+      pairingSteps.push("Povero di fibre: aggiungi semi oleosi, ortaggi crudi o una porzione di legumi nel pasto.");
+    }
+    if (isHighSatFat) {
+      pairingSteps.push("Ricco di grassi saturi: mantieni leggero il resto della giornata scegliendo condimenti solo a base di olio extravergine d'oliva a crudo.");
+    }
+    if (!pairingSteps.length) {
+      pairingSteps.push("Profilo equilibrato: abbinalo a verdure fresche e olio extravergine d'oliva per un pasto completo.");
+    }
+  }
+
+  // --- C. RICETTA MIRATA CON PROPRIO QUESTO PRODOTTO ---
+  const recipesByCat = {
+    yogurt: {
+      title: `Coppa salvaspazio glicemico con "${shortName}" (5 min)`,
+      steps: `Versa ${portion} g di "${shortName}" in una ciotola, incorpora 1 cucchiaino di semi di chia o lino, 3 noci spezzettate, un pizzico di cannella e 40 g di frutti di bosco freschi (oppure 10 g di cioccolato fondente 85% a scaglie).`
+    },
     pasta: {
-      howToEat: "1) Inizia con una ciotola di finocchi crudi, insalata mista o zucchine trifolate (le fibre creano una rete rallentante nello stomaco). 2) Cuoci la pasta al dente (mai scotta) e condiscila con 1 cucchiaio di olio extravergine d'oliva a crudo + una fonte proteica (tonno al naturale, sgombro, pollo a straccetti o ceci). 3) Evita pane o frutta dolce nello stesso pasto.",
-      recipes: [
-        {
-          title: "Pasta al dente con broccoli, acciughe e mandorle tostate (14 min)",
-          desc: "Sbollenta le cimette di broccoli nella stessa acqua della pasta, salta con aglio, olio EVO, 2 filetti di acciuga e 15g di mandorle a lamelle per aggiungere grassi buoni e proteine."
-        },
-        {
-          title: "Spaghetti integrali con crema di ceci al rosmarino e sgombro (12 min)",
-          desc: "Frulla 100g di ceci precotti con olio EVO, limone e acqua di cottura; manteca la pasta al dente e completa con filetti di sgombro al naturale."
-        }
-      ]
+      title: `Piatto unico anti-picco con "${shortName}" (14 min)`,
+      steps: `Inizia con una ciotola di finocchi affettati al limone. Cuoci ${Math.min(portion, 70)} g di "${shortName}" ben al dente insieme a cimette di broccoli o zucchine; scola e manteca in padella con 90 g di sgombro o tonno al naturale, scorza di limone e 1 cucchiaio di olio EVO a crudo.`
     },
     rice: {
-      howToEat: "1) Mangia prima una porzione abbondante di verdura amara o croccante (radicchio, rughetta, finocchi). 2) Se puoi, raffredda il riso cotto e saltalo brevemente: aumenta l'amido resistente che alza meno l'insulina. 3) Abbina sempre uova, pesce, pollo o legumi e un filo d'olio EVO.",
-      recipes: [
-        {
-          title: "Riso saltato veloce con zucchine, gamberetti e zenzero (15 min)",
-          desc: "Salta zucchine a julienne e gamberetti in padella antiaderente con olio EVO e zenzero fresco, poi unisci il riso già lessato per 2 minuti."
-        },
-        {
-          title: "Insalata tiepida di riso con lenticchie, rucola, feta e limone (10 min)",
-          desc: "Unisci riso e lenticchie già pronte al vapore, abbondante rucola fresca, 40g di feta o fiocchi di latte, scorza di limone e olio EVO."
-        }
-      ]
+      title: `Padellata bilanciata con "${shortName}" e verdure croccanti (15 min)`,
+      steps: `Salta zucchine a julienne e gamberetti (o straccetti di pollo) con aglio, zenzero e olio EVO. Unisci ${Math.min(portion, 70)} g di "${shortName}" già lessato (meglio se raffreddato prima) per 2 minuti e servi con rucola fresca.`
     },
     bread: {
-      howToEat: "Non mangiare mai il pane da solo a stomaco vuoto: abbinalo sempre a una quota proteica e grassa (ricotta, uova, bresaola, avocado o olio EVO) e accompagna con pomodorini o cetrioli.",
-      recipes: [
-        {
-          title: "Bruschetta proteica con ricotta, pomodorini, origano e olio EVO (8 min)",
-          desc: "Tosta 1-2 fette sottili di pane integrale, spalma ricotta vaccina fresca, aggiungi pomodorini conditi con olio EVO e origano."
-        },
-        {
-          title: "Toast aperto con uova strapazzate morbide e spinacino fresco (10 min)",
-          desc: "Cuoci 2 uova strapazzate a fuoco dolce con un filo d'olio EVO, servile sul pane tostato sopra un letto di spinacini crudi."
-        }
-      ]
+      title: `Bruschetta completa con "${shortName}" (8 min)`,
+      steps: `Tosta 1–2 fette di "${shortName}", spalma 70 g di ricotta vaccina fresca (o hummus di ceci), aggiungi pomodorini a cubetti, origano, 1 cucchiaino di olio EVO e accompagna con insalata verde.`
     },
     crackers: {
-      howToEat: "Usa i cracker come accompagnamento a un pasto completo, mai come spezzafame isolato: abbinali a hummus, fiocchi di latte, bresaola o una ciotola di finocchi.",
-      recipes: [
-        {
-          title: "Piatto unico freddo: fiocchi di latte, finocchi al limone e 3 cracker (6 min)",
-          desc: "Affetta sottilmente 1 finocchio fresco con olio EVO e pepe, affianca 150g di fiocchi di latte e 3 cracker integrali."
-        },
-        {
-          title: "Dip veloce di hummus di ceci e bastoncini di sedano e carota (7 min)",
-          desc: "Frulla ceci precotti con olio EVO, limone e cumino; accompagna con verdure croccanti e 2-3 cracker."
-        }
-      ]
+      title: `Spuntino/pranzo veloce con "${shortName}" (6 min)`,
+      steps: `Abbina ${Math.min(portion, 30)} g di "${shortName}" a 120 g di fiocchi di latte (oppure 50 g di bresaola) e 1 finocchio crudo condito con olio EVO e succo di limone.`
     },
     biscuits: {
-      howToEat: "Se li consumi a colazione, riduci la quantità a 2-3 pezzi e abbinali subito a proteine e grassi (yogurt greco bianco o una manciata di mandorle/noci) per frenare il picco mattutino.",
-      recipes: [
-        {
-          title: "Coppa colazione anti-picco: yogurt greco, noci e 2 biscotti sbriciolati (4 min)",
-          desc: "Usa 150g di yogurt greco bianco al naturale come base proteica, aggiungi cannella, 3 noci e 2 biscotti sbriciolati sopra."
-        },
-        {
-          title: "Ricotta montata al cacao amaro e scorza d'arancia (5 min)",
-          desc: "Lavora 120g di ricotta vaccina con 1 cucchiaino di cacao amaro e scorza d'arancia grattugiata: dolce cremoso senza farine."
-        }
-      ]
+      title: `Colazione bilanciata usando "${shortName}" (4 min)`,
+      steps: `Sbriciola 2 pezzi di "${shortName}" sopra 150 g di yogurt greco bianco al naturale con 3 mandorle e cannella: trasformi un dolce isolato in una colazione proteica e saziante.`
+    },
+    cheese: {
+      title: `Insalata tiepida bilanciata con "${shortName}" (10 min)`,
+      steps: `Prepara una base abbondante di radicchio, rucola e finocchi, unisci ${Math.min(portion, 60)} g di "${shortName}" a cubetti, 4 noci e condisci solo con succo di limone e 1 cucchiaino di olio EVO (senza aggiungere sale).`
+    },
+    cured_meats: {
+      title: `Piatto unico leggero con "${shortName}" (8 min)`,
+      steps: `Disponi ${Math.min(portion, 60)} g di "${shortName}" su un letto di rucola e pomodorini, aggiungi scaglie sottili di finocchio, 1 cucchiaio di olio EVO e 1 fetta sottile di pane di segale integrale.`
+    },
+    fish: {
+      title: `Piatto mediterraneo rapido con "${shortName}" (12 min)`,
+      steps: `Unisci "${shortName}" a ceci precotti ben sciacquati, pomodorini datterini, cipolla rossa sottile, prezzemolo e 1 cucchiaio di olio EVO per un pasto ricco di Omega-3 e fibre.`
     },
     general: {
-      howToEat: "Regola pratica del piatto bilanciato: inizia sempre dalle verdure (fibre), prosegui con proteine e grassi buoni (olio EVO, pesce, uova, legumi, carne bianca) e lascia i carboidrati per ultimi in porzione controllata.",
-      recipes: [
-        {
-          title: "Padellata mediterranea di salmone o sgombro, pomodorini e olive (15 min)",
-          desc: "Cuoci in padella filetti di pesce azzurro con pomodorini datterini, capperi, olive taggiasche e olio EVO a crudo."
-        },
-        {
-          title: "Frittata morbida alle erbe con zucchine e insalata croccante (12 min)",
-          desc: "Sbatti 2 uova con zucchine grattugiate ed erba cipollina, cuoci con poco olio EVO e servi con insalata mista."
-        }
-      ]
+      title: `Piatto bilanciato con "${shortName}" (15 min)`,
+      steps: `Accompagna la porzione consigliata di "${shortName}" con una padellata veloce di zucchine e spinaci all'olio EVO e una fonte proteica magra (2 uova strapazzate, pollo alla piastra o filetto di pesce azzurro).`
     }
   };
 
-  return mealGuides[cat] || mealGuides.general;
+  return {
+    bestTiming,
+    pairingSteps,
+    recipe: recipesByCat[cat] || recipesByCat.general
+  };
 }
