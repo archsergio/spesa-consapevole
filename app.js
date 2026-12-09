@@ -367,15 +367,15 @@ function evaluateProduct(p, portion) {
   if (pFiber !== null && pFiber >= 3.5 && dScore > 0) dScore -= 1;
 
   const diabetes = (pCarbs === null && pSugars === null)
-    ? { color: "orange", label: "Arancione · dati mancanti", reason: "Carboidrati e zuccheri non dichiarati." }
+    ? { color: "orange", label: "Giallo / Arancione · dati mancanti", reason: "Carboidrati e zuccheri non dichiarati." }
     : dScore >= 3
       ? { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` }
       : dScore >= 1
-        ? { color: "orange", label: "Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
+        ? { color: "orange", label: "Giallo / Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
         : (hasKnownAlcohol || missingAlcoholOnAlcoholic)
           ? {
               color: "orange",
-              label: "Arancione · alcol da valutare",
+              label: "Giallo / Arancione · alcol da valutare",
               reason: hasKnownAlcohol
                 ? `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri, ma l'alcol va valutato con il medico.`
                 : "Prodotto alcolico senza gradazione nel database: verifica etichetta e impatto glicemico."
@@ -396,7 +396,7 @@ function evaluateProduct(p, portion) {
   } else if (missingAlcoholOnAlcoholic) {
     liver = {
       color: "orange",
-      label: "Arancione · gradazione n.d.",
+      label: "Giallo / Arancione · gradazione n.d.",
       reason: "Bevanda/prodotto alcolico senza gradazione nel database: controlla l'etichetta sulla bottiglia."
     };
   } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || nova === 4) {
@@ -408,7 +408,7 @@ function evaluateProduct(p, portion) {
   } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 1.5) || nova === 3) {
     liver = {
       color: "orange",
-      label: "Arancione · attenzione",
+      label: "Giallo / Arancione · attenzione",
       reason: "Valori intermedi di grassi saturi, zuccheri aggiunti o trasformazione."
     };
   } else {
@@ -422,17 +422,29 @@ function evaluateProduct(p, portion) {
   const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(safeClassifyAdditive);
   const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
+  const baseEv = {
+    carbs, sugars, fiber, sat, salt, protein, kcal, alcohol,
+    pCarbs, pSugars, pFiber, pSat, pSalt, pProtein,
+    hasKnownAlcohol, missingAlcoholOnAlcoholic,
+    diabetes, liver, additives
+  };
+
+  const redFlags = typeof analyzeIngredientRedFlags === "function"
+    ? analyzeIngredientRedFlags(p, baseEv)
+    : [];
+  const hasRedIngredientFlag = redFlags.some(f => f.level === "red");
+
   let rankColor = "green";
-  let rankText = "Eccellente / Buono";
+  let rankText = "Verde · Consigliato";
   let rankPoints = 85;
 
-  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol) {
+  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol || hasRedIngredientFlag) {
     rankColor = "red";
-    rankText = "Scarso";
+    rankText = "Rosso · Sconsigliato";
     rankPoints = 25;
-  } else if (diabetes.color === "orange" || liver.color === "orange" || additives.length >= 3 || missingAlcoholOnAlcoholic) {
+  } else if (diabetes.color === "orange" || liver.color === "orange" || additives.length >= 3 || missingAlcoholOnAlcoholic || redFlags.length > 0) {
     rankColor = "orange";
-    rankText = "Mediocre";
+    rankText = "Giallo · Con moderazione e abbinamenti";
     rankPoints = 55;
   } else {
     if (pFiber !== null && pFiber >= 4) rankPoints += 10;
@@ -515,12 +527,155 @@ function evaluateProduct(p, portion) {
   }
 
   return {
-    carbs, sugars, fiber, sat, salt, protein, kcal, alcohol,
-    pCarbs, pSugars, pFiber, pSat, pSalt, pProtein,
-    hasKnownAlcohol, missingAlcoholOnAlcoholic,
-    diabetes, liver, rankColor, rankText, rankPoints,
-    additives, factors
+    ...baseEv,
+    rankColor, rankText, rankPoints,
+    redFlags, factors
   };
+}
+
+// Crea o aggiorna i pannelli intelligenti dentro #result senza richiedere modifiche a index.html
+function ensureSmartPanelsContainer() {
+  let host = $("smartCoachPanels");
+  if (!host && $("result")) {
+    host = document.createElement("div");
+    host.id = "smartCoachPanels";
+    host.style.marginTop = "14px";
+    const traffic = $("trafficLights");
+    if (traffic && traffic.parentNode) {
+      traffic.parentNode.insertBefore(host, traffic.nextSibling);
+    } else {
+      $("result").appendChild(host);
+    }
+  }
+  return host;
+}
+
+function renderSmartCoachPanels(p, ev, portion) {
+  const host = ensureSmartPanelsContainer();
+  if (!host) return;
+
+  const advice = typeof buildPortionAndTherapyAdvice === "function"
+    ? buildPortionAndTherapyAdvice(p, ev, portion)
+    : null;
+
+  const homeGuide = typeof buildHomeMealAndRecipes === "function"
+    ? buildHomeMealAndRecipes(p, ev)
+    : null;
+
+  const catKey = typeof detectProductCategoryKey === "function"
+    ? detectProductCategoryKey(p)
+    : "general";
+
+  const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
+    ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
+    : []).slice(0, 3);
+
+  // 1. Box Porzione Consigliata & Calibrazione Terapia
+  const portionHtml = advice ? `
+    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #2563eb">
+      <div class="traffic-heading">Porzione Consigliata &amp; Limite Zuccheri</div>
+      <p style="margin:6px 0">${advice.sugarSentence}</p>
+      <p style="margin:6px 0">${advice.portionSentence}</p>
+      <p class="hint" style="margin:6px 0 0">${esc(advice.therapyNote)}</p>
+    </div>` : "";
+
+  // 2. Box Spie Ingredienti (Fruttosio/Sciroppi, Grassi infiammatori, Farine raffinate)
+  const flagsHtml = ev.redFlags.length ? `
+    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #dc2626">
+      <div class="traffic-heading">Spie Ingredienti &amp; Fegato / Glicemia (${ev.redFlags.length})</div>
+      ${ev.redFlags.map(f => `
+        <div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,0.08)">
+          <span class="badge ${f.level}" style="margin-bottom:4px"><span class="dot ${f.level}"></span> ${esc(f.title)}</span>
+          <p class="traffic-reason" style="margin:4px 0 0">${esc(f.detail)}</p>
+        </div>`).join("")}
+    </div>` : "";
+
+  // 3. Box Alternative Immediate nei Supermercati Italiani (se Rosso o Giallo)
+  const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
+  const immediateAltsHtml = showImmediateAlts ? `
+    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
+      <div class="traffic-heading">Alternative Migliori nei Supermercati Italiani</div>
+      <p class="hint" style="margin:4px 0 8px">Scelte pratiche della stessa categoria con impatto glicemico ed epatico più basso:</p>
+      <div id="inlineCuratedAlts">
+        ${curatedAlts.map((alt, i) => `
+          <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(22,163,74,0.07)">
+            <b>${i + 1}. ${esc(alt.name)}</b>
+            <div class="muted" style="margin-top:2px">${esc(alt.benefit)}</div>
+          </div>`).join("")}
+      </div>
+      <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px">Cerco anche prodotti specifici nel database italiano…</div>
+    </div>` : "";
+
+  // 4. Box A Casa: Come mangiarlo senza picco glicemico + Ricette veloci da 15 minuti
+  const homeTitle = ev.rankColor === "orange"
+    ? "A Casa (Alimento Giallo): Come mangiarlo senza picco glicemico"
+    : "A Casa: Abbinamenti Anti-Picco &amp; Ricette Veloci (15 min)";
+
+  const homeHtml = homeGuide ? `
+    <details class="traffic-card" style="margin-bottom:10px;border-left:4px solid #d97706" ${ev.rankColor === "orange" ? "open" : ""}>
+      <summary style="cursor:pointer;font-weight:700">${homeTitle}</summary>
+      <div style="margin-top:8px">
+        <p style="margin:0 0 10px;line-height:1.45">${esc(homeGuide.howToEat)}</p>
+        <div style="font-weight:700;margin-bottom:6px">Idee veloci da 15 minuti (salva-insulina &amp; fegato):</div>
+        ${homeGuide.recipes.map(r => `
+          <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(217,119,6,0.08)">
+            <b>${esc(r.title)}</b>
+            <div class="muted" style="margin-top:3px">${esc(r.desc)}</div>
+          </div>`).join("")}
+      </div>
+    </details>` : "";
+
+  host.innerHTML = portionHtml + flagsHtml + immediateAltsHtml + homeHtml;
+
+  if (showImmediateAlts) {
+    fetchInlineLiveAlternatives(p);
+  }
+}
+
+async function fetchInlineLiveAlternatives(p) {
+  const box = $("inlineLiveAlts");
+  if (!box) return;
+  const cats = Array.isArray(p?.categories_tags) ? p.categories_tags : [];
+  const mainCat = cats[cats.length - 1] || cats[0];
+  if (!mainCat) {
+    box.textContent = "";
+    return;
+  }
+
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=10&fields=code,product_name,product_name_it,brands,nutriments,additives_tags,nova_group,ingredients_text_it,ingredients_text`;
+    const r = await fetch(url);
+    if (!r.ok) { box.textContent = ""; return; }
+    const data = await r.json();
+    const matches = (data.products || [])
+      .filter(x => x.code && x.code !== p.code)
+      .map(item => ({ item, ev: evaluateProduct(item, 100) }))
+      .filter(x => x.ev.rankColor === "green")
+      .slice(0, 2);
+
+    if (!matches.length) {
+      box.textContent = "";
+      return;
+    }
+
+    box.innerHTML = `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,0.15)">
+      <b>Riscontri specifici trovati nel database Italia:</b>
+      ${matches.map(({ item, ev }) => `
+        <div style="margin-top:4px">
+          • <a href="#" data-altcode="${esc(item.code)}" style="font-weight:600">${esc(item.product_name_it || item.product_name)}</a>
+          (${esc(item.brands || "Marca n.d.")} · Zuccheri ${fmt(ev.sugars)}/100g, Fibre ${fmt(ev.fiber)}/100g)
+        </div>`).join("")}
+    </div>`;
+
+    box.querySelectorAll("a[data-altcode]").forEach(a => {
+      a.onclick = e => {
+        e.preventDefault();
+        findProduct(a.dataset.altcode);
+      };
+    });
+  } catch (e) {
+    box.textContent = "";
+  }
 }
 
 function renderProduct(p) {
@@ -560,6 +715,8 @@ function renderProduct(p) {
         <p class="traffic-reason">${esc(ev.liver.reason)}</p>
       </div>`;
   }
+
+  renderSmartCoachPanels(p, ev, portion);
 
   const rows = [
     ["Carboidrati", ev.carbs, "g"],
@@ -927,7 +1084,7 @@ function renderRanking() {
   });
 }
 
-// ALTERNATIVE SUL MERCATO
+// ALTERNATIVE SUL MERCATO (Scheda dedicata)
 async function loadAlternatives() {
   const box = $("altList");
   if (!box) return;
@@ -935,20 +1092,38 @@ async function loadAlternatives() {
     box.innerHTML = `<p class="muted">Nessun prodotto attivo. Scansiona o apri prima un prodotto dall'Archivio.</p>`;
     return;
   }
+
+  const catKey = typeof detectProductCategoryKey === "function"
+    ? detectProductCategoryKey(currentProduct)
+    : "general";
+  const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
+    ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
+    : []);
+
+  const curatedSection = curatedAlts.length ? `
+    <div style="margin-bottom:14px">
+      <h4 style="margin:0 0 6px">Alternative consigliate nei supermercati italiani</h4>
+      ${curatedAlts.map((alt, idx) => `
+        <div class="archive-item" style="flex-direction:column;align-items:flex-start">
+          <b>${idx + 1}. ${esc(alt.name)}</b>
+          <div class="muted">${esc(alt.benefit)}</div>
+        </div>`).join("")}
+    </div>` : "";
+
   const cats = Array.isArray(currentProduct.categories_tags) ? currentProduct.categories_tags : [];
   const mainCat = cats[cats.length - 1] || cats[0];
   if (!mainCat) {
-    box.innerHTML = `<p class="muted">Categoria non disponibile per questo prodotto: impossibile cercare alternative automatiche.</p>`;
+    box.innerHTML = curatedSection + `<p class="muted">Categoria database non disponibile per altre ricerche automatiche.</p>`;
     return;
   }
 
   if ($("altIntro")) {
     $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}" nella stessa categoria:`;
   }
-  box.innerHTML = `<p class="muted">Ricerca alternative su Open Food Facts…</p>`;
+  box.innerHTML = curatedSection + `<p class="muted">Ricerca prodotti specifici su Open Food Facts Italia…</p>`;
 
   try {
-    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group`;
+    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group,ingredients_text_it,ingredients_text`;
     const r = await fetch(url);
     const data = await r.json();
     const products = (data.products || []).filter(x => x.code && x.code !== currentProduct.code);
@@ -959,24 +1134,28 @@ async function loadAlternatives() {
       .slice(0, 6);
 
     if (!better.length) {
-      box.innerHTML = `<p class="muted">Nessuna alternativa migliore trovata nel database italiano per questa categoria.</p>`;
+      box.innerHTML = curatedSection + `<p class="muted">Nessun altro codice specifico migliore trovato nel database italiano per questa categoria.</p>`;
       return;
     }
 
-    box.innerHTML = better.map(({ p, ev }) => `
-      <div class="archive-item">
-        ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div class="archive-body" data-code="${esc(p.code)}">
-          <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
-          <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g</div>
-          <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-        </div>
-      </div>`).join("");
+    const dbHtml = `
+      <h4 style="margin:10px 0 6px">Prodotti specifici nel database italiano</h4>
+      ${better.map(({ p, ev }) => `
+        <div class="archive-item">
+          ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+          <div class="archive-body" data-code="${esc(p.code)}">
+            <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
+            <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g · Fibre ${fmt(ev.fiber)}/100g</div>
+            <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
+          </div>
+        </div>`).join("")}`;
+
+    box.innerHTML = curatedSection + dbHtml;
 
     box.querySelectorAll(".archive-body").forEach(el => {
       el.onclick = () => findProduct(el.dataset.code);
     });
   } catch (e) {
-    box.innerHTML = `<p class="muted">Errore durante la ricerca delle alternative. Controlla la connessione.</p>`;
+    box.innerHTML = curatedSection + `<p class="muted">Connessione assente: mostrate solo le alternative consigliate offline.</p>`;
   }
 }
