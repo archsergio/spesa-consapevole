@@ -1,6 +1,5 @@
-const CACHE = "spesa-consapevole-v25";
-
-const CORE_FILES = [
+const CACHE = "spesa-consapevole-v26";
+const ASSETS = [
   "./",
   "./index.html",
   "./rules.js",
@@ -8,59 +7,26 @@ const CORE_FILES = [
   "./manifest.webmanifest"
 ];
 
-const OPTIONAL_FILES = [
-  "./icon-192.png",
-  "./icon-512.png"
-];
-
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then(async cache => {
-        await cache.addAll(CORE_FILES);
-        await Promise.allSettled(OPTIONAL_FILES.map(f => cache.add(f)));
-      })
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(k => k.startsWith("spesa-consapevole-") && k !== CACHE).map(k => caches.delete(k))
-      ))
-      .then(() => self.clients.claim())
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", event => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  const isShell =
-    req.mode === "navigate" ||
-    url.pathname.endsWith("/") ||
-    url.pathname.endsWith("/index.html") ||
-    url.pathname.endsWith("/app.js") ||
-    url.pathname.endsWith("/rules.js");
-
-  if (isShell) {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin === location.origin) {
     event.respondWith(
-      fetch(new Request(req, { cache: "no-store" }))
-        .then(res => {
-          if (res.ok) {
-            const copy = res.clone();
-            event.waitUntil(caches.open(CACHE).then(c => c.put(req, copy)));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
+      caches.match(event.request).then(cached => cached || fetch(event.request))
     );
-    return;
   }
-
-  event.respondWith(caches.match(req).then(c => c || fetch(req)));
 });
