@@ -7,9 +7,12 @@ let stream = null, timer = null, detector = null;
 let currentProduct = null;
 let currentEntryId = null;
 let selectedIds = new Set();
+let isStartingScan = false;
 
 if ("serviceWorker" in navigator) {
-  addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
 const TABS = [
@@ -20,10 +23,11 @@ const TABS = [
 ];
 
 function switchTab(activeTabId) {
+  stopScan();
   TABS.forEach(([tabId, viewId]) => {
     const active = tabId === activeTabId;
-    $(tabId).classList.toggle("active", active);
-    $(viewId).classList.toggle("hidden", !active);
+    $(tabId)?.classList.toggle("active", active);
+    $(viewId)?.classList.toggle("hidden", !active);
   });
   if (activeTabId === "tabArchive") renderArchive();
   if (activeTabId === "tabRank") renderRanking();
@@ -31,105 +35,144 @@ function switchTab(activeTabId) {
 }
 
 TABS.forEach(([tabId]) => {
-  $(tabId).onclick = () => switchTab(tabId);
+  if ($(tabId)) $(tabId).onclick = () => switchTab(tabId);
 });
 
-$("start").onclick = () => startScan(false);
-$("stop").onclick = stopScan;
-$("search").onclick = () => findProduct($("barcode").value.trim());
-$("barcode").addEventListener("keydown", e => {
-  if (e.key === "Enter") findProduct($("barcode").value.trim());
-});
+if ($("start")) $("start").onclick = () => startScan(false);
+if ($("stop")) $("stop").onclick = stopScan;
+if ($("search")) $("search").onclick = () => findProduct($("barcode")?.value.trim() || "");
+if ($("barcode")) {
+  $("barcode").addEventListener("keydown", e => {
+    if (e.key === "Enter") findProduct($("barcode").value.trim());
+  });
+}
 
-$("portion").addEventListener("input", () => {
-  if (currentProduct) renderProduct(currentProduct);
-});
-$("packWeight").addEventListener("input", updateUnitPriceNote);
-$("priceInput").addEventListener("input", updateUnitPriceNote);
-$("storeInput").addEventListener("input", () => {
-  const s = $("storeInput").value.trim();
-  if (s) localStorage.setItem(LAST_STORE_KEY, s);
-});
+if ($("portion")) {
+  $("portion").addEventListener("input", () => {
+    if (currentProduct) renderProduct(currentProduct);
+  });
+}
+if ($("packWeight")) $("packWeight").addEventListener("input", updateUnitPriceNote);
+if ($("priceInput")) $("priceInput").addEventListener("input", updateUnitPriceNote);
+if ($("storeInput")) {
+  $("storeInput").addEventListener("input", () => {
+    const s = $("storeInput").value.trim();
+    if (s) {
+      try { localStorage.setItem(LAST_STORE_KEY, s); } catch (e) {}
+    }
+  });
+}
 
-$("saveProduct").onclick = saveCurrentToArchive;
-$("goAlt").onclick = () => switchTab("tabAlt");
+if ($("saveProduct")) $("saveProduct").onclick = saveCurrentToArchive;
+if ($("goAlt")) $("goAlt").onclick = () => switchTab("tabAlt");
 
-$("clearArchive").onclick = () => {
-  if (confirm("Vuoi cancellare tutti i prodotti salvati nell'archivio?")) {
-    localStorage.removeItem(STORAGE_KEY);
-    LEGACY_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+if ($("clearArchive")) {
+  $("clearArchive").onclick = () => {
+    if (confirm("Vuoi cancellare tutti i prodotti salvati nell'archivio?")) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        LEGACY_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
+      selectedIds.clear();
+      renderArchive();
+    }
+  };
+}
+
+if ($("compareBtn")) $("compareBtn").onclick = renderComparison;
+if ($("resetCompareBtn")) {
+  $("resetCompareBtn").onclick = () => {
     selectedIds.clear();
+    $("compareBox")?.classList.add("hidden");
     renderArchive();
-  }
-};
-
-$("compareBtn").onclick = renderComparison;
-$("resetCompareBtn").onclick = () => {
-  selectedIds.clear();
-  $("compareBox").classList.add("hidden");
-  renderArchive();
-};
+  };
+}
 
 window.addEventListener("load", () => {
-  const savedStore = localStorage.getItem(LAST_STORE_KEY) || "";
-  if (savedStore && !$("storeInput").value) {
-    $("storeInput").value = savedStore;
-  }
-  migrateArchiveIfNeeded();
-  startScan(true);
+  try {
+    const savedStore = localStorage.getItem(LAST_STORE_KEY) || "";
+    if (savedStore && $("storeInput") && !$("storeInput").value) {
+      $("storeInput").value = savedStore;
+    }
+  } catch (e) {}
+
+  try {
+    migrateArchiveIfNeeded();
+  } catch (e) {}
+
+  startScan(true).catch(() => {});
 });
 
 async function startScan(silent = false) {
-  const msg = $("scanMsg"), video = $("camera");
-  if (!navigator.mediaDevices?.getUserMedia) {
-    msg.textContent = "Fotocamera non disponibile: digita il codice a barre qui sotto.";
-    return;
-  }
-  if (!("BarcodeDetector" in window)) {
-    msg.textContent = "Scansione automatica non supportata da questo browser: digita il codice qui sotto.";
-    return;
-  }
+  if (isStartingScan) return;
+  isStartingScan = true;
+
+  const msg = $("scanMsg");
+  const video = $("camera");
 
   try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (msg) msg.textContent = "Fotocamera non disponibile: digita il codice a barre qui sotto.";
+      return;
+    }
+    if (!("BarcodeDetector" in window)) {
+      if (msg) msg.textContent = "Scansione automatica non supportata da questo browser: digita il codice qui sotto.";
+      return;
+    }
+
+    stopScan();
     detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: "environment" } },
       audio: false
     });
+
+    if (!video) return;
     video.srcObject = stream;
     await video.play();
-    $("start").disabled = true;
-    $("stop").disabled = false;
-    msg.textContent = "Inquadra il codice a barre nel riquadro.";
+
+    if ($("start")) $("start").disabled = true;
+    if ($("stop")) $("stop").disabled = false;
+    if (msg) msg.textContent = "Inquadra il codice a barre nel riquadro.";
 
     timer = setInterval(async () => {
-      if (video.readyState < 2) return;
+      if (!video || video.readyState < 2 || !detector) return;
       try {
         const found = await detector.detect(video);
-        if (found.length) {
+        if (found && found.length) {
           const code = found[0].rawValue;
-          $("barcode").value = code;
+          if ($("barcode")) $("barcode").value = code;
           stopScan();
           findProduct(code);
         }
       } catch (e) {}
     }, 350);
   } catch (e) {
-    msg.textContent = silent
-      ? "Tocca 'Avvia fotocamera' per inquadrare oppure digita il codice manualmente."
-      : "Permesso fotocamera negato o non disponibile. Inserisci il codice manualmente.";
+    if (msg) {
+      msg.textContent = silent
+        ? "Tocca 'Avvia fotocamera' per inquadrare oppure digita il codice manualmente."
+        : "Permesso fotocamera negato o non disponibile. Inserisci il codice manualmente.";
+    }
     stopScan();
+  } finally {
+    isStartingScan = false;
   }
 }
 
 function stopScan() {
-  if (timer) clearInterval(timer);
-  timer = null;
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = null;
-  $("camera").srcObject = null;
-  $("start").disabled = false;
-  $("stop").disabled = true;
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  if (stream) {
+    try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    stream = null;
+  }
+  if ($("camera")) {
+    try { $("camera").srcObject = null; } catch (e) {}
+  }
+  if ($("start")) $("start").disabled = false;
+  if ($("stop")) $("stop").disabled = true;
 }
 
 function val(obj, keys) {
@@ -155,7 +198,7 @@ function per(v, p) {
 }
 
 function esc(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
@@ -217,10 +260,11 @@ function detectLikelyAlcoholic(p, alcohol) {
 }
 
 function updateUnitPriceNote() {
-  const price = parseFloat($("priceInput").value);
-  const weight = parseFloat($("packWeight").value);
-  const portion = parseFloat($("portion").value) || 100;
   const note = $("unitPriceNote");
+  if (!note) return;
+  const price = parseFloat($("priceInput")?.value);
+  const weight = parseFloat($("packWeight")?.value);
+  const portion = parseFloat($("portion")?.value) || 100;
 
   if (!Number.isFinite(price) || price <= 0) {
     note.textContent = "Inserisci il prezzo visto a scaffale (75 cl = 750) per confrontare anche la convenienza.";
@@ -242,8 +286,10 @@ async function findProduct(code, savedMeta = null) {
     return;
   }
 
-  $("search").disabled = true;
-  $("search").textContent = "Cerco…";
+  if ($("search")) {
+    $("search").disabled = true;
+    $("search").textContent = "Cerco…";
+  }
 
   try {
     const fields = "code,product_name,product_name_it,brands,quantity,product_quantity,product_quantity_unit,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
@@ -255,16 +301,17 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = data.product;
     currentProduct.code = code;
 
-    const lastStore = localStorage.getItem(LAST_STORE_KEY) || "";
-    const activeStore = savedMeta?.store ?? ($("storeInput").value.trim() || lastStore);
+    let lastStore = "";
+    try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
+    const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
     const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
     currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
 
-    $("portion").value = matchingEntry?.portion || 100;
-    $("packWeight").value = matchingEntry?.packWeight || parseQuantityGrams(currentProduct);
-    $("priceInput").value = matchingEntry?.price || "";
-    $("storeInput").value = matchingEntry?.store ?? activeStore;
+    if ($("portion")) $("portion").value = matchingEntry?.portion || 100;
+    if ($("packWeight")) $("packWeight").value = matchingEntry?.packWeight || parseQuantityGrams(currentProduct);
+    if ($("priceInput")) $("priceInput").value = matchingEntry?.price || "";
+    if ($("storeInput")) $("storeInput").value = matchingEntry?.store ?? activeStore;
 
     switchTab("tabScan");
     renderProduct(currentProduct);
@@ -273,12 +320,15 @@ async function findProduct(code, savedMeta = null) {
       ? "Prodotto non trovato su Open Food Facts. Controlla il codice."
       : "Connessione assente o errore nel recupero dati.");
   } finally {
-    $("search").disabled = false;
-    $("search").textContent = "Cerca prodotto";
+    if ($("search")) {
+      $("search").disabled = false;
+      $("search").textContent = "Cerca prodotto";
+    }
   }
 }
 
 function evaluateProduct(p, portion) {
+  p = p || {};
   const n = p.nutriments || {};
   const carbs = val(n, ["carbohydrates_100g"]);
   const sugars = val(n, ["sugars_100g"]);
@@ -474,36 +524,42 @@ function evaluateProduct(p, portion) {
 }
 
 function renderProduct(p) {
-  const portion = Math.max(1, Math.min(2000, Number($("portion").value) || 100));
+  const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
   const ev = evaluateProduct(p, portion);
   updateUnitPriceNote();
 
-  $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
-  $("brand").textContent = [p.brands, p.quantity].filter(Boolean).join(" · ");
+  if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
+  if ($("brand")) $("brand").textContent = [p.brands, p.quantity].filter(Boolean).join(" · ");
 
   const imgUrl = p.image_front_small_url || p.image_url;
-  if (imgUrl) {
-    $("prodImg").src = imgUrl;
-    $("prodImg").classList.remove("hidden");
-  } else {
-    $("prodImg").classList.add("hidden");
+  if ($("prodImg")) {
+    if (imgUrl) {
+      $("prodImg").src = imgUrl;
+      $("prodImg").classList.remove("hidden");
+    } else {
+      $("prodImg").classList.add("hidden");
+    }
   }
 
   const badge = $("overallBadge");
-  badge.className = `badge ${ev.rankColor}`;
-  badge.innerHTML = `<span class="dot ${ev.rankColor}"></span> ${ev.rankText}`;
+  if (badge) {
+    badge.className = `badge ${ev.rankColor}`;
+    badge.innerHTML = `<span class="dot ${ev.rankColor}"></span> ${ev.rankText}`;
+  }
 
-  $("trafficLights").innerHTML = `
-    <div class="traffic-card">
-      <div class="traffic-heading"><span class="dot ${ev.diabetes.color}"></span> Diabete tipo 2</div>
-      <p class="traffic-status">${ev.diabetes.label}</p>
-      <p class="traffic-reason">${esc(ev.diabetes.reason)}</p>
-    </div>
-    <div class="traffic-card">
-      <div class="traffic-heading"><span class="dot ${ev.liver.color}"></span> Fegato grasso</div>
-      <p class="traffic-status">${ev.liver.label}</p>
-      <p class="traffic-reason">${esc(ev.liver.reason)}</p>
-    </div>`;
+  if ($("trafficLights")) {
+    $("trafficLights").innerHTML = `
+      <div class="traffic-card">
+        <div class="traffic-heading"><span class="dot ${ev.diabetes.color}"></span> Diabete tipo 2</div>
+        <p class="traffic-status">${ev.diabetes.label}</p>
+        <p class="traffic-reason">${esc(ev.diabetes.reason)}</p>
+      </div>
+      <div class="traffic-card">
+        <div class="traffic-heading"><span class="dot ${ev.liver.color}"></span> Fegato grasso</div>
+        <p class="traffic-status">${ev.liver.label}</p>
+        <p class="traffic-reason">${esc(ev.liver.reason)}</p>
+      </div>`;
+  }
 
   const rows = [
     ["Carboidrati", ev.carbs, "g"],
@@ -513,46 +569,55 @@ function renderProduct(p) {
     ["Sale", ev.salt, "g"],
     ["Energia", ev.kcal, "kcal"]
   ];
-  $("metrics").innerHTML = rows.map(([label, v, u]) => `
-    <div class="metric">
-      <small>${label}</small>
-      <b>${fmt(per(v, portion), u)}</b>
-      <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
-    </div>`).join("");
-
-  $("scaleDetail").classList.add("hidden");
-  $("factorList").innerHTML = ev.factors.map((f, idx) => `
-    <button type="button" class="item-btn" data-fidx="${idx}">
-      <span><b>${f.positive ? "Positivo" : "Negativo"}:</b> ${esc(f.name)}</span>
-      <span><b>${esc(f.valueText)}</b> ▸</span>
-    </button>`).join("");
-
-  $("factorList").querySelectorAll(".item-btn").forEach(btn => {
-    btn.onclick = () => {
-      const f = ev.factors[Number(btn.dataset.fidx)];
-      const box = $("scaleDetail");
-      box.classList.remove("hidden");
-      box.innerHTML = `
-        <b>${esc(f.name)}: ${esc(f.valueText)} (porzione ${portion} g/ml)</b>
-        <div class="scale-bar"><div class="scale-pin" style="left:${f.pct}%"></div></div>
-        <div class="scale-labels"><span>${esc(f.minLabel)}</span><span>${esc(f.midLabel)}</span><span>${esc(f.maxLabel)}</span></div>
-        <p class="hint" style="margin:8px 0 0">${esc(f.note)}</p>`;
-    };
-  });
-
-  if (!ev.additives.length) {
-    $("additivesBox").innerHTML = `<p class="muted">Nessun additivo registrato nel database per questo prodotto.</p>`;
-  } else {
-    $("additivesBox").innerHTML = ev.additives.map(a => {
-      const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
-      return `<div class="additive-row">
-        <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
-        <span class="badge ${color}">${esc(a.label)}</span>
-      </div>`;
-    }).join("");
+  if ($("metrics")) {
+    $("metrics").innerHTML = rows.map(([label, v, u]) => `
+      <div class="metric">
+        <small>${label}</small>
+        <b>${fmt(per(v, portion), u)}</b>
+        <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
+      </div>`).join("");
   }
 
-  $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}). Gli zuccheri sono già inclusi nei carboidrati totali.</p>`;
+  if ($("scaleDetail")) $("scaleDetail").classList.add("hidden");
+  if ($("factorList")) {
+    $("factorList").innerHTML = ev.factors.map((f, idx) => `
+      <button type="button" class="item-btn" data-fidx="${idx}">
+        <span><b>${f.positive ? "Positivo" : "Negativo"}:</b> ${esc(f.name)}</span>
+        <span><b>${esc(f.valueText)}</b> ▸</span>
+      </button>`).join("");
+
+    $("factorList").querySelectorAll(".item-btn").forEach(btn => {
+      btn.onclick = () => {
+        const f = ev.factors[Number(btn.dataset.fidx)];
+        const box = $("scaleDetail");
+        if (!box) return;
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <b>${esc(f.name)}: ${esc(f.valueText)} (porzione ${portion} g/ml)</b>
+          <div class="scale-bar"><div class="scale-pin" style="left:${f.pct}%"></div></div>
+          <div class="scale-labels"><span>${esc(f.minLabel)}</span><span>${esc(f.midLabel)}</span><span>${esc(f.maxLabel)}</span></div>
+          <p class="hint" style="margin:8px 0 0">${esc(f.note)}</p>`;
+      };
+    });
+  }
+
+  if ($("additivesBox")) {
+    if (!ev.additives.length) {
+      $("additivesBox").innerHTML = `<p class="muted">Nessun additivo registrato nel database per questo prodotto.</p>`;
+    } else {
+      $("additivesBox").innerHTML = ev.additives.map(a => {
+        const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
+        return `<div class="additive-row">
+          <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
+          <span class="badge ${color}">${esc(a.label)}</span>
+        </div>`;
+      }).join("");
+    }
+  }
+
+  if ($("diabetes")) {
+    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}). Gli zuccheri sono già inclusi nei carboidrati totali.</p>`;
+  }
 
   let liverExtra = "";
   if (ev.hasKnownAlcohol) {
@@ -560,26 +625,32 @@ function renderProduct(p) {
   } else if (ev.missingAlcoholOnAlcoholic) {
     liverExtra = " Attenzione: il database non indica la gradazione alcolica ma il prodotto risulta alcolico o potenzialmente tale; verifica l'etichetta sulla bottiglia.";
   }
-  $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Preferisci alimenti poco trasformati e privi di zuccheri aggiunti.${esc(liverExtra)}</p>`;
+  if ($("liver")) {
+    $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Preferisci alimenti poco trasformati e privi di zuccheri aggiunti.${esc(liverExtra)}</p>`;
+  }
 
   const missing = [ev.carbs, ev.sugars, ev.fiber, ev.sat].filter(x => x === null).length;
-  $("warning").classList.toggle("hidden", missing < 2 && !ev.missingAlcoholOnAlcoholic);
-  $("warning").textContent = ev.missingAlcoholOnAlcoholic
-    ? "Attenzione: la gradazione alcolica non è indicata nel database o mancano dati nutrizionali. Controlla sempre l'etichetta sulla confezione."
-    : "Attenzione: mancano alcuni dati nutrizionali su Open Food Facts. Controlla l'etichetta sulla confezione.";
+  if ($("warning")) {
+    $("warning").classList.toggle("hidden", missing < 2 && !ev.missingAlcoholOnAlcoholic);
+    $("warning").textContent = ev.missingAlcoholOnAlcoholic
+      ? "Attenzione: la gradazione alcolica non è indicata nel database o mancano dati nutrizionali. Controlla sempre l'etichetta sulla confezione."
+      : "Attenzione: mancano alcuni dati nutrizionali su Open Food Facts. Controlla l'etichetta sulla confezione.";
+  }
 
   const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile nel database.";
-  $("ingredients").textContent = ingText;
+  if ($("ingredients")) $("ingredients").textContent = ingText;
 
-  $("result").classList.remove("hidden");
-  $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("result")) {
+    $("result").classList.remove("hidden");
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 // ARCHIVIO LOCALE (chiave distinta per codice + supermercato + migrazione automatica)
 function normalizeArchiveItems(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter(item => item && (item.code || item.raw?.code))
+    .filter(item => item && typeof item === "object" && (item.code || item.raw?.code))
     .map(item => {
       const code = String(item.code || item.raw?.code || "").trim();
       const store = String(item.store || "").trim();
@@ -594,7 +665,8 @@ function normalizeArchiveItems(list) {
 
 function migrateArchiveIfNeeded() {
   try {
-    const currentList = normalizeArchiveItems(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+    const rawCurrent = localStorage.getItem(STORAGE_KEY);
+    const currentList = normalizeArchiveItems(rawCurrent ? JSON.parse(rawCurrent) : []);
     const mergedById = new Map(currentList.map(item => [item.id, item]));
     let changed = false;
 
@@ -611,7 +683,7 @@ function migrateArchiveIfNeeded() {
     }
 
     const finalList = Array.from(mergedById.values());
-    if (changed || localStorage.getItem(STORAGE_KEY) === null) {
+    if (changed || rawCurrent === null) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(finalList));
     }
     return finalList;
@@ -626,14 +698,14 @@ function getArchive() {
 
 function saveCurrentToArchive() {
   if (!currentProduct) return;
-  const portion = Math.max(1, Math.min(2000, Number($("portion").value) || 100));
-  const packWeight = parseFloat($("packWeight").value) || null;
-  const price = parseFloat($("priceInput").value) || null;
-  const store = $("storeInput").value.trim();
+  const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
+  const packWeight = parseFloat($("packWeight")?.value) || null;
+  const price = parseFloat($("priceInput")?.value) || null;
+  const store = $("storeInput")?.value.trim() || "";
 
-  if (store) {
-    localStorage.setItem(LAST_STORE_KEY, store);
-  }
+  try {
+    if (store) localStorage.setItem(LAST_STORE_KEY, store);
+  } catch (e) {}
 
   const entryId = makeEntryId(currentProduct.code, store);
   currentEntryId = entryId;
@@ -646,4 +718,265 @@ function saveCurrentToArchive() {
     code: currentProduct.code,
     name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
     brand: currentProduct.brands || "",
-    img: currentProduct.image_front_small_url || currentProduct.image_url
+    img: currentProduct.image_front_small_url || currentProduct.image_url || "",
+    portion,
+    packWeight,
+    price,
+    store,
+    rankColor: ev.rankColor,
+    rankText: ev.rankText,
+    rankPoints: ev.rankPoints,
+    raw: currentProduct
+  });
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+  } catch (e) {}
+  alert(store ? `Prodotto salvato in archivio per ${store}!` : "Prodotto salvato in archivio!");
+}
+
+function updateCompareButtons() {
+  const count = selectedIds.size;
+  if ($("compareBtn")) {
+    $("compareBtn").disabled = count < 2;
+    $("compareBtn").textContent = `Confronta selezionati (${count})`;
+  }
+  if ($("resetCompareBtn")) $("resetCompareBtn").classList.toggle("hidden", count === 0);
+}
+
+function renderArchive() {
+  const list = getArchive();
+  const box = $("archiveList");
+  if (!box) return;
+  updateCompareButtons();
+
+  if (!list.length) {
+    $("compareBox")?.classList.add("hidden");
+    box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice, inserisci eventualmente prezzo e supermercato, e premi "Salva in Archivio".</p>`;
+    return;
+  }
+
+  box.innerHTML = list.map((item, idx) => {
+    const ev = evaluateProduct(item.raw || {}, item.portion || 100);
+    const checked = selectedIds.has(item.id) ? "checked" : "";
+    const priceInfo = item.price
+      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
+      : "";
+    const storeInfo = item.store ? ` · ${item.store}` : "";
+    const badgeColor = item.raw ? ev.rankColor : (item.rankColor || "orange");
+    const badgeText = item.raw ? ev.rankText : (item.rankText || "Salvato");
+
+    return `
+      <div class="archive-item">
+        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
+        ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+        <div class="archive-body" data-idx="${idx}">
+          <b>${esc(item.name || "Prodotto")}</b>
+          <div class="muted">${esc(item.brand || "")} · Porzione ${item.portion || 100} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
+          <span class="badge ${badgeColor}" style="margin-top:5px"><span class="dot ${badgeColor}"></span> ${esc(badgeText)}</span>
+        </div>
+      </div>`;
+  }).join("");
+
+  box.querySelectorAll(".cmp-check").forEach(cb => {
+    cb.onchange = () => {
+      const id = cb.dataset.id;
+      if (cb.checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      updateCompareButtons();
+    };
+  });
+
+  box.querySelectorAll(".archive-body").forEach(el => {
+    el.onclick = () => {
+      const item = list[Number(el.dataset.idx)];
+      if (!item) return;
+      if (item.raw) {
+        currentProduct = item.raw;
+        currentProduct.code = item.code;
+        currentEntryId = item.id;
+        if ($("barcode")) $("barcode").value = item.code;
+        if ($("portion")) $("portion").value = item.portion || 100;
+        if ($("packWeight")) $("packWeight").value = item.packWeight || "";
+        if ($("priceInput")) $("priceInput").value = item.price || "";
+        if ($("storeInput")) $("storeInput").value = item.store || "";
+        switchTab("tabScan");
+        renderProduct(currentProduct);
+      } else if (item.code) {
+        findProduct(item.code, item);
+      }
+    };
+  });
+}
+
+function renderComparison() {
+  const archive = getArchive();
+  const items = archive
+    .filter(x => selectedIds.has(x.id))
+    .map(item => {
+      const ev = evaluateProduct(item.raw || {}, item.portion || 100);
+      const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
+      return { item, ev, pricePerKg };
+    })
+    .sort((a, b) => {
+      if (b.ev.rankPoints !== a.ev.rankPoints) return b.ev.rankPoints - a.ev.rankPoints;
+      const pa = a.pricePerKg ?? a.item.price ?? 999999;
+      const pb = b.pricePerKg ?? b.item.price ?? 999999;
+      return pa - pb;
+    });
+
+  if (items.length < 2) return;
+
+  const box = $("compareBox");
+  if (!box) return;
+  box.classList.remove("hidden");
+
+  const best = items[0];
+  const bestReason = `Scelta consigliata in base ai criteri: <b>${esc(best.item.name)}</b> (${esc(best.ev.rankText)}${best.item.store ? ` presso ${esc(best.item.store)}` : ""}).`;
+
+  box.innerHTML = `
+    <h3 style="margin-top:0">Confronto diretto (ordinato per idoneità salute, poi prezzo)</h3>
+    <p class="hint">${bestReason}</p>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Parametro</th>
+            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Giudizio globale</b></td>
+            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span></td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Diabete tipo 2</b></td>
+            ${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.label)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Fegato grasso</b></td>
+            ${items.map(({ ev }) => `<td><span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.label)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Porzione valutata</b></td>
+            ${items.map(({ item }) => `<td>${item.portion || 100} g/ml</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Carboidrati / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Zuccheri / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Fibre / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Grassi saturi / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Additivi</b></td>
+            ${items.map(({ ev }) => `<td>${ev.additives.length ? ev.additives.map(a => a.code).join(", ") : "Nessuno"}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Prezzo e negozio</b></td>
+            ${items.map(({ item, pricePerKg }) => {
+              if (!item.price) return `<td><span class="muted">Non inserito</span></td>`;
+              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / l-kg</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
+            }).join("")}
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// CLASSIFICA
+function renderRanking() {
+  const list = [...getArchive()]
+    .map(item => ({ item, ev: evaluateProduct(item.raw || {}, item.portion || 100) }))
+    .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
+
+  const box = $("rankList");
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = `<p class="muted">Salva almeno un prodotto in Archivio per vedere la classifica.</p>`;
+    return;
+  }
+  box.innerHTML = list.map(({ item, ev }, idx) => `
+    <div class="archive-item">
+      <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
+      ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+      <div class="archive-body" data-id="${esc(item.id)}">
+        <b>${esc(item.name)}</b>
+        <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
+        <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
+      </div>
+    </div>`).join("");
+
+  box.querySelectorAll(".archive-body").forEach(el => {
+    el.onclick = () => {
+      const found = getArchive().find(x => x.id === el.dataset.id);
+      if (found) findProduct(found.code, found);
+    };
+  });
+}
+
+// ALTERNATIVE SUL MERCATO
+async function loadAlternatives() {
+  const box = $("altList");
+  if (!box) return;
+  if (!currentProduct) {
+    box.innerHTML = `<p class="muted">Nessun prodotto attivo. Scansiona o apri prima un prodotto dall'Archivio.</p>`;
+    return;
+  }
+  const cats = Array.isArray(currentProduct.categories_tags) ? currentProduct.categories_tags : [];
+  const mainCat = cats[cats.length - 1] || cats[0];
+  if (!mainCat) {
+    box.innerHTML = `<p class="muted">Categoria non disponibile per questo prodotto: impossibile cercare alternative automatiche.</p>`;
+    return;
+  }
+
+  if ($("altIntro")) {
+    $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}" nella stessa categoria:`;
+  }
+  box.innerHTML = `<p class="muted">Ricerca alternative su Open Food Facts…</p>`;
+
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group`;
+    const r = await fetch(url);
+    const data = await r.json();
+    const products = (data.products || []).filter(x => x.code && x.code !== currentProduct.code);
+
+    const better = products
+      .map(p => ({ p, ev: evaluateProduct(p, 100) }))
+      .filter(x => x.ev.rankColor === "green" || x.ev.rankColor === "orange")
+      .slice(0, 6);
+
+    if (!better.length) {
+      box.innerHTML = `<p class="muted">Nessuna alternativa migliore trovata nel database italiano per questa categoria.</p>`;
+      return;
+    }
+
+    box.innerHTML = better.map(({ p, ev }) => `
+      <div class="archive-item">
+        ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+        <div class="archive-body" data-code="${esc(p.code)}">
+          <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
+          <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g</div>
+          <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
+        </div>
+      </div>`).join("");
+
+    box.querySelectorAll(".archive-body").forEach(el => {
+      el.onclick = () => findProduct(el.dataset.code);
+    });
+  } catch (e) {
+    box.innerHTML = `<p class="muted">Errore durante la ricerca delle alternative. Controlla la connessione.</p>`;
+  }
+}
