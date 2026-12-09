@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "spesa_consapevole_archive_v3";
+const LEGACY_STORAGE_KEYS = ["spesa_consapevole_archive_v2", "spesa_consapevole_archive_v1", "spesa_consapevole_archive"];
 const LAST_STORE_KEY = "spesa_consapevole_last_store_v1";
 
 let stream = null, timer = null, detector = null;
@@ -56,6 +57,7 @@ $("goAlt").onclick = () => switchTab("tabAlt");
 $("clearArchive").onclick = () => {
   if (confirm("Vuoi cancellare tutti i prodotti salvati nell'archivio?")) {
     localStorage.removeItem(STORAGE_KEY);
+    LEGACY_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
     selectedIds.clear();
     renderArchive();
   }
@@ -73,6 +75,7 @@ window.addEventListener("load", () => {
   if (savedStore && !$("storeInput").value) {
     $("storeInput").value = savedStore;
   }
+  getArchive();
   startScan(true);
 });
 
@@ -155,6 +158,14 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
+}
+
+function safeClassifyAdditive(tag) {
+  if (typeof classifyAdditive === "function") {
+    return classifyAdditive(tag);
+  }
+  const clean = String(tag || "").replace(/^en:/i, "").toUpperCase();
+  return { code: clean, name: "Additivo", risk: "limited", label: "Da valutare" };
 }
 
 function makeEntryId(code, store) {
@@ -358,7 +369,7 @@ function evaluateProduct(p, portion) {
     };
   }
 
-  const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(classifyAdditive);
+  const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(safeClassifyAdditive);
   const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
   let rankColor = "green";
@@ -564,14 +575,40 @@ function renderProduct(p) {
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ARCHIVIO LOCALE (chiave distinta per codice + supermercato)
+// ARCHIVIO LOCALE (con recupero automatico da v2/v1 se v3 non esiste ancora)
+function normalizeArchiveItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(item => item && (item.code || item.raw?.code))
+    .map(item => {
+      const code = String(item.code || item.raw?.code || "").trim();
+      const store = String(item.store || "").trim();
+      return {
+        ...item,
+        code,
+        store,
+        id: item.id || makeEntryId(code, store)
+      };
+    });
+}
+
 function getArchive() {
   try {
-    const rawList = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return rawList.map(item => ({
-      ...item,
-      id: item.id || makeEntryId(item.code, item.store)
-    }));
+    const v3Raw = localStorage.getItem(STORAGE_KEY);
+    if (v3Raw !== null) {
+      return normalizeArchiveItems(JSON.parse(v3Raw));
+    }
+
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      const oldRaw = localStorage.getItem(legacyKey);
+      if (oldRaw !== null) {
+        const migrated = normalizeArchiveItems(JSON.parse(oldRaw));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+
+    return [];
   } catch (e) {
     return [];
   }
@@ -633,21 +670,23 @@ function renderArchive() {
   }
 
   box.innerHTML = list.map((item, idx) => {
-    const ev = evaluateProduct(item.raw, item.portion || 100);
+    const ev = evaluateProduct(item.raw || {}, item.portion || 100);
     const checked = selectedIds.has(item.id) ? "checked" : "";
     const priceInfo = item.price
       ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
       : "";
     const storeInfo = item.store ? ` · ${item.store}` : "";
+    const badgeColor = item.raw ? ev.rankColor : (item.rankColor || "orange");
+    const badgeText = item.raw ? ev.rankText : (item.rankText || "Salvato");
 
     return `
       <div class="archive-item">
         <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
         ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-idx="${idx}">
-          <b>${esc(item.name)}</b>
-          <div class="muted">${esc(item.brand)} · Porzione ${item.portion} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
-          <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
+          <b>${esc(item.name || "Prodotto")}</b>
+          <div class="muted">${esc(item.brand || "")} · Porzione ${item.portion || 100} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
+          <span class="badge ${badgeColor}" style="margin-top:5px"><span class="dot ${badgeColor}"></span> ${esc(badgeText)}</span>
         </div>
       </div>`;
   }).join("");
@@ -664,15 +703,21 @@ function renderArchive() {
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
       const item = list[Number(el.dataset.idx)];
-      currentProduct = item.raw;
-      currentEntryId = item.id;
-      $("barcode").value = item.code;
-      $("portion").value = item.portion || 100;
-      $("packWeight").value = item.packWeight || "";
-      $("priceInput").value = item.price || "";
-      $("storeInput").value = item.store || "";
-      switchTab("tabScan");
-      renderProduct(currentProduct);
+      if (!item) return;
+      if (item.raw) {
+        currentProduct = item.raw;
+        currentProduct.code = item.code;
+        currentEntryId = item.id;
+        $("barcode").value = item.code;
+        $("portion").value = item.portion || 100;
+        $("packWeight").value = item.packWeight || "";
+        $("priceInput").value = item.price || "";
+        $("storeInput").value = item.store || "";
+        switchTab("tabScan");
+        renderProduct(currentProduct);
+      } else if (item.code) {
+        findProduct(item.code, item);
+      }
     };
   });
 }
@@ -682,7 +727,7 @@ function renderComparison() {
   const items = archive
     .filter(x => selectedIds.has(x.id))
     .map(item => {
-      const ev = evaluateProduct(item.raw, item.portion || 100);
+      const ev = evaluateProduct(item.raw || {}, item.portion || 100);
       const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
       return { item, ev, pricePerKg };
     })
@@ -727,7 +772,7 @@ function renderComparison() {
           </tr>
           <tr>
             <td><b>Porzione valutata</b></td>
-            ${items.map(({ item }) => `<td>${item.portion} g/ml</td>`).join("")}
+            ${items.map(({ item }) => `<td>${item.portion || 100} g/ml</td>`).join("")}
           </tr>
           <tr>
             <td><b>Carboidrati / porzione</b></td>
@@ -766,7 +811,7 @@ function renderComparison() {
 // CLASSIFICA
 function renderRanking() {
   const list = [...getArchive()]
-    .map(item => ({ item, ev: evaluateProduct(item.raw, item.portion || 100) }))
+    .map(item => ({ item, ev: evaluateProduct(item.raw || {}, item.portion || 100) }))
     .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
 
   const box = $("rankList");
