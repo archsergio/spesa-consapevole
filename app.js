@@ -1,9 +1,11 @@
 const $ = id => document.getElementById(id);
-const STORAGE_KEY = "spesa_consapevole_archive_v2";
+const STORAGE_KEY = "spesa_consapevole_archive_v3";
+const LAST_STORE_KEY = "spesa_consapevole_last_store_v1";
 
 let stream = null, timer = null, detector = null;
 let currentProduct = null;
-let selectedCodes = new Set();
+let currentEntryId = null;
+let selectedIds = new Set();
 
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
@@ -43,6 +45,10 @@ $("portion").addEventListener("input", () => {
 });
 $("packWeight").addEventListener("input", updateUnitPriceNote);
 $("priceInput").addEventListener("input", updateUnitPriceNote);
+$("storeInput").addEventListener("input", () => {
+  const s = $("storeInput").value.trim();
+  if (s) localStorage.setItem(LAST_STORE_KEY, s);
+});
 
 $("saveProduct").onclick = saveCurrentToArchive;
 $("goAlt").onclick = () => switchTab("tabAlt");
@@ -50,19 +56,23 @@ $("goAlt").onclick = () => switchTab("tabAlt");
 $("clearArchive").onclick = () => {
   if (confirm("Vuoi cancellare tutti i prodotti salvati nell'archivio?")) {
     localStorage.removeItem(STORAGE_KEY);
-    selectedCodes.clear();
+    selectedIds.clear();
     renderArchive();
   }
 };
 
 $("compareBtn").onclick = renderComparison;
 $("resetCompareBtn").onclick = () => {
-  selectedCodes.clear();
+  selectedIds.clear();
   $("compareBox").classList.add("hidden");
   renderArchive();
 };
 
 window.addEventListener("load", () => {
+  const savedStore = localStorage.getItem(LAST_STORE_KEY) || "";
+  if (savedStore && !$("storeInput").value) {
+    $("storeInput").value = savedStore;
+  }
   startScan(true);
 });
 
@@ -147,7 +157,11 @@ function esc(s) {
   }[c]));
 }
 
-// Converte anche i cl (1 cl = 10 ml/g) in ml/g; se manca su un alcolico propone 750 ml (75 cl).
+function makeEntryId(code, store) {
+  const cleanStore = String(store || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return cleanStore ? `${code}__${cleanStore}` : code;
+}
+
 function parseQuantityGrams(p) {
   const qtyText = p?.quantity || "";
   if (qtyText) {
@@ -176,7 +190,6 @@ function parseQuantityGrams(p) {
   return "";
 }
 
-// Riconosce bevande potenzialmente alcoliche anche quando manca alcohol_100g.
 function detectLikelyAlcoholic(p, alcohol) {
   if (alcohol !== null && alcohol > 0) return true;
   if (alcohol === 0) return false;
@@ -231,13 +244,16 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = data.product;
     currentProduct.code = code;
 
-    const existing = getArchive().find(x => x.code === code);
-    const meta = savedMeta || existing || {};
+    const lastStore = localStorage.getItem(LAST_STORE_KEY) || "";
+    const activeStore = savedMeta?.store ?? ($("storeInput").value.trim() || lastStore);
+    const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
-    $("portion").value = meta.portion || 100;
-    $("packWeight").value = meta.packWeight || parseQuantityGrams(currentProduct);
-    $("priceInput").value = meta.price || "";
-    $("storeInput").value = meta.store || "";
+    currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
+
+    $("portion").value = matchingEntry?.portion || 100;
+    $("packWeight").value = matchingEntry?.packWeight || parseQuantityGrams(currentProduct);
+    $("priceInput").value = matchingEntry?.price || "";
+    $("storeInput").value = matchingEntry?.store ?? activeStore;
 
     switchTab("tabScan");
     renderProduct(currentProduct);
@@ -548,10 +564,14 @@ function renderProduct(p) {
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ARCHIVIO LOCALE
+// ARCHIVIO LOCALE (chiave distinta per codice + supermercato)
 function getArchive() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const rawList = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return rawList.map(item => ({
+      ...item,
+      id: item.id || makeEntryId(item.code, item.store)
+    }));
   } catch (e) {
     return [];
   }
@@ -564,10 +584,18 @@ function saveCurrentToArchive() {
   const price = parseFloat($("priceInput").value) || null;
   const store = $("storeInput").value.trim();
 
+  if (store) {
+    localStorage.setItem(LAST_STORE_KEY, store);
+  }
+
+  const entryId = makeEntryId(currentProduct.code, store);
+  currentEntryId = entryId;
+
   const ev = evaluateProduct(currentProduct, portion);
-  const archive = getArchive().filter(x => x.code !== currentProduct.code);
+  const archive = getArchive().filter(x => x.id !== entryId);
 
   archive.unshift({
+    id: entryId,
     code: currentProduct.code,
     name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
     brand: currentProduct.brands || "",
@@ -583,11 +611,11 @@ function saveCurrentToArchive() {
   });
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-  alert("Prodotto salvato nell'archivio (con porzione e prezzo)!");
+  alert(store ? `Prodotto salvato in archivio per ${store}!` : "Prodotto salvato in archivio!");
 }
 
 function updateCompareButtons() {
-  const count = selectedCodes.size;
+  const count = selectedIds.size;
   $("compareBtn").disabled = count < 2;
   $("compareBtn").textContent = `Confronta selezionati (${count})`;
   $("resetCompareBtn").classList.toggle("hidden", count === 0);
@@ -606,7 +634,7 @@ function renderArchive() {
 
   box.innerHTML = list.map((item, idx) => {
     const ev = evaluateProduct(item.raw, item.portion || 100);
-    const checked = selectedCodes.has(item.code) ? "checked" : "";
+    const checked = selectedIds.has(item.id) ? "checked" : "";
     const priceInfo = item.price
       ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
       : "";
@@ -614,7 +642,7 @@ function renderArchive() {
 
     return `
       <div class="archive-item">
-        <input type="checkbox" class="cmp-check" data-code="${esc(item.code)}" ${checked} aria-label="Seleziona per confronto">
+        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
         ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-idx="${idx}">
           <b>${esc(item.name)}</b>
@@ -626,9 +654,9 @@ function renderArchive() {
 
   box.querySelectorAll(".cmp-check").forEach(cb => {
     cb.onchange = () => {
-      const code = cb.dataset.code;
-      if (cb.checked) selectedCodes.add(code);
-      else selectedCodes.delete(code);
+      const id = cb.dataset.id;
+      if (cb.checked) selectedIds.add(id);
+      else selectedIds.delete(id);
       updateCompareButtons();
     };
   });
@@ -637,6 +665,7 @@ function renderArchive() {
     el.onclick = () => {
       const item = list[Number(el.dataset.idx)];
       currentProduct = item.raw;
+      currentEntryId = item.id;
       $("barcode").value = item.code;
       $("portion").value = item.portion || 100;
       $("packWeight").value = item.packWeight || "";
@@ -651,7 +680,7 @@ function renderArchive() {
 function renderComparison() {
   const archive = getArchive();
   const items = archive
-    .filter(x => selectedCodes.has(x.code))
+    .filter(x => selectedIds.has(x.id))
     .map(item => {
       const ev = evaluateProduct(item.raw, item.portion || 100);
       const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
@@ -680,7 +709,7 @@ function renderComparison() {
         <thead>
           <tr>
             <th>Parametro</th>
-            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}</small></th>`).join("")}
+            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}
           </tr>
         </thead>
         <tbody>
@@ -749,7 +778,7 @@ function renderRanking() {
     <div class="archive-item">
       <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
       ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-      <div class="archive-body" data-code="${esc(item.code)}">
+      <div class="archive-body" data-id="${esc(item.id)}">
         <b>${esc(item.name)}</b>
         <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
         <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
@@ -758,7 +787,7 @@ function renderRanking() {
 
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
-      const found = getArchive().find(x => x.code === el.dataset.code);
+      const found = getArchive().find(x => x.id === el.dataset.id);
       if (found) findProduct(found.code, found);
     };
   });
