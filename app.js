@@ -558,8 +558,8 @@ function renderSmartCoachPanels(p, ev, portion) {
     ? buildPortionAndTherapyAdvice(p, ev, portion)
     : null;
 
-  const homeGuide = typeof buildHomeMealAndRecipes === "function"
-    ? buildHomeMealAndRecipes(p, ev)
+  const tailoredPlan = typeof buildTailoredProductPlan === "function"
+    ? buildTailoredProductPlan(p, ev, portion)
     : null;
 
   const catKey = typeof detectProductCategoryKey === "function"
@@ -570,7 +570,7 @@ function renderSmartCoachPanels(p, ev, portion) {
     ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
     : []).slice(0, 3);
 
-  // 1. Box Porzione Consigliata & Calibrazione Terapia
+  // 1. Porzione Consigliata & Calibrazione Terapia
   const portionHtml = advice ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #2563eb">
       <div class="traffic-heading">Porzione Consigliata &amp; Limite Zuccheri</div>
@@ -579,7 +579,7 @@ function renderSmartCoachPanels(p, ev, portion) {
       <p class="hint" style="margin:6px 0 0">${esc(advice.therapyNote)}</p>
     </div>` : "";
 
-  // 2. Box Spie Ingredienti (Fruttosio/Sciroppi, Grassi infiammatori, Farine raffinate)
+  // 2. Spie Ingredienti
   const flagsHtml = ev.redFlags.length ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #dc2626">
       <div class="traffic-heading">Spie Ingredienti &amp; Fegato / Glicemia (${ev.redFlags.length})</div>
@@ -590,7 +590,24 @@ function renderSmartCoachPanels(p, ev, portion) {
         </div>`).join("")}
     </div>` : "";
 
-  // 3. Box Alternative Immediate nei Supermercati Italiani (se Rosso o Giallo)
+  // 3. Momento Ideale + Abbinamento Mirato + Ricetta con questo prodotto
+  const tailoredHtml = tailoredPlan ? `
+    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
+      <div class="traffic-heading">Come &amp; Quando Consumarlo al Meglio</div>
+      <p style="margin:6px 0"><b>Momento migliore della giornata:</b> ${esc(tailoredPlan.bestTiming)}</p>
+      <div style="margin-top:8px">
+        <b>Abbinamento mirato su questo prodotto:</b>
+        <ul style="margin:4px 0 8px;padding-left:18px">
+          ${tailoredPlan.pairingSteps.map(step => `<li style="margin-bottom:4px">${esc(step)}</li>`).join("")}
+        </ul>
+      </div>
+      <div style="padding:8px;border-radius:8px;background:rgba(13,148,136,0.09)">
+        <b>Ricetta rapida mirata: ${esc(tailoredPlan.recipe.title)}</b>
+        <div class="muted" style="margin-top:3px">${esc(tailoredPlan.recipe.steps)}</div>
+      </div>
+    </div>` : "";
+
+  // 4. Alternative Immediate nei Supermercati Italiani (se Rosso o Giallo)
   const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
   const immediateAltsHtml = showImmediateAlts ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
@@ -606,26 +623,7 @@ function renderSmartCoachPanels(p, ev, portion) {
       <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px">Cerco anche prodotti specifici nel database italiano…</div>
     </div>` : "";
 
-  // 4. Box A Casa: Come mangiarlo senza picco glicemico + Ricette veloci da 15 minuti
-  const homeTitle = ev.rankColor === "orange"
-    ? "A Casa (Alimento Giallo): Come mangiarlo senza picco glicemico"
-    : "A Casa: Abbinamenti Anti-Picco &amp; Ricette Veloci (15 min)";
-
-  const homeHtml = homeGuide ? `
-    <details class="traffic-card" style="margin-bottom:10px;border-left:4px solid #d97706" ${ev.rankColor === "orange" ? "open" : ""}>
-      <summary style="cursor:pointer;font-weight:700">${homeTitle}</summary>
-      <div style="margin-top:8px">
-        <p style="margin:0 0 10px;line-height:1.45">${esc(homeGuide.howToEat)}</p>
-        <div style="font-weight:700;margin-bottom:6px">Idee veloci da 15 minuti (salva-insulina &amp; fegato):</div>
-        ${homeGuide.recipes.map(r => `
-          <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(217,119,6,0.08)">
-            <b>${esc(r.title)}</b>
-            <div class="muted" style="margin-top:3px">${esc(r.desc)}</div>
-          </div>`).join("")}
-      </div>
-    </details>` : "";
-
-  host.innerHTML = portionHtml + flagsHtml + immediateAltsHtml + homeHtml;
+  host.innerHTML = portionHtml + flagsHtml + tailoredHtml + immediateAltsHtml;
 
   if (showImmediateAlts) {
     fetchInlineLiveAlternatives(p);
