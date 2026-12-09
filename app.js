@@ -75,7 +75,7 @@ window.addEventListener("load", () => {
   if (savedStore && !$("storeInput").value) {
     $("storeInput").value = savedStore;
   }
-  getArchive();
+  migrateArchiveIfNeeded();
   startScan(true);
 });
 
@@ -575,7 +575,7 @@ function renderProduct(p) {
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ARCHIVIO LOCALE (con recupero automatico da v2/v1 se v3 non esiste ancora)
+// ARCHIVIO LOCALE (chiave distinta per codice + supermercato + migrazione automatica)
 function normalizeArchiveItems(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -592,26 +592,36 @@ function normalizeArchiveItems(list) {
     });
 }
 
-function getArchive() {
+function migrateArchiveIfNeeded() {
   try {
-    const v3Raw = localStorage.getItem(STORAGE_KEY);
-    if (v3Raw !== null) {
-      return normalizeArchiveItems(JSON.parse(v3Raw));
-    }
+    const currentList = normalizeArchiveItems(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+    const mergedById = new Map(currentList.map(item => [item.id, item]));
+    let changed = false;
 
-    for (const legacyKey of LEGACY_STORAGE_KEYS) {
-      const oldRaw = localStorage.getItem(legacyKey);
-      if (oldRaw !== null) {
-        const migrated = normalizeArchiveItems(JSON.parse(oldRaw));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
+    for (const oldKey of LEGACY_STORAGE_KEYS) {
+      const raw = localStorage.getItem(oldKey);
+      if (!raw) continue;
+      const oldList = normalizeArchiveItems(JSON.parse(raw));
+      for (const item of oldList) {
+        if (!mergedById.has(item.id)) {
+          mergedById.set(item.id, item);
+          changed = true;
+        }
       }
     }
 
-    return [];
+    const finalList = Array.from(mergedById.values());
+    if (changed || localStorage.getItem(STORAGE_KEY) === null) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(finalList));
+    }
+    return finalList;
   } catch (e) {
     return [];
   }
+}
+
+function getArchive() {
+  return migrateArchiveIfNeeded();
 }
 
 function saveCurrentToArchive() {
@@ -636,255 +646,4 @@ function saveCurrentToArchive() {
     code: currentProduct.code,
     name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
     brand: currentProduct.brands || "",
-    img: currentProduct.image_front_small_url || currentProduct.image_url || "",
-    portion,
-    packWeight,
-    price,
-    store,
-    rankColor: ev.rankColor,
-    rankText: ev.rankText,
-    rankPoints: ev.rankPoints,
-    raw: currentProduct
-  });
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-  alert(store ? `Prodotto salvato in archivio per ${store}!` : "Prodotto salvato in archivio!");
-}
-
-function updateCompareButtons() {
-  const count = selectedIds.size;
-  $("compareBtn").disabled = count < 2;
-  $("compareBtn").textContent = `Confronta selezionati (${count})`;
-  $("resetCompareBtn").classList.toggle("hidden", count === 0);
-}
-
-function renderArchive() {
-  const list = getArchive();
-  const box = $("archiveList");
-  updateCompareButtons();
-
-  if (!list.length) {
-    $("compareBox").classList.add("hidden");
-    box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice, inserisci eventualmente prezzo e supermercato, e premi "Salva in Archivio".</p>`;
-    return;
-  }
-
-  box.innerHTML = list.map((item, idx) => {
-    const ev = evaluateProduct(item.raw || {}, item.portion || 100);
-    const checked = selectedIds.has(item.id) ? "checked" : "";
-    const priceInfo = item.price
-      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
-      : "";
-    const storeInfo = item.store ? ` · ${item.store}` : "";
-    const badgeColor = item.raw ? ev.rankColor : (item.rankColor || "orange");
-    const badgeText = item.raw ? ev.rankText : (item.rankText || "Salvato");
-
-    return `
-      <div class="archive-item">
-        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
-        ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div class="archive-body" data-idx="${idx}">
-          <b>${esc(item.name || "Prodotto")}</b>
-          <div class="muted">${esc(item.brand || "")} · Porzione ${item.portion || 100} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
-          <span class="badge ${badgeColor}" style="margin-top:5px"><span class="dot ${badgeColor}"></span> ${esc(badgeText)}</span>
-        </div>
-      </div>`;
-  }).join("");
-
-  box.querySelectorAll(".cmp-check").forEach(cb => {
-    cb.onchange = () => {
-      const id = cb.dataset.id;
-      if (cb.checked) selectedIds.add(id);
-      else selectedIds.delete(id);
-      updateCompareButtons();
-    };
-  });
-
-  box.querySelectorAll(".archive-body").forEach(el => {
-    el.onclick = () => {
-      const item = list[Number(el.dataset.idx)];
-      if (!item) return;
-      if (item.raw) {
-        currentProduct = item.raw;
-        currentProduct.code = item.code;
-        currentEntryId = item.id;
-        $("barcode").value = item.code;
-        $("portion").value = item.portion || 100;
-        $("packWeight").value = item.packWeight || "";
-        $("priceInput").value = item.price || "";
-        $("storeInput").value = item.store || "";
-        switchTab("tabScan");
-        renderProduct(currentProduct);
-      } else if (item.code) {
-        findProduct(item.code, item);
-      }
-    };
-  });
-}
-
-function renderComparison() {
-  const archive = getArchive();
-  const items = archive
-    .filter(x => selectedIds.has(x.id))
-    .map(item => {
-      const ev = evaluateProduct(item.raw || {}, item.portion || 100);
-      const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
-      return { item, ev, pricePerKg };
-    })
-    .sort((a, b) => {
-      if (b.ev.rankPoints !== a.ev.rankPoints) return b.ev.rankPoints - a.ev.rankPoints;
-      const pa = a.pricePerKg ?? a.item.price ?? 999999;
-      const pb = b.pricePerKg ?? b.item.price ?? 999999;
-      return pa - pb;
-    });
-
-  if (items.length < 2) return;
-
-  const box = $("compareBox");
-  box.classList.remove("hidden");
-
-  const best = items[0];
-  const bestReason = `Scelta consigliata in base ai criteri: <b>${esc(best.item.name)}</b> (${esc(best.ev.rankText)}${best.item.store ? ` presso ${esc(best.item.store)}` : ""}).`;
-
-  box.innerHTML = `
-    <h3 style="margin-top:0">Confronto diretto (ordinato per idoneità salute, poi prezzo)</h3>
-    <p class="hint">${bestReason}</p>
-    <div class="compare-wrap">
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th>Parametro</th>
-            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><b>Giudizio globale</b></td>
-            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span></td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Diabete tipo 2</b></td>
-            ${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.label)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Fegato grasso</b></td>
-            ${items.map(({ ev }) => `<td><span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.label)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Porzione valutata</b></td>
-            ${items.map(({ item }) => `<td>${item.portion || 100} g/ml</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Carboidrati / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Zuccheri / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Fibre / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Grassi saturi / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Additivi</b></td>
-            ${items.map(({ ev }) => `<td>${ev.additives.length ? ev.additives.map(a => a.code).join(", ") : "Nessuno"}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Prezzo e negozio</b></td>
-            ${items.map(({ item, pricePerKg }) => {
-              if (!item.price) return `<td><span class="muted">Non inserito</span></td>`;
-              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / l-kg</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
-            }).join("")}
-          </tr>
-        </tbody>
-      </table>
-    </div>`;
-
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-
-// CLASSIFICA
-function renderRanking() {
-  const list = [...getArchive()]
-    .map(item => ({ item, ev: evaluateProduct(item.raw || {}, item.portion || 100) }))
-    .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
-
-  const box = $("rankList");
-  if (!list.length) {
-    box.innerHTML = `<p class="muted">Salva almeno un prodotto in Archivio per vedere la classifica.</p>`;
-    return;
-  }
-  box.innerHTML = list.map(({ item, ev }, idx) => `
-    <div class="archive-item">
-      <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
-      ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-      <div class="archive-body" data-id="${esc(item.id)}">
-        <b>${esc(item.name)}</b>
-        <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
-        <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-      </div>
-    </div>`).join("");
-
-  box.querySelectorAll(".archive-body").forEach(el => {
-    el.onclick = () => {
-      const found = getArchive().find(x => x.id === el.dataset.id);
-      if (found) findProduct(found.code, found);
-    };
-  });
-}
-
-// ALTERNATIVE SUL MERCATO
-async function loadAlternatives() {
-  const box = $("altList");
-  if (!currentProduct) {
-    box.innerHTML = `<p class="muted">Nessun prodotto attivo. Scansiona o apri prima un prodotto dall'Archivio.</p>`;
-    return;
-  }
-  const cats = Array.isArray(currentProduct.categories_tags) ? currentProduct.categories_tags : [];
-  const mainCat = cats[cats.length - 1] || cats[0];
-  if (!mainCat) {
-    box.innerHTML = `<p class="muted">Categoria non disponibile per questo prodotto: impossibile cercare alternative automatiche.</p>`;
-    return;
-  }
-
-  $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}" nella stessa categoria:`;
-  box.innerHTML = `<p class="muted">Ricerca alternative su Open Food Facts…</p>`;
-
-  try {
-    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group`;
-    const r = await fetch(url);
-    const data = await r.json();
-    const products = (data.products || []).filter(x => x.code && x.code !== currentProduct.code);
-
-    const better = products
-      .map(p => ({ p, ev: evaluateProduct(p, 100) }))
-      .filter(x => x.ev.rankColor === "green" || x.ev.rankColor === "orange")
-      .slice(0, 6);
-
-    if (!better.length) {
-      box.innerHTML = `<p class="muted">Nessuna alternativa migliore trovata nel database italiano per questa categoria.</p>`;
-      return;
-    }
-
-    box.innerHTML = better.map(({ p, ev }) => `
-      <div class="archive-item">
-        ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div class="archive-body" data-code="${esc(p.code)}">
-          <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
-          <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g</div>
-          <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-        </div>
-      </div>`).join("");
-
-    box.querySelectorAll(".archive-body").forEach(el => {
-      el.onclick = () => findProduct(el.dataset.code);
-    });
-  } catch (e) {
-    box.innerHTML = `<p class="muted">Errore durante la ricerca delle alternative. Controlla la connessione.</p>`;
-  }
-}
+    img: currentProduct.image_front_small_url || currentProduct.image_url
