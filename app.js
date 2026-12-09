@@ -5,27 +5,83 @@ const LAST_STORE_KEY = "spesa_consapevole_last_store_v1";
 const PANTRY_KEY = "spesa_consapevole_pantry_v1";
 
 const PANTRY_ESSENTIALS = [
-  // Dispensa a lunga conservazione
-  { id: "p_sgombro", area: "Dispensa", name: "Sgombro o filetti di tonno in conserva (al naturale o EVO)", note: "Proteine veloci + Omega-3 amici del fegato" },
-  { id: "p_sardine", area: "Dispensa", name: "Sardine o alici sott'olio / in conserva", note: "Ottimo apporto proteico e di grassi buoni" },
-  { id: "p_legumi_vetro", area: "Dispensa", name: "Legumi cotti in vetro (ceci, lenticchie, cannellini)", note: "Sciacquare bene per ridurre il sodio; bilanciano i primi" },
-  { id: "p_noci_semi", area: "Dispensa", name: "Noci, mandorle, semi di chia o lino macinati", note: "Fibre e grassi buoni per frenare il picco glicemico" },
-  { id: "p_avena", area: "Dispensa", name: "Fiocchi d'avena integrali al naturale", note: "Beta-glucani utili per colesterolo LDL e glicemia" },
-  { id: "p_pasta_int", area: "Dispensa", name: "Pasta 100% integrale o pasta di legumi", note: "Più fibre e rilascio più lento dei carboidrati" },
-  { id: "p_riso_segale", area: "Dispensa", name: "Riso Basmati integrale / Venere o pane di segale integrale", note: "Basi a minor impatto glicemico rispetto ai raffinati" },
-  { id: "p_evo_spezie", area: "Dispensa", name: "Olio extravergine d'oliva, limone/aceto di mele, cannella", note: "Condimenti funzionali per sapore e controllo glicemico" },
-  { id: "p_fondente", area: "Dispensa", name: "Cioccolato fondente extra 85%–90%", note: "Sfizio a fine pasto con pochi zuccheri e polifenoli" },
+  // 1. Dispensa a lunga conservazione
+  {
+    id: "p_pesce_azzurro",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Pesce azzurro in conserva (al naturale o in olio extravergine d'oliva): sgombro, filetti di tonno, sardine e alici",
+    note: "Sono la proteina più rapida in assoluto da unire a pasta, riso o insalate e forniscono Omega-3 antinfiammatori preziosi per il fegato."
+  },
+  {
+    id: "p_legumi_vetro",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Legumi già cotti in barattolo di vetro (ceci, lenticchie, fagioli cannellini)",
+    note: "Basta sciacquarli bene sotto l'acqua corrente per eliminare il sodio in eccesso; in 2 minuti trasformano un carboidrato (pasta o riso) in un piatto completo e saziante."
+  },
+  {
+    id: "p_semi_frutta_secca",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Semi oleosi e frutta secca al naturale (non tostata/salata): noci, mandorle, semi di chia e semi di lino macinati",
+    note: "Noci (ricche di Omega-3 vegetali), mandorle, semi di chia e semi di lino macinati. Un cucchiaino nello yogurt, nel kefir o sulle insalate abbassa subito l'indice glicemico."
+  },
+  {
+    id: "p_cereali_intelligenti",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Cereali e paste \"intelligenti\": fiocchi d'avena integrali al naturale, pasta 100% integrale trafilata al bronzo, pasta di legumi, riso Basmati integrale o Venere, pane di segale integrale a fette sottili (tipo Pema)",
+    note: "Fiocchi d'avena integrali al naturale (per i beta-glucani che aiutano su colesterolo LDL e glicemia), pasta 100% integrale trafilata al bronzo, pasta di legumi (lenticchie rosse o ceci), riso Basmati integrale o Venere, pane di segale integrale a fette sottili (tipo Pema)."
+  },
+  {
+    id: "p_condimenti_spezie",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Condimenti e spezie funzionali: olio extravergine d'oliva di qualità, aceto di mele o limoni, cannella in polvere, curcuma, origano e capperi",
+    note: "Olio extravergine d'oliva di qualità (da usare preferibilmente a crudo), aceto di mele o limoni (l'acidità prima o durante il pasto riduce il picco glicemico), cannella in polvere (utile per la sensibilità insulinica su yogurt e colazioni), curcuma, origano e capperi."
+  },
+  {
+    id: "p_cioccolato_fondente",
+    area: "1. Dispensa a lunga conservazione",
+    name: "Cioccolato fondente extra 85%–90%",
+    note: "Toglie la voglia di dolce a fine pasto con pochissimi zuccheri e tanti polifenoli."
+  },
 
-  // Frigorifero
-  { id: "f_finocchi_verdur", area: "Frigorifero", name: "Finocchi, radicchio, rucola, spinacino, zucchine o broccoli", note: "Verdura 'barriera' di fibre prima del pasto" },
-  { id: "f_yogurt_kefir", area: "Frigorifero", name: "Yogurt greco bianco (0%–2%) o kefir senza zuccheri aggiunti", note: "Proteine e fermenti per colazione o spuntino bilanciato" },
-  { id: "f_ricotta_fiocchi", area: "Frigorifero", name: "Ricotta vaccina fresca o fiocchi di latte", note: "Alternative lattiero-casearie più leggere" },
-  { id: "f_uova_carni", area: "Frigorifero", name: "Uova, fesa di tacchino/pollo o bresaola", note: "Secondi piatti rapidi per non lasciare soli i carboidrati" },
+  // 2. Frigorifero (la spesa fresca settimanale)
+  {
+    id: "f_verdure_barriera",
+    area: "2. Frigorifero (la spesa fresca settimanale)",
+    name: "Verdure \"barriera\" da mangiare prima del pasto: finocchi, radicchio rosso, rucola, spinacino fresco, zucchine, broccoli e cetrioli",
+    note: "Finocchi (ottimi crudi a fettine prima di pasta o riso), radicchio rosso, rucola, spinacino fresco, zucchine, broccoli e cetrioli. Creano una rete di fibre nello stomaco che rallenta l'ingresso del glucosio nel sangue."
+  },
+  {
+    id: "f_latticini_fermentati",
+    area: "2. Frigorifero (la spesa fresca settimanale)",
+    name: "Latticini proteici e fermentati al naturale: yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, ricotta vaccina fresca e fiocchi di latte",
+    note: "Yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, ricotta vaccina fresca e fiocchi di latte."
+  },
+  {
+    id: "f_proteine_veloci",
+    area: "2. Frigorifero (la spesa fresca settimanale)",
+    name: "Proteine fresche veloci: uova, petto di pollo o tacchino a fette, bresaola della Valtellina IGP",
+    note: "Uova (si cuociono in 5 minuti), petto di pollo o tacchino a fette, bresaola della Valtellina IGP (pochissimi grassi saturi per un pasto freddo lampo)."
+  },
 
-  // Freezer
-  { id: "z_verdure_surg", area: "Freezer", name: "Verdure surgelate al naturale (broccoli, spinaci, fagiolini)", note: "Sempre pronte in padella in pochi minuti" },
-  { id: "z_pesce_surg", area: "Freezer", name: "Filetti di pesce surgelati al naturale (merluzzo, salmone)", note: "Risorsa salva-cena senza zuccheri né panature" },
-  { id: "z_pane_fette", area: "Freezer", name: "Pane integrale o di segale a fette congelato", note: "Si tosta al bisogno senza sprechi" }
+  // 3. Freezer (il paracadute salva-cena)
+  {
+    id: "z_verdure_freez",
+    area: "3. Freezer (il paracadute salva-cena)",
+    name: "Verdure già pulite al naturale: cimette di broccoli, spinaci in foglia, fagiolini, piselli e mix di verdure grigliate senza condimenti",
+    note: "Cimette di broccoli, spinaci in foglia, fagiolini, piselli e mix di verdure grigliate senza condimenti."
+  },
+  {
+    id: "z_pesce_freez",
+    area: "3. Freezer (il paracadute salva-cena)",
+    name: "Filetti di pesce al naturale: merluzzo, nasello o salmone selvaggio in monoporzioni",
+    note: "Merluzzo, nasello o salmone selvaggio in monoporzioni pronte da passare in padella in 10 minuti."
+  },
+  {
+    id: "z_pane_freez",
+    area: "3. Freezer (il paracadute salva-cena)",
+    name: "Pane integrale o di segale già affettato",
+    note: "Congelato a fette singole, si tosta direttamente al bisogno senza sprechi e con un indice glicemico ancora più basso."
+  }
 ];
 
 let stream = null, timer = null, detector = null;
@@ -33,7 +89,7 @@ let currentProduct = null;
 let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
-let pantryFilter = "all"; // "all" | "missing" | "stocked"
+let pantryFilter = "all";
 
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
@@ -149,12 +205,25 @@ function renderPantry() {
     return true;
   });
 
+  const kitReadyBox = `
+    <div class="traffic-card" style="margin-top:14px;border-left:4px solid #0d9488">
+      <div class="traffic-heading">In sintesi: la regola del "kit pronto"</div>
+      <p style="margin:6px 0 0;line-height:1.45">
+        Se in casa non mancano mai <b>finocchi/verdure amare + uova o pesce in scatola + yogurt greco + olio EVO + noci/semi</b>, qualsiasi alimento "Giallo" tu abbia in dispensa (pasta, riso, pane, cracker) può essere bilanciato in meno di 10 minuti senza alcun effetto dieta punitiva.
+      </p>
+    </div>`;
+
   if (!filtered.length) {
-    listEl.innerHTML = `<p class="muted">Nessun alimento in questo filtro.</p>`;
+    listEl.innerHTML = `<p class="muted">Nessun alimento in questo filtro.</p>` + kitReadyBox;
     return;
   }
 
-  const areas = ["Dispensa", "Frigorifero", "Freezer"];
+  const areas = [
+    "1. Dispensa a lunga conservazione",
+    "2. Frigorifero (la spesa fresca settimanale)",
+    "3. Freezer (il paracadute salva-cena)"
+  ];
+
   listEl.innerHTML = areas.map(area => {
     const items = filtered.filter(x => x.area === area);
     if (!items.length) return "";
@@ -168,12 +237,12 @@ function renderPantry() {
               <input type="checkbox" class="pantry-check" data-pid="${esc(item.id)}" ${isChecked ? "checked" : ""}>
               <div class="archive-body" style="cursor:pointer">
                 <b style="${isChecked ? "text-decoration:line-through" : ""}">${esc(item.name)}</b>
-                <div class="muted">${esc(item.note)}</div>
+                <div class="muted" style="margin-top:3px;line-height:1.4">${esc(item.note)}</div>
               </div>
             </label>`;
         }).join("")}
       </div>`;
-  }).join("");
+  }).join("") + kitReadyBox;
 
   listEl.querySelectorAll(".pantry-check").forEach(cb => {
     cb.onchange = () => {
