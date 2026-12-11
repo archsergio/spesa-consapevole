@@ -520,7 +520,7 @@ function detectStrictAlcoholic(p, alcohol) {
   const title = `${p?.product_name_it || ""} ${p?.product_name || ""}`;
   const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
 
-  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|carciofi|peperoncino|the-verde|green-tea|acqua|water)/i.test(hay)) {
+  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|the-verde|green-tea|acqua|water)/i.test(hay)) {
     return false;
   }
   return /\b(alcoholic-beverages|wines|vino|barbera|nebbiolo|chianti|prosecco|spumante|birra|beer|whisky|rum|gin|vodka|grappa|amaro|liquore)\b/i.test(hay);
@@ -721,13 +721,15 @@ function evaluateProduct(p, portion) {
       })
     : 50;
 
+  // Il semaforo globale riflette i due semafori principali (Diabete e Fegato) e gli additivi ad alto rischio:
+  // se Diabete e Fegato sono entrambi Verdi, il giudizio globale resta Verde anche se il sale marino naturale è da non integrare
   let rankColor = "green";
   let rankText = `Verde · Favorevole (${rankPoints}/100)`;
 
-  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol || redFlags.some(f => f.level === "red")) {
+  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol) {
     rankColor = "red";
     rankText = `Rosso · Da limitare (${rankPoints}/100)`;
-  } else if (diabetes.color === "orange" || liver.color === "orange" || redFlags.some(f => f.level === "orange")) {
+  } else if (diabetes.color === "orange" || liver.color === "orange") {
     rankColor = "orange";
     rankText = `Giallo · Con moderazione (${rankPoints}/100)`;
   }
@@ -817,7 +819,6 @@ function ensureSmartPanelsContainer() {
   return host;
 }
 
-// Ordine identico all'etichetta: Energia kcal; Grassi g; di cui grassi saturi g; Carboidrati g; di cui zuccheri g; Fibre g; Proteine g; Sale g
 function renderManualNutrientsEditor(p) {
   const n = p.nutriments || {};
   const kcalDirect = val(n, ["energy-kcal_100g"]);
