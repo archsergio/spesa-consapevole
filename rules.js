@@ -38,7 +38,6 @@ function classifyAdditive(tag) {
 
 const DAILY_SUGAR_LIMIT_G = 25;
 
-// Genere omogeneo per raggruppare/ordinare in archivio prodotti dello stesso tipo (anche di supermercati diversi)
 function detectProductGenre(p) {
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
   const text = `${cats} ${p?.product_name_it || ""} ${p?.product_name || ""}`.toLowerCase().replace(/_/g, "-");
@@ -47,7 +46,7 @@ function detectProductGenre(p) {
   if (/(pane|bread|panbauletto|pancarre|fette-biscottate|cracker|grissini|taralli|gallette|piadina|focaccia)/i.test(text)) return "Pane, fette e sostituti";
   if (/(biscuit|biscotti|frollini|wafer|merendine|brioche|croissant|torta|dolci)/i.test(text)) return "Dolci e biscotti";
   if (/(pasta|spaghetti|penne|fusilli|rigatoni|riso|rice|basmati|venere|orzo|farro|gnocchi)/i.test(text)) return "Pasta, riso e cereali in chicchi";
-  if (/(tonno|tuna|sardine|sgombro|mackerel|salmone|salmon|acciug|alici|pesce|fish|conserve-di-pesce)/i.test(text)) return "Pesce e conserve ittiche";
+  if (/(tonno|tuna|sardine|sgombro|mackerel|salmone|salmon|acciug|alici|vongol|cozz|calamar|gamber|polpo|mollusch|pesce|fish|seafood|conserve-di-pesce)/i.test(text)) return "Pesce e conserve ittiche";
   if (/(carciofi|artichoke|peperoncino|chili|pepper|verdure|vegetables|legumi|ceci|lenticchie|fagioli|olive|olives|sottoli|sottaceti)/i.test(text)) return "Verdure, legumi e olive";
   if (/(yogurt|kefir|skyr|formaggio|cheese|ricotta|mozzarella|latte|milk|fiocchi-di-latte)/i.test(text)) return "Latticini e yogurt";
   if (/(the-verde|green-tea|te-freddo|infuso|tisana|acqua|water|succo|juice|bevanda|drink)/i.test(text)) return "Tè, infusi e bevande";
@@ -133,7 +132,6 @@ const ITALIAN_SUPERMARKET_ALTERNATIVES = {
   ]
 };
 
-// Controlla se è un alimento semplice / mono-ingrediente o conserva base (es. tè verde, tonno al naturale, verdure, olive)
 function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
   const txt = `${ingText} ${p?.product_name_it || ""} ${p?.product_name || ""} ${(p?.categories_tags || []).join(" ")}`.toLowerCase();
   const cleanIng = ingText.trim().toLowerCase();
@@ -145,8 +143,8 @@ function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
     !/(sciroppo|zucchero|glucosio|fruttosio|amido|farina|olio di palma|idrogenat|conservant|colorant|aroma)/i.test(cleanIng);
 
   const wholeOrSimpleCategory =
-    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|legumi)/i.test(txt) &&
-    !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo)\b/i.test(txt);
+    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|legumi)/i.test(txt) &&
+    !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo|impanat|fritt)\b/i.test(txt);
 
   const lowSugarAndSat = (sugars === null || sugars <= 5) && (sat === null || sat <= 3.5);
   return (singleIngredientLike || wholeOrSimpleCategory) && lowSugarAndSat;
@@ -190,8 +188,8 @@ function analyzeIngredientRedFlags(p, ev) {
   if (ev.pSalt !== null && ev.pSalt >= 0.9) {
     flags.push({
       level: ev.pSalt >= 1.5 ? "red" : "orange",
-      title: "Sale elevato nella porzione",
-      detail: `${ev.pSalt.toFixed(2)} g di sale nella porzione.`
+      title: "Sale nella porzione",
+      detail: `${ev.pSalt.toFixed(2)} g di sale nella porzione (se è pesce o mollusco al naturale, non aggiungere altro sale in cottura).`
     });
   }
 
@@ -277,7 +275,7 @@ function buildTailoredProductPlan(p, ev, portion) {
   } else if (cat === "cheese" || cat === "cured_meats") {
     pairingSteps.push("Abbina verdure fresche o amare (finocchi, radicchio, rucola) senza aggiungere altri grassi o sale.");
   } else if (cat === "fish") {
-    pairingSteps.push("Abbina verdure di stagione, limone o aceto e olio extravergine d'oliva.");
+    pairingSteps.push("Abbina verdure di stagione, limone o aceto e olio extravergine d'oliva senza aggiungere altro sale.");
   } else {
     if (isHighCarb || isHighSugar) pairingSteps.push("Abbina verdure fibrose e una fonte proteica per rallentare l'assorbimento.");
     if (isLowFiber) pairingSteps.push("Aggiungi fibre tramite verdure o semi oleosi.");
@@ -312,7 +310,7 @@ function buildTailoredProductPlan(p, ev, portion) {
     },
     fish: {
       title: `Piatto rapido con "${shortName}" (12 min)`,
-      steps: `Unisci "${shortName}" a ceci o fagiolini, pomodorini e olio EVO a crudo.`
+      steps: `Unisci "${shortName}" a ceci o fagiolini, pomodorini, prezzemolo, limone e olio EVO a crudo.`
     },
     general: {
       title: `Piatto bilanciato con "${shortName}" (15 min)`,
@@ -327,11 +325,9 @@ function buildTailoredProductPlan(p, ev, portion) {
   };
 }
 
-// Punteggio continuo di merito (0-100): più alto = profilo nutrizionale più favorevole
 function computeMeritScore({ carbs, sugars, fiber, sat, salt, pCarbs, pSugars, pFiber, pSat, pSalt, highRiskAdd, additivesCount, isSimpleFood, hasKnownAlcohol }) {
   let score = 75;
 
-  // 1. Impatto su fegato e picchi glicemici (priorità principale)
   if (hasKnownAlcohol) score -= 35;
 
   if (pSugars !== null) {
@@ -359,7 +355,6 @@ function computeMeritScore({ carbs, sugars, fiber, sat, salt, pCarbs, pSugars, p
     score -= 12;
   }
 
-  // 2. Qualità della matrice (fibre, sale, additivi)
   if (pFiber !== null && pFiber >= 3) {
     score += Math.min(12, Math.round(pFiber * 2));
   } else if (fiber !== null && fiber >= 5) {
@@ -377,9 +372,8 @@ function computeMeritScore({ carbs, sugars, fiber, sat, salt, pCarbs, pSugars, p
   if (highRiskAdd > 0) score -= highRiskAdd * 15;
   if (additivesCount >= 4) score -= 6;
 
-  // Alimento semplice/naturale senza zuccheri né saturi alti non viene penalizzato per campi mancanti nel DB
   if (isSimpleFood && score < 70) {
-    score = 72;
+    score = 74;
   }
 
   return Math.max(0, Math.min(100, Math.round(score)));
