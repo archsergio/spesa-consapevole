@@ -40,17 +40,76 @@ const DAILY_SUGAR_LIMIT_G = 25;
 
 function detectProductGenre(p) {
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
-  const text = `${cats} ${p?.product_name_it || ""} ${p?.product_name || ""}`.toLowerCase().replace(/_/g, "-");
+  const rawTitle = `${p?.product_name_it || ""} ${p?.product_name || ""}`;
+  const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
+  const alcohol100 = Number(p?.nutriments?.alcohol_100g);
 
-  if (/(corn-flakes|breakfast-cereals|cereali|fiocchi-d-avena|avena|muesli|granola|porridge)/i.test(text)) return "Cereali e colazione";
-  if (/(pane|bread|panbauletto|pancarre|fette-biscottate|cracker|grissini|taralli|gallette|piadina|focaccia)/i.test(text)) return "Pane, fette e sostituti";
-  if (/(biscuit|biscotti|frollini|wafer|merendine|brioche|croissant|torta|dolci)/i.test(text)) return "Dolci e biscotti";
-  if (/(pasta|spaghetti|penne|fusilli|rigatoni|riso|rice|basmati|venere|orzo|farro|gnocchi)/i.test(text)) return "Pasta, riso e cereali in chicchi";
-  if (/(tonno|tuna|sardine|sgombro|mackerel|salmone|salmon|acciug|alici|vongol|cozz|calamar|gamber|polpo|mollusch|pesce|fish|seafood|conserve-di-pesce)/i.test(text)) return "Pesce e conserve ittiche";
-  if (/(carciofi|artichoke|peperoncino|chili|pepper|verdure|vegetables|legumi|ceci|lenticchie|fagioli|olive|olives|sottoli|sottaceti)/i.test(text)) return "Verdure, legumi e olive";
-  if (/(yogurt|kefir|skyr|formaggio|cheese|ricotta|mozzarella|latte|milk|fiocchi-di-latte)/i.test(text)) return "Latticini e yogurt";
-  if (/(the-verde|green-tea|te-freddo|infuso|tisana|acqua|water|succo|juice|bevanda|drink)/i.test(text)) return "Tè, infusi e bevande";
-  if (/(prosciutto|salame|bresaola|affettati|salumi|pollo|tacchino|carne|meat)/i.test(text)) return "Carni e salumi";
+  // 1. Vini, birre e alcolici (priorità alta per intercettare tutti gli alcolici)
+  const isNonAlcoholOliveOrTea = /(olive|olives|taggiasca|the-verde|green-tea|acqua|water)/i.test(text);
+  if (
+    (!isNonAlcoholOliveOrTea && Number.isFinite(alcohol100) && alcohol100 > 0.5) ||
+    /\b(alcoholic-beverages|wines|beers|spirits|liqueurs|vino|vini|birra|birre|prosecco|spumante|franciacorta|champagne|barbera|nebbiolo|chianti|amarone|lambrusco|vermentino|chardonnay|merlot|cabernet|sangiovese|whisky|whiskey|rum|gin|vodka|grappa|amaro|amari|liquore|liquori|sidro|cider|aperitivo|vermuth|cognac|brandy|tequila)\b/i.test(text)
+  ) {
+    return "Vini, birre e alcolici";
+  }
+
+  // 2. Pesce e conserve ittiche (include vongole, molluschi, crostacei e pesce)
+  if (
+    /\b(vongole|vongola|cozze|cozza|calamari|calamaro|gamberi|gambero|gamberetti|polpo|seppie|seppia|molluschi|mollusca|crostacei|scampi|astice|tonno|sgombro|sardine|sardina|alici|alice|acciughe|acciuga|salmone|merluzzo|nasello|orata|branzino|trota|baccala|pesce|fish|seafood|conserve-di-pesce|canned-fish)\b/i.test(text)
+  ) {
+    return "Pesce e conserve ittiche";
+  }
+
+  // 3. Confetture, creme e dolci (prima di frutta e verdure per evitare che confetture o dolci finiscano altrove)
+  if (
+    /\b(confettura|confetture|marmellata|marmellate|composta|composte|jams|marmalades|crema-spalmabile|creme-spalmabili|nocciolata|nutella|biscuit|biscotti|frollini|wafer|merendine|merendina|brioche|croissant|torta|dolci|dolce|cioccolato|chocolate|cacao|gelato|pasticceria)\b/i.test(text)
+  ) {
+    return "Confetture, creme e dolci";
+  }
+
+  // 4. Frutta e frutti di bosco
+  if (
+    /\b(frutti-di-bosco|frutti di bosco|mirtilli|mirtillo|lamponi|lampone|more|mora|fragole|fragola|ribes|berries|berry|frutta|fruit|fruits|mele|mela|pere|pera|banane|banana|arance|arancia|pesche|pesca|albicocche|albicocca|uva|kiwi|ananas|mango|avocado|frutta-secca|noci|mandorle|nocciole)\b/i.test(text)
+  ) {
+    return "Frutta e frutti di bosco";
+  }
+
+  // 5. Oli e condimenti
+  if (
+    /\b(olio-extravergine|olio extravergine|olio-di-oliva|olio di oliva|olio-di-semi|olio di semi|olio|oils|vegetable-oils|aceto|aceto-balsamico|vinegar|condimenti|condimento|salsa|salse|maionese|senape|pesto)\b/i.test(text)
+  ) {
+    return "Oli e condimenti";
+  }
+
+  // 6. Cereali, pane e pasta
+  if (/\b(corn-flakes|breakfast-cereals|cereali|fiocchi-d-avena|avena|muesli|granola|porridge)\b/i.test(text)) {
+    return "Cereali e colazione";
+  }
+  if (/\b(pane|bread|panbauletto|pancarre|fette-biscottate|cracker|grissini|taralli|gallette|piadina|focaccia)\b/i.test(text)) {
+    return "Pane, fette e sostituti";
+  }
+  if (/\b(pasta|spaghetti|penne|fusilli|rigatoni|riso|rice|basmati|venere|orzo|farro|gnocchi|couscous|quinoa)\b/i.test(text)) {
+    return "Pasta, riso e cereali in chicchi";
+  }
+
+  // 7. Verdure e legumi (solo verdure, ortaggi, funghi, olive e legumi)
+  if (
+    /\b(carciofi|carciofo|artichoke|peperoncino|chili|pepper|verdure|verdura|ortaggi|vegetables|legumi|legume|ceci|lenticchie|fagioli|piselli|fave|olive|olives|finocchi|finocchio|broccoli|broccolo|spinaci|spinacino|zucchine|zucchina|pomodori|pomodoro|carote|carota|radicchio|rucola|insalata|funghi|melanzane|cavolfiore)\b/i.test(text)
+  ) {
+    return "Verdure e legumi";
+  }
+
+  // 8. Latticini, carni e bevande analcoliche
+  if (/\b(yogurt|kefir|skyr|formaggio|formaggi|cheese|ricotta|mozzarella|latte|milk|fiocchi-di-latte|burro)\b/i.test(text)) {
+    return "Latticini e yogurt";
+  }
+  if (/\b(prosciutto|salame|bresaola|affettati|salumi|pollo|tacchino|manzo|maiale|carne|carni|meat|uova|uovo)\b/i.test(text)) {
+    return "Carni, salumi e uova";
+  }
+  if (/\b(the-verde|green-tea|te-freddo|infuso|tisana|acqua|water|succo|juice|bevanda|bevande|drink)\b/i.test(text)) {
+    return "Tè, infusi e bevande";
+  }
+
   return "Altri prodotti";
 }
 
@@ -58,23 +117,29 @@ function detectProductCategoryKey(p) {
   const g = detectProductGenre(p);
   const text = `${Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : ""} ${p?.product_name_it || ""} ${p?.product_name || ""}`.toLowerCase().replace(/_/g, "-");
 
+  if (g === "Vini, birre e alcolici") return "alcohol";
   if (g === "Cereali e colazione") return "cereals";
   if (g === "Pane, fette e sostituti") {
     return /(cracker|grissini|taralli|gallette|fette-biscottate)/i.test(text) ? "crackers" : "bread";
   }
-  if (g === "Dolci e biscotti") return "biscuits";
+  if (g === "Confetture, creme e dolci") {
+    return /(cioccolato|chocolate|cacao)/i.test(text) ? "chocolate" : "biscuits";
+  }
   if (g === "Pasta, riso e cereali in chicchi") {
     return /(riso|rice|basmati|venere|orzo|farro)/i.test(text) ? "rice" : "pasta";
   }
   if (g === "Pesce e conserve ittiche") return "fish";
   if (g === "Latticini e yogurt") return "yogurt";
   if (g === "Tè, infusi e bevande") return "drinks";
-  if (g === "Carni e salumi") return "cured_meats";
-  if (/(cioccolato|chocolate|cacao)/i.test(text)) return "chocolate";
+  if (g === "Carni, salumi e uova") return "cured_meats";
   return "general";
 }
 
 const ITALIAN_SUPERMARKET_ALTERNATIVES = {
+  alcohol: [
+    { name: "Acqua frizzante con limone fresco, zenzero o cetriolo", benefit: "Nessun apporto di alcol né zuccheri liberi a carico del fegato." },
+    { name: "Tè verde freddo o infuso non zuccherato", benefit: "Alternativa serale o conviviale senza impatto epatico o glicemico." }
+  ],
   crackers: [
     { name: "Cracker integrali ai semi di lino e girasole (es. Misura Fibrextra / Wasa Integrali)", benefit: "Più fibre e minor carico glicemico rispetto ai cracker raffinati." },
     { name: "Gallette di lenticchie rosse o ceci 100% legumi", benefit: "Proteine vegetali e niente farina 00." },
@@ -143,8 +208,8 @@ function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
     !/(sciroppo|zucchero|glucosio|fruttosio|amido|farina|olio di palma|idrogenat|conservant|colorant|aroma)/i.test(cleanIng);
 
   const wholeOrSimpleCategory =
-    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|legumi)/i.test(txt) &&
-    !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo|impanat|fritt)\b/i.test(txt);
+    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|legumi|frutti di bosco|mirtilli|lamponi|more|fragole)/i.test(txt) &&
+    !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo|impanat|fritt|confettura|marmellata)\b/i.test(txt);
 
   const lowSugarAndSat = (sugars === null || sugars <= 5) && (sat === null || sat <= 3.5);
   return (singleIngredientLike || wholeOrSimpleCategory) && lowSugarAndSat;
@@ -243,7 +308,9 @@ function buildTailoredProductPlan(p, ev, portion) {
   const isHighSatFat = ev.pSat !== null && ev.pSat > 2.5;
 
   let bestTiming = "";
-  if (cat === "yogurt") {
+  if (cat === "alcohol") {
+    bestTiming = "Da evitare o limitare fortemente: l'alcol ostacola il metabolismo epatico dei grassi e può alterare la glicemia.";
+  } else if (cat === "yogurt") {
     bestTiming = isHighSugar
       ? "Colazione (con fibre e frutta secca) o a fine pasto: meglio evitare zuccheri aggiunti isolati fuori pasto."
       : "Colazione o spuntino: proteine e fermenti aiutano la sazietà senza picchi glicemici.";
@@ -264,7 +331,9 @@ function buildTailoredProductPlan(p, ev, portion) {
   }
 
   const pairingSteps = [];
-  if (cat === "yogurt") {
+  if (cat === "alcohol") {
+    pairingSteps.push("Se consumato occasionalmente, non farlo mai a stomaco vuoto e accompagna con acqua e verdure.");
+  } else if (cat === "yogurt") {
     pairingSteps.push("Aggiungi semi di chia o lino macinati e 3 noci o mandorle al naturale per fibre e grassi buoni.");
     pairingSteps.push(isHighSugar ? "Evita miele o marmellata aggiuntiva." : "Puoi aggiungere cannella o frutti di bosco freschi.");
   } else if (cat === "pasta" || cat === "rice" || cat === "bread" || cat === "crackers") {
@@ -284,6 +353,10 @@ function buildTailoredProductPlan(p, ev, portion) {
   }
 
   const recipesByCat = {
+    alcohol: {
+      title: `Alternativa leggera a "${shortName}" (2 min)`,
+      steps: `Prepara acqua frizzante ben fredda con succo di limone, foglie di menta o fettine di cetriolo e zenzero.`
+    },
     yogurt: {
       title: `Coppa bilanciata con "${shortName}" (5 min)`,
       steps: `Versa ${portion} g di "${shortName}" con 1 cucchiaino di semi di chia o lino, 3 noci tritate e cannella.`
@@ -372,7 +445,7 @@ function computeMeritScore({ carbs, sugars, fiber, sat, salt, pCarbs, pSugars, p
   if (highRiskAdd > 0) score -= highRiskAdd * 15;
   if (additivesCount >= 4) score -= 6;
 
-  if (isSimpleFood && score < 70) {
+  if (isSimpleFood && !hasKnownAlcohol && score < 70) {
     score = 74;
   }
 
