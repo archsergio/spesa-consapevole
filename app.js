@@ -721,8 +721,6 @@ function evaluateProduct(p, portion) {
       })
     : 50;
 
-  // Il semaforo globale riflette i due semafori principali (Diabete e Fegato) e gli additivi ad alto rischio:
-  // se Diabete e Fegato sono entrambi Verdi, il giudizio globale resta Verde anche se il sale marino naturale è da non integrare
   let rankColor = "green";
   let rankText = `Verde · Favorevole (${rankPoints}/100)`;
 
@@ -1329,7 +1327,14 @@ function renderArchive() {
       nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
     } : {};
     const ev = evaluateProduct(prod, item.portion || 100);
-    const genre = item.genre || (typeof detectProductGenre === "function" ? detectProductGenre(prod) : "Altri prodotti");
+    const genre = typeof detectProductGenre === "function"
+      ? detectProductGenre({
+          ...prod,
+          product_name_it: prod.product_name_it || item.name,
+          product_name: prod.product_name || item.name,
+          brands: prod.brands || item.brand
+        })
+      : (item.genre || "Altri prodotti");
     return { item, prod, ev, genre };
   });
 
