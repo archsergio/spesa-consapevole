@@ -608,32 +608,33 @@ function evaluateProduct(p, portion) {
   const n = p.nutriments || {};
   const ingText = p.ingredients_text_it || p.ingredients_text || "";
 
-  const carbs = val(n, ["carbohydrates_100g"]);
-  const sugars = val(n, ["sugars_100g"]);
-  const fiber = val(n, ["fiber_100g"]);
-  const fat = val(n, ["fat_100g"]);
-  const sat = val(n, ["saturated-fat_100g"]);
-  const salt = val(n, ["salt_100g"]);
-  const protein = val(n, ["proteins_100g"]);
-  const added = val(n, ["added-sugars_100g"]);
-  const alcohol = val(n, ["alcohol_100g"]);
-  const nova = val(p, ["nova_group"]);
   const kcalDirect = val(n, ["energy-kcal_100g"]);
   const energyKj = val(n, ["energy-kj_100g"]);
   const kcal = kcalDirect !== null ? kcalDirect : (energyKj !== null ? energyKj / 4.184 : null);
+  const fat = val(n, ["fat_100g"]);
+  const sat = val(n, ["saturated-fat_100g"]);
+  const carbs = val(n, ["carbohydrates_100g"]);
+  const sugars = val(n, ["sugars_100g"]);
+  const fiber = val(n, ["fiber_100g"]);
+  const protein = val(n, ["proteins_100g"]);
+  const salt = val(n, ["salt_100g"]);
+  const added = val(n, ["added-sugars_100g"]);
+  const alcohol = val(n, ["alcohol_100g"]);
+  const nova = val(p, ["nova_group"]);
 
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5 && detectStrictAlcoholic(p, alcohol);
   const simpleFood = typeof isSimpleOrWholeFood === "function"
     ? isSimpleOrWholeFood(p, ingText, carbs, sugars, sat)
     : false;
 
+  const pKcal = per(kcal, portion);
+  const pFat = per(fat, portion);
+  const pSat = per(sat, portion);
   const pCarbs = per(carbs, portion);
   const pSugars = per(sugars, portion);
   const pFiber = per(fiber, portion);
-  const pFat = per(fat, portion);
-  const pSat = per(sat, portion);
-  const pSalt = per(salt, portion);
   const pProtein = per(protein, portion);
+  const pSalt = per(salt, portion);
   const pAdded = per(added, portion);
 
   let diabetes;
@@ -699,8 +700,8 @@ function evaluateProduct(p, portion) {
   const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
   const baseEv = {
-    carbs, sugars, fiber, fat, sat, salt, protein, kcal, alcohol,
-    pCarbs, pSugars, pFiber, pFat, pSat, pSalt, pProtein,
+    kcal, fat, sat, carbs, sugars, fiber, protein, salt, alcohol,
+    pKcal, pFat, pSat, pCarbs, pSugars, pFiber, pProtein, pSalt,
     hasKnownAlcohol, simpleFood,
     diabetes, liver, additives
   };
@@ -816,7 +817,7 @@ function ensureSmartPanelsContainer() {
   return host;
 }
 
-// Editor diretto completo su 100g/ml (Energia, Grassi, Grassi saturi, Carboidrati, Zuccheri, Fibre, Proteine, Sale)
+// Ordine identico all'etichetta: Energia kcal; Grassi g; di cui grassi saturi g; Carboidrati g; di cui zuccheri g; Fibre g; Proteine g; Sale g
 function renderManualNutrientsEditor(p) {
   const n = p.nutriments || {};
   const kcalDirect = val(n, ["energy-kcal_100g"]);
@@ -842,15 +843,15 @@ function renderManualNutrientsEditor(p) {
     <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
       <div class="traffic-heading">Correggi Valori Nutrizionali (per 100 g / 100 ml)</div>
       ${statusNote}
-      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
-        <label style="font-size:0.82rem">Energia (kcal)<br><input id="edKcal" type="number" step="0.1" value="${kcalVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Grassi (g)<br><input id="edFat" type="number" step="0.1" value="${fatVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">di cui Grassi saturi (g)<br><input id="edSat" type="number" step="0.1" value="${satVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Carboidrati (g)<br><input id="edCarbs" type="number" step="0.1" value="${cVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">di cui Zuccheri (g)<br><input id="edSugars" type="number" step="0.1" value="${sVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Fibre (g)<br><input id="edFiber" type="number" step="0.1" value="${fVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Proteine (g)<br><input id="edProtein" type="number" step="0.1" value="${protVal ?? ""}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Sale (g)<br><input id="edSalt" type="number" step="0.01" value="${saltVal ?? ""}" style="width:100%"></label>
+      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+        <label style="font-size:0.82rem">Energia kcal<br><input id="edKcal" type="number" step="0.1" value="${kcalVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Grassi g<br><input id="edFat" type="number" step="0.1" value="${fatVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">di cui grassi saturi g<br><input id="edSat" type="number" step="0.1" value="${satVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Carboidrati g<br><input id="edCarbs" type="number" step="0.1" value="${cVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">di cui zuccheri g<br><input id="edSugars" type="number" step="0.1" value="${sVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Fibre g<br><input id="edFiber" type="number" step="0.1" value="${fVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Proteine g<br><input id="edProtein" type="number" step="0.1" value="${protVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Sale g<br><input id="edSalt" type="number" step="0.01" value="${saltVal ?? ""}" style="width:100%"></label>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
         <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna valutazione</button>
@@ -1117,14 +1118,14 @@ function renderProduct(p) {
   renderSmartCoachPanels(p, ev, portion);
 
   const rows = [
-    ["Energia", ev.kcal, "kcal"],
-    ["Grassi", ev.fat, "g"],
-    ["di cui saturi", ev.sat, "g"],
-    ["Carboidrati", ev.carbs, "g"],
-    ["di cui zuccheri", ev.sugars, "g"],
-    ["Fibre", ev.fiber, "g"],
-    ["Proteine", ev.protein, "g"],
-    ["Sale", ev.salt, "g"]
+    ["Energia kcal", ev.kcal, "kcal"],
+    ["Grassi g", ev.fat, "g"],
+    ["di cui grassi saturi g", ev.sat, "g"],
+    ["Carboidrati g", ev.carbs, "g"],
+    ["di cui zuccheri g", ev.sugars, "g"],
+    ["Fibre g", ev.fiber, "g"],
+    ["Proteine g", ev.protein, "g"],
+    ["Sale g", ev.salt, "g"]
   ];
   if ($("metrics")) {
     $("metrics").innerHTML = rows.map(([label, v, u]) => `
@@ -1173,14 +1174,14 @@ function renderProduct(p) {
   }
 
   if ($("diabetes")) {
-    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}, proteine ${fmt(ev.pProtein)}).</p>`;
+    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (di cui zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}, proteine ${fmt(ev.pProtein)}).</p>`;
   }
 
   if ($("liver")) {
-    $("liver").innerHTML = `<p><b>Grassi porzione:</b> ${fmt(ev.pFat)} (di cui saturi ${fmt(ev.pSat)}). Valutazione calibrata su zuccheri, grassi saturi e qualità degli ingredienti.</p>`;
+    $("liver").innerHTML = `<p><b>Grassi porzione:</b> ${fmt(ev.pFat)} (di cui grassi saturi ${fmt(ev.pSat)}). Valutazione calibrata su zuccheri, grassi saturi e qualità degli ingredienti.</p>`;
   }
 
-  const missing = [ev.carbs, ev.sugars, ev.fiber, ev.sat].filter(x => x === null).length;
+  const missing = [ev.kcal, ev.fat, ev.sat, ev.carbs, ev.sugars, ev.fiber, ev.protein, ev.salt].filter(x => x === null).length;
   if ($("warning")) {
     $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood);
     $("warning").textContent = "Alcuni dati nutrizionali non sono completi su Open Food Facts: controlla l'etichetta sulla confezione o correggili qui sopra.";
@@ -1466,11 +1467,15 @@ function renderComparison() {
             ${items.map(({ item }) => `<td>${item.portion || 100} g/ml</td>`).join("")}
           </tr>
           <tr>
+            <td><b>Energia / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pKcal, "kcal")}</td>`).join("")}
+          </tr>
+          <tr>
             <td><b>Grassi / porzione</b></td>
             ${items.map(({ ev }) => `<td>${fmt(ev.pFat)}</td>`).join("")}
           </tr>
           <tr>
-            <td><b>Grassi saturi / porzione</b></td>
+            <td><b>di cui grassi saturi / porzione</b></td>
             ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
           </tr>
           <tr>
@@ -1478,7 +1483,7 @@ function renderComparison() {
             ${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}
           </tr>
           <tr>
-            <td><b>Zuccheri / porzione</b></td>
+            <td><b>di cui zuccheri / porzione</b></td>
             ${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}
           </tr>
           <tr>
