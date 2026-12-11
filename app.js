@@ -5,7 +5,6 @@ const LAST_STORE_KEY = "spesa_consapevole_last_store_v1";
 const PANTRY_KEY = "spesa_consapevole_pantry_v1";
 
 const PANTRY_ESSENTIALS = [
-  // 1. Dispensa a lunga conservazione
   {
     id: "p_pesce_azzurro",
     area: "1. Dispensa a lunga conservazione",
@@ -42,8 +41,6 @@ const PANTRY_ESSENTIALS = [
     name: "Cioccolato fondente extra 85%–90%",
     note: "Toglie la voglia di dolce a fine pasto con pochissimi zuccheri e tanti polifenoli."
   },
-
-  // 2. Frigorifero (la spesa fresca settimanale)
   {
     id: "f_verdure_barriera",
     area: "2. Frigorifero (la spesa fresca settimanale)",
@@ -62,8 +59,6 @@ const PANTRY_ESSENTIALS = [
     name: "Proteine fresche veloci: uova, petto di pollo o tacchino a fette, bresaola della Valtellina IGP",
     note: "Uova (si cuociono in 5 minuti), petto di pollo o tacchino a fette, bresaola della Valtellina IGP (pochissimi grassi saturi per un pasto freddo lampo)."
   },
-
-  // 3. Freezer (il paracadute salva-cena)
   {
     id: "z_verdure_freez",
     area: "3. Freezer (il paracadute salva-cena)",
@@ -90,6 +85,7 @@ let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
 let pantryFilter = "all";
+let archiveSortMode = "genre"; // "genre" | "merit"
 
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
@@ -165,6 +161,34 @@ function ensurePantryTabAndView() {
       renderPantry();
     };
   });
+}
+
+function ensureArchiveSortControls() {
+  const archiveList = $("archiveList");
+  if (!archiveList || $("archiveSortBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "archiveSortBar";
+  bar.style.display = "flex";
+  bar.style.flexWrap = "wrap";
+  bar.style.gap = "6px";
+  bar.style.marginBottom = "10px";
+  bar.innerHTML = `
+    <button type="button" id="sortByGenreBtn" class="btn secondary active" style="padding:6px 10px;font-size:0.85rem">Ordina per genere</button>
+    <button type="button" id="sortByMeritBtn" class="btn secondary" style="padding:6px 10px;font-size:0.85rem">Ordina per merito</button>`;
+  archiveList.parentElement.insertBefore(bar, archiveList);
+
+  $("sortByGenreBtn").onclick = () => {
+    archiveSortMode = "genre";
+    $("sortByGenreBtn").classList.add("active");
+    $("sortByMeritBtn").classList.remove("active");
+    renderArchive();
+  };
+  $("sortByMeritBtn").onclick = () => {
+    archiveSortMode = "merit";
+    $("sortByMeritBtn").classList.add("active");
+    $("sortByGenreBtn").classList.remove("active");
+    renderArchive();
+  };
 }
 
 function getPantryChecked() {
@@ -483,25 +507,23 @@ function parseQuantityGrams(p) {
   }
 
   const alcohol = val(p?.nutriments, ["alcohol_100g"]);
-  if (detectLikelyAlcoholic(p, alcohol)) {
+  if (alcohol !== null && alcohol > 0) {
     return 750;
   }
   return "";
 }
 
-function detectLikelyAlcoholic(p, alcohol) {
-  if (alcohol !== null && alcohol > 0) return true;
-  if (alcohol === 0) return false;
-
+// Rilevamento alcol rigoroso: evita falsi positivi su olive, conserve, verdure, tè, ecc.
+function detectStrictAlcoholic(p, alcohol) {
+  if (alcohol !== null && alcohol > 0.5) return true;
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
-  const title = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`;
+  const title = `${p?.product_name_it || ""} ${p?.product_name || ""}`;
   const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
 
-  if (/(non-alcoholic|alcohol-free|analcol|0[,.]0\s*%?\s*vol)/i.test(hay)) {
+  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|carciofi|peperoncino|the-verde|green-tea|acqua|water)/i.test(hay)) {
     return false;
   }
-
-  return /(alcoholic|wine|vino|barbera|nebbiolo|dolcetto|chianti|merlot|cabernet|prosecco|spumante|champagne|beer|birra|\bale\b|lager|stout|cider|sidro|spirit|liquor|amaro|grappa|whisky|whiskey|rum|gin|vodka|vermouth|aperitif|aperitivo)/i.test(hay);
+  return /\b(alcoholic-beverages|wines|vino|barbera|nebbiolo|chianti|prosecco|spumante|birra|beer|whisky|rum|gin|vodka|grappa|amaro|liquore)\b/i.test(hay);
 }
 
 function updateUnitPriceNote() {
@@ -551,6 +573,14 @@ async function findProduct(code, savedMeta = null) {
     const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
     const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
+    // Se l'utente aveva corretto a mano i valori nutrizionali per questo prodotto, li ripristina
+    if (matchingEntry?.customNutriments) {
+      currentProduct.nutriments = {
+        ...(currentProduct.nutriments || {}),
+        ...matchingEntry.customNutriments
+      };
+    }
+
     currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
 
     if ($("portion")) $("portion").value = matchingEntry?.portion || 100;
@@ -575,6 +605,8 @@ async function findProduct(code, savedMeta = null) {
 function evaluateProduct(p, portion) {
   p = p || {};
   const n = p.nutriments || {};
+  const ingText = p.ingredients_text_it || p.ingredients_text || "";
+
   const carbs = val(n, ["carbohydrates_100g"]);
   const sugars = val(n, ["sugars_100g"]);
   const fiber = val(n, ["fiber_100g"]);
@@ -588,9 +620,10 @@ function evaluateProduct(p, portion) {
   const energyKj = val(n, ["energy-kj_100g"]);
   const kcal = kcalDirect !== null ? kcalDirect : (energyKj !== null ? energyKj / 4.184 : null);
 
-  const hasKnownAlcohol = alcohol !== null && alcohol > 0;
-  const likelyAlcoholic = detectLikelyAlcoholic(p, alcohol);
-  const missingAlcoholOnAlcoholic = likelyAlcoholic && (alcohol === null || alcohol === 0);
+  const hasKnownAlcohol = alcohol !== null && alcohol > 0.5 && detectStrictAlcoholic(p, alcohol);
+  const simpleFood = typeof isSimpleOrWholeFood === "function"
+    ? isSimpleOrWholeFood(p, ingText, carbs, sugars, sat)
+    : false;
 
   const pCarbs = per(carbs, portion);
   const pSugars = per(sugars, portion);
@@ -600,67 +633,64 @@ function evaluateProduct(p, portion) {
   const pProtein = per(protein, portion);
   const pAdded = per(added, portion);
 
-  let dScore = 0;
-  if (pCarbs !== null) {
-    if (pCarbs > 15) dScore += 2;
-    else if (pCarbs > 5) dScore += 1;
-  }
-  if (pSugars !== null) {
-    if (pSugars > 10) dScore += 2;
-    else if (pSugars > 4) dScore += 1;
-  }
-  if (pFiber !== null && pFiber >= 3.5 && dScore > 0) dScore -= 1;
+  // Valutazione Diabete / Glicemia
+  let diabetes;
+  if (pCarbs === null && pSugars === null) {
+    diabetes = simpleFood
+      ? { color: "green", label: "Verde · basso carico glicemico", reason: "Alimento semplice senza zuccheri rilevanti (dati su 100g parziali nel database)." }
+      : { color: "orange", label: "Da verificare in etichetta", reason: "Carboidrati/zuccheri non completi nel database: verifica la tabella sulla confezione." };
+  } else {
+    let dScore = 0;
+    if (pCarbs !== null) {
+      if (pCarbs > 18) dScore += 2;
+      else if (pCarbs > 7) dScore += 1;
+    }
+    if (pSugars !== null) {
+      if (pSugars > 10) dScore += 2;
+      else if (pSugars > 4) dScore += 1;
+    }
+    if (pFiber !== null && pFiber >= 3.5 && dScore > 0) dScore -= 1;
 
-  const diabetes = (pCarbs === null && pSugars === null)
-    ? { color: "orange", label: "Giallo / Arancione · dati mancanti", reason: "Carboidrati e zuccheri non dichiarati." }
-    : dScore >= 3
-      ? { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` }
-      : dScore >= 1
-        ? { color: "orange", label: "Giallo / Arancione · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` }
-        : (hasKnownAlcohol || missingAlcoholOnAlcoholic)
-          ? {
-              color: "orange",
-              label: "Giallo / Arancione · alcol da valutare",
-              reason: hasKnownAlcohol
-                ? `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri, ma l'alcol va valutato con il medico.`
-                : "Prodotto alcolico senza gradazione nel database: verifica etichetta e impatto glicemico."
-            }
-          : {
-              color: "green",
-              label: "Verde · favorevole",
-              reason: `Solo ${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.`
-            };
+    if (dScore >= 3) {
+      diabetes = { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
+    } else if (dScore >= 1) {
+      diabetes = { color: "orange", label: "Giallo · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` };
+    } else {
+      diabetes = { color: "green", label: "Verde · favorevole", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
+    }
+  }
 
+  // Valutazione Fegato grasso (MASLD)
   let liver;
   if (hasKnownAlcohol) {
     liver = {
       color: "red",
       label: "Rosso · contiene alcol",
-      reason: `Alcol ${fmt(alcohol, "% vol")}: da evitare o limitare con fegato grasso.`
+      reason: `Alcol ${fmt(alcohol, "% vol")}: sfavorevole per il fegato grasso.`
     };
-  } else if (missingAlcoholOnAlcoholic) {
-    liver = {
-      color: "orange",
-      label: "Giallo / Arancione · gradazione n.d.",
-      reason: "Bevanda/prodotto alcolico senza gradazione nel database: controlla l'etichetta sulla bottiglia."
-    };
-  } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || nova === 4) {
+  } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || (!simpleFood && nova === 4 && (pSugars ?? 0) > 8)) {
     liver = {
       color: "red",
       label: "Rosso · da limitare",
-      reason: "Presenza elevata di grassi saturi, zuccheri aggiunti o prodotto ultra-processato (NOVA 4)."
+      reason: "Elevato apporto di zuccheri aggiunti o grassi saturi nella porzione."
     };
-  } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 1.5) || nova === 3) {
+  } else if (simpleFood && (pSat === null || pSat <= 2.5)) {
+    liver = {
+      color: "green",
+      label: "Verde · favorevole",
+      reason: "Alimento semplice senza zuccheri aggiunti né eccesso di grassi saturi."
+    };
+  } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 2.2) || (pSugars !== null && pSugars > 7)) {
     liver = {
       color: "orange",
-      label: "Giallo / Arancione · attenzione",
-      reason: "Valori intermedi di grassi saturi, zuccheri aggiunti o trasformazione."
+      label: "Giallo · attenzione",
+      reason: "Valori moderati di zuccheri o grassi saturi nella porzione."
     };
   } else {
     liver = {
       color: "green",
       label: "Verde · favorevole",
-      reason: "Nessuna criticità rilevante su saturi, zuccheri aggiunti o alcol."
+      reason: "Nessuna criticità rilevante su zuccheri o grassi saturi."
     };
   }
 
@@ -670,68 +700,60 @@ function evaluateProduct(p, portion) {
   const baseEv = {
     carbs, sugars, fiber, sat, salt, protein, kcal, alcohol,
     pCarbs, pSugars, pFiber, pSat, pSalt, pProtein,
-    hasKnownAlcohol, missingAlcoholOnAlcoholic,
+    hasKnownAlcohol, simpleFood,
     diabetes, liver, additives
   };
 
   const redFlags = typeof analyzeIngredientRedFlags === "function"
     ? analyzeIngredientRedFlags(p, baseEv)
     : [];
-  const hasRedIngredientFlag = redFlags.some(f => f.level === "red");
 
+  const rankPoints = typeof computeMeritScore === "function"
+    ? computeMeritScore({
+        carbs, sugars, fiber, sat, salt,
+        pCarbs, pSugars, pFiber, pSat, pSalt,
+        highRiskAdd,
+        additivesCount: additives.length,
+        isSimpleFood: simpleFood,
+        hasKnownAlcohol
+      })
+    : 50;
+
+  // Giudizio globale coerente con Diabete e Fegato (mai giallo se entrambi verdi e senza spie rosse)
   let rankColor = "green";
-  let rankText = "Verde · Consigliato";
-  let rankPoints = 85;
+  let rankText = `Verde · Favorevole (${rankPoints}/100)`;
 
-  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol || hasRedIngredientFlag) {
+  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol || redFlags.some(f => f.level === "red")) {
     rankColor = "red";
-    rankText = "Rosso · Sconsigliato";
-    rankPoints = 25;
-  } else if (diabetes.color === "orange" || liver.color === "orange" || additives.length >= 3 || missingAlcoholOnAlcoholic || redFlags.length > 0) {
+    rankText = `Rosso · Da limitare (${rankPoints}/100)`;
+  } else if (diabetes.color === "orange" || liver.color === "orange" || redFlags.some(f => f.level === "orange")) {
     rankColor = "orange";
-    rankText = "Giallo · Con moderazione e abbinamenti";
-    rankPoints = 55;
-  } else {
-    if (pFiber !== null && pFiber >= 4) rankPoints += 10;
+    rankText = `Giallo · Con moderazione (${rankPoints}/100)`;
   }
 
   const factors = [];
-  if (likelyAlcoholic) {
-    factors.push({
-      name: "Contenuto alcolico",
-      valueText: hasKnownAlcohol ? fmt(alcohol, "% vol") : "Non indicato nel database",
-      positive: false,
-      pct: hasKnownAlcohol ? Math.min(100, Math.round((alcohol / 16) * 100)) : 60,
-      minLabel: "0% (Assente)",
-      midLabel: "8% vol",
-      maxLabel: "16%+ vol",
-      note: hasKnownAlcohol
-        ? "L'alcol è sfavorevole per il fegato grasso e va gestito con attenzione nel diabete."
-        : "Il database non riporta la gradazione: verifica sempre la percentuale sull'etichetta."
-    });
-  }
   if (pSugars !== null) {
     factors.push({
       name: "Zuccheri nella porzione",
       valueText: fmt(pSugars),
       positive: pSugars <= 4,
       pct: Math.min(100, Math.round((pSugars / 15) * 100)),
-      minLabel: "0 g (Ottimo)",
+      minLabel: "0 g",
       midLabel: "5 g",
-      maxLabel: "15+ g (Alto)",
-      note: "Gli zuccheri semplici alzano rapidamente la glicemia."
+      maxLabel: "15+ g",
+      note: "Gli zuccheri semplici influiscono direttamente su glicemia e fegato."
     });
   }
   if (pCarbs !== null) {
     factors.push({
       name: "Carboidrati totali nella porzione",
       valueText: fmt(pCarbs),
-      positive: pCarbs <= 10,
+      positive: pCarbs <= 12,
       pct: Math.min(100, Math.round((pCarbs / 30) * 100)),
-      minLabel: "0 g (Basso)",
+      minLabel: "0 g",
       midLabel: "15 g",
-      maxLabel: "30+ g (Alto)",
-      note: "Dato principale per calcolare il carico glicemico del pasto."
+      maxLabel: "30+ g",
+      note: "Da valutare insieme a fibre e abbinamenti del pasto."
     });
   }
   if (pFiber !== null) {
@@ -740,9 +762,9 @@ function evaluateProduct(p, portion) {
       valueText: fmt(pFiber),
       positive: pFiber >= 3,
       pct: Math.max(0, Math.min(100, Math.round(100 - (pFiber / 8) * 100))),
-      minLabel: "8+ g (Ricco)",
+      minLabel: "8+ g",
       midLabel: "4 g",
-      maxLabel: "0 g (Povero)",
+      maxLabel: "0 g",
       note: "Le fibre rallentano l'assorbimento degli zuccheri."
     });
   }
@@ -750,24 +772,24 @@ function evaluateProduct(p, portion) {
     factors.push({
       name: "Grassi saturi nella porzione",
       valueText: fmt(pSat),
-      positive: pSat <= 1.5,
+      positive: pSat <= 1.8,
       pct: Math.min(100, Math.round((pSat / 6) * 100)),
-      minLabel: "0 g (Ottimo)",
+      minLabel: "0 g",
       midLabel: "2 g",
-      maxLabel: "6+ g (Alto)",
-      note: "Importante da contenere per proteggere fegato e cuore."
+      maxLabel: "6+ g",
+      note: "Importanti da contenere per fegato e profilo lipidico."
     });
   }
   if (pSalt !== null) {
     factors.push({
       name: "Sale nella porzione",
       valueText: fmt(pSalt),
-      positive: pSalt <= 0.4,
+      positive: pSalt <= 0.6,
       pct: Math.min(100, Math.round((pSalt / 1.5) * 100)),
       minLabel: "0 g",
-      midLabel: "0,5 g",
+      midLabel: "0,6 g",
       maxLabel: "1,5+ g",
-      note: "Un eccesso di sale favorisce la ritenzione e la pressione alta."
+      note: "Da tenere sotto controllo nella giornata."
     });
   }
 
@@ -794,6 +816,29 @@ function ensureSmartPanelsContainer() {
   return host;
 }
 
+// Consente di correggere a mano i valori su 100g se la scheda Open Food Facts differisce dall'etichetta fisica
+function renderManualNutrientsEditor(p) {
+  const n = p.nutriments || {};
+  const cVal = val(n, ["carbohydrates_100g"]) ?? "";
+  const sVal = val(n, ["sugars_100g"]) ?? "";
+  const fVal = val(n, ["fiber_100g"]) ?? "";
+  const satVal = val(n, ["saturated-fat_100g"]) ?? "";
+  const saltVal = val(n, ["salt_100g"]) ?? "";
+
+  return `
+    <details class="traffic-card" style="margin-bottom:10px;border-left:4px solid #64748b">
+      <summary style="cursor:pointer;font-weight:700">Valori su 100g diversi dalla confezione? Correggi qui</summary>
+      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+        <label style="font-size:0.82rem">Carboidrati (g)<br><input id="edCarbs" type="number" step="0.1" value="${cVal}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Zuccheri (g)<br><input id="edSugars" type="number" step="0.1" value="${sVal}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Fibre (g)<br><input id="edFiber" type="number" step="0.1" value="${fVal}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Grassi saturi (g)<br><input id="edSat" type="number" step="0.1" value="${satVal}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Sale (g)<br><input id="edSalt" type="number" step="0.01" value="${saltVal}" style="width:100%"></label>
+      </div>
+      <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="margin-top:8px;padding:6px 10px;font-size:0.85rem">Applica valori da etichetta</button>
+    </details>`;
+}
+
 function renderSmartCoachPanels(p, ev, portion) {
   const host = ensureSmartPanelsContainer();
   if (!host) return;
@@ -816,7 +861,7 @@ function renderSmartCoachPanels(p, ev, portion) {
 
   const portionHtml = advice ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #2563eb">
-      <div class="traffic-heading">Porzione Consigliata &amp; Limite Zuccheri</div>
+      <div class="traffic-heading">Porzione &amp; Zuccheri</div>
       <p style="margin:6px 0">${advice.sugarSentence}</p>
       <p style="margin:6px 0">${advice.portionSentence}</p>
       <p class="hint" style="margin:6px 0 0">${esc(advice.therapyNote)}</p>
@@ -824,7 +869,7 @@ function renderSmartCoachPanels(p, ev, portion) {
 
   const flagsHtml = ev.redFlags.length ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #dc2626">
-      <div class="traffic-heading">Spie Ingredienti &amp; Fegato / Glicemia (${ev.redFlags.length})</div>
+      <div class="traffic-heading">Segnalazioni Ingredienti &amp; Valori (${ev.redFlags.length})</div>
       ${ev.redFlags.map(f => `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,0.08)">
           <span class="badge ${f.level}" style="margin-bottom:4px"><span class="dot ${f.level}"></span> ${esc(f.title)}</span>
@@ -834,16 +879,16 @@ function renderSmartCoachPanels(p, ev, portion) {
 
   const tailoredHtml = tailoredPlan ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
-      <div class="traffic-heading">Come &amp; Quando Consumarlo al Meglio</div>
-      <p style="margin:6px 0"><b>Momento migliore della giornata:</b> ${esc(tailoredPlan.bestTiming)}</p>
+      <div class="traffic-heading">Momento, Abbinamento &amp; Ricetta Rapida</div>
+      <p style="margin:6px 0"><b>Momento consigliato:</b> ${esc(tailoredPlan.bestTiming)}</p>
       <div style="margin-top:8px">
-        <b>Abbinamento mirato su questo prodotto:</b>
+        <b>Abbinamento sul prodotto:</b>
         <ul style="margin:4px 0 8px;padding-left:18px">
           ${tailoredPlan.pairingSteps.map(step => `<li style="margin-bottom:4px">${esc(step)}</li>`).join("")}
         </ul>
       </div>
       <div style="padding:8px;border-radius:8px;background:rgba(13,148,136,0.09)">
-        <b>Ricetta rapida mirata: ${esc(tailoredPlan.recipe.title)}</b>
+        <b>${esc(tailoredPlan.recipe.title)}</b>
         <div class="muted" style="margin-top:3px">${esc(tailoredPlan.recipe.steps)}</div>
       </div>
     </div>` : "";
@@ -851,8 +896,7 @@ function renderSmartCoachPanels(p, ev, portion) {
   const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
   const immediateAltsHtml = showImmediateAlts ? `
     <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
-      <div class="traffic-heading">Alternative Migliori nei Supermercati Italiani</div>
-      <p class="hint" style="margin:4px 0 8px">Scelte pratiche della stessa categoria con impatto glicemico ed epatico più basso:</p>
+      <div class="traffic-heading">Alternative nei Supermercati Italiani</div>
       <div id="inlineCuratedAlts">
         ${curatedAlts.map((alt, i) => `
           <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(22,163,74,0.07)">
@@ -860,10 +904,37 @@ function renderSmartCoachPanels(p, ev, portion) {
             <div class="muted" style="margin-top:2px">${esc(alt.benefit)}</div>
           </div>`).join("")}
       </div>
-      <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px">Cerco anche prodotti specifici nel database italiano…</div>
+      <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px"></div>
     </div>` : "";
 
-  host.innerHTML = portionHtml + flagsHtml + tailoredHtml + immediateAltsHtml;
+  host.innerHTML = portionHtml + flagsHtml + tailoredHtml + immediateAltsHtml + renderManualNutrientsEditor(p);
+
+  if ($("applyManualNutrientsBtn")) {
+    $("applyManualNutrientsBtn").onclick = () => {
+      const parseOpt = id => {
+        const raw = $(id)?.value;
+        if (raw === undefined || raw.trim() === "") return null;
+        const num = Number(raw.replace(",", "."));
+        return Number.isFinite(num) ? num : null;
+      };
+      const c = parseOpt("edCarbs");
+      const s = parseOpt("edSugars");
+      const f = parseOpt("edFiber");
+      const sat = parseOpt("edSat");
+      const salt = parseOpt("edSalt");
+
+      const updatedNutriments = { ...(currentProduct.nutriments || {}) };
+      if (c !== null) updatedNutriments.carbohydrates_100g = c;
+      if (s !== null) updatedNutriments.sugars_100g = s;
+      if (f !== null) updatedNutriments.fiber_100g = f;
+      if (sat !== null) updatedNutriments["saturated-fat_100g"] = sat;
+      if (salt !== null) updatedNutriments.salt_100g = salt;
+
+      currentProduct.nutriments = updatedNutriments;
+      currentProduct._manualEdited = true;
+      renderProduct(currentProduct);
+    };
+  }
 
   if (showImmediateAlts) {
     fetchInlineLiveAlternatives(p);
@@ -888,7 +959,7 @@ async function fetchInlineLiveAlternatives(p) {
     const matches = (data.products || [])
       .filter(x => x.code && x.code !== p.code)
       .map(item => ({ item, ev: evaluateProduct(item, 100) }))
-      .filter(x => x.ev.rankColor === "green")
+      .filter(x => x.ev.rankColor === "green" || x.ev.rankPoints > evaluateProduct(p, 100).rankPoints)
       .slice(0, 2);
 
     if (!matches.length) {
@@ -897,11 +968,11 @@ async function fetchInlineLiveAlternatives(p) {
     }
 
     box.innerHTML = `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,0.15)">
-      <b>Riscontri specifici trovati nel database Italia:</b>
+      <b>Altri riscontri nel database Italia:</b>
       ${matches.map(({ item, ev }) => `
         <div style="margin-top:4px">
           • <a href="#" data-altcode="${esc(item.code)}" style="font-weight:600">${esc(item.product_name_it || item.product_name)}</a>
-          (${esc(item.brands || "Marca n.d.")} · Zuccheri ${fmt(ev.sugars)}/100g, Fibre ${fmt(ev.fiber)}/100g)
+          (${esc(item.brands || "Marca n.d.")} · Merito ${ev.rankPoints}/100)
         </div>`).join("")}
     </div>`;
 
@@ -921,8 +992,9 @@ function renderProduct(p) {
   const ev = evaluateProduct(p, portion);
   updateUnitPriceNote();
 
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Prodotto";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
-  if ($("brand")) $("brand").textContent = [p.brands, p.quantity].filter(Boolean).join(" · ");
+  if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel].filter(Boolean).join(" · ");
 
   const imgUrl = p.image_front_small_url || p.image_url;
   if ($("prodImg")) {
@@ -943,7 +1015,7 @@ function renderProduct(p) {
   if ($("trafficLights")) {
     $("trafficLights").innerHTML = `
       <div class="traffic-card">
-        <div class="traffic-heading"><span class="dot ${ev.diabetes.color}"></span> Diabete tipo 2</div>
+        <div class="traffic-heading"><span class="dot ${ev.diabetes.color}"></span> Diabete / Glicemia</div>
         <p class="traffic-status">${ev.diabetes.label}</p>
         <p class="traffic-reason">${esc(ev.diabetes.reason)}</p>
       </div>
@@ -977,7 +1049,7 @@ function renderProduct(p) {
   if ($("factorList")) {
     $("factorList").innerHTML = ev.factors.map((f, idx) => `
       <button type="button" class="item-btn" data-fidx="${idx}">
-        <span><b>${f.positive ? "Positivo" : "Negativo"}:</b> ${esc(f.name)}</span>
+        <span><b>${f.positive ? "Favorevole" : "Da valutare"}:</b> ${esc(f.name)}</span>
         <span><b>${esc(f.valueText)}</b> ▸</span>
       </button>`).join("");
 
@@ -1011,25 +1083,17 @@ function renderProduct(p) {
   }
 
   if ($("diabetes")) {
-    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}). Gli zuccheri sono già inclusi nei carboidrati totali.</p>`;
+    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}).</p>`;
   }
 
-  let liverExtra = "";
-  if (ev.hasKnownAlcohol) {
-    liverExtra = " Il prodotto contiene alcol: è un fattore critico per il fegato grasso e va valutato con il medico.";
-  } else if (ev.missingAlcoholOnAlcoholic) {
-    liverExtra = " Attenzione: il database non indica la gradazione alcolica ma il prodotto risulta alcolico o potenzialmente tale; verifica l'etichetta sulla bottiglia.";
-  }
   if ($("liver")) {
-    $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Preferisci alimenti poco trasformati e privi di zuccheri aggiunti.${esc(liverExtra)}</p>`;
+    $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Valutazione calibrata su zuccheri, grassi saturi e qualità degli ingredienti.</p>`;
   }
 
   const missing = [ev.carbs, ev.sugars, ev.fiber, ev.sat].filter(x => x === null).length;
   if ($("warning")) {
-    $("warning").classList.toggle("hidden", missing < 2 && !ev.missingAlcoholOnAlcoholic);
-    $("warning").textContent = ev.missingAlcoholOnAlcoholic
-      ? "Attenzione: la gradazione alcolica non è indicata nel database o mancano dati nutrizionali. Controlla sempre l'etichetta sulla confezione."
-      : "Attenzione: mancano alcuni dati nutrizionali su Open Food Facts. Controlla l'etichetta sulla confezione.";
+    $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood);
+    $("warning").textContent = "Alcuni dati nutrizionali non sono completi su Open Food Facts: controlla l'etichetta sulla confezione o correggili qui sopra.";
   }
 
   const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile nel database.";
@@ -1041,7 +1105,7 @@ function renderProduct(p) {
   }
 }
 
-// ARCHIVIO LOCALE (chiave distinta per codice + supermercato + migrazione automatica)
+// ARCHIVIO LOCALE
 function normalizeArchiveItems(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -1106,13 +1170,23 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Altri prodotti";
   const archive = getArchive().filter(x => x.id !== entryId);
+
+  const customNutriments = currentProduct._manualEdited ? {
+    carbohydrates_100g: currentProduct.nutriments?.carbohydrates_100g,
+    sugars_100g: currentProduct.nutriments?.sugars_100g,
+    fiber_100g: currentProduct.nutriments?.fiber_100g,
+    "saturated-fat_100g": currentProduct.nutriments?.["saturated-fat_100g"],
+    salt_100g: currentProduct.nutriments?.salt_100g
+  } : null;
 
   archive.unshift({
     id: entryId,
     code: currentProduct.code,
     name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
     brand: currentProduct.brands || "",
+    genre,
     img: currentProduct.image_front_small_url || currentProduct.image_url || "",
     portion,
     packWeight,
@@ -1121,6 +1195,7 @@ function saveCurrentToArchive() {
     rankColor: ev.rankColor,
     rankText: ev.rankText,
     rankPoints: ev.rankPoints,
+    customNutriments,
     raw: currentProduct
   });
 
@@ -1140,38 +1215,71 @@ function updateCompareButtons() {
 }
 
 function renderArchive() {
-  const list = getArchive();
+  ensureArchiveSortControls();
+  const rawList = getArchive();
   const box = $("archiveList");
   if (!box) return;
   updateCompareButtons();
 
-  if (!list.length) {
+  if (!rawList.length) {
     $("compareBox")?.classList.add("hidden");
     box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice, inserisci eventualmente prezzo e supermercato, e premi "Salva in Archivio".</p>`;
     return;
   }
 
-  box.innerHTML = list.map((item, idx) => {
-    const ev = evaluateProduct(item.raw || {}, item.portion || 100);
+  const enriched = rawList.map(item => {
+    const prod = item.raw ? {
+      ...item.raw,
+      nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
+    } : {};
+    const ev = evaluateProduct(prod, item.portion || 100);
+    const genre = item.genre || (typeof detectProductGenre === "function" ? detectProductGenre(prod) : "Altri prodotti");
+    return { item, prod, ev, genre };
+  });
+
+  if (archiveSortMode === "merit") {
+    enriched.sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
+  } else {
+    enriched.sort((a, b) => {
+      const gCmp = a.genre.localeCompare(b.genre, "it");
+      if (gCmp !== 0) return gCmp;
+      return b.ev.rankPoints - a.ev.rankPoints;
+    });
+  }
+
+  const renderRow = ({ item, ev, genre }) => {
     const checked = selectedIds.has(item.id) ? "checked" : "";
     const priceInfo = item.price
       ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
       : "";
-    const storeInfo = item.store ? ` · ${item.store}` : "";
-    const badgeColor = item.raw ? ev.rankColor : (item.rankColor || "orange");
-    const badgeText = item.raw ? ev.rankText : (item.rankText || "Salvato");
+    const storeInfo = item.store ? ` · <b>${esc(item.store)}</b>` : "";
 
     return `
       <div class="archive-item">
         <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
         ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div class="archive-body" data-idx="${idx}">
+        <div class="archive-body" data-id="${esc(item.id)}">
           <b>${esc(item.name || "Prodotto")}</b>
-          <div class="muted">${esc(item.brand || "")} · Porzione ${item.portion || 100} g/ml${esc(priceInfo)}${esc(storeInfo)}</div>
-          <span class="badge ${badgeColor}" style="margin-top:5px"><span class="dot ${badgeColor}"></span> ${esc(badgeText)}</span>
+          <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · ${item.portion || 100} g/ml${esc(priceInfo)}</div>
+          <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
         </div>
       </div>`;
-  }).join("");
+  };
+
+  if (archiveSortMode === "genre") {
+    const groups = new Map();
+    for (const entry of enriched) {
+      if (!groups.has(entry.genre)) groups.set(entry.genre, []);
+      groups.get(entry.genre).push(entry);
+    }
+    box.innerHTML = Array.from(groups.entries()).map(([genreName, entries]) => `
+      <div style="margin-bottom:14px">
+        <h4 style="margin:0 0 6px">${esc(genreName)} (${entries.length})</h4>
+        ${entries.map(renderRow).join("")}
+      </div>`).join("");
+  } else {
+    box.innerHTML = enriched.map(renderRow).join("");
+  }
 
   box.querySelectorAll(".cmp-check").forEach(cb => {
     cb.onchange = () => {
@@ -1184,10 +1292,11 @@ function renderArchive() {
 
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
-      const item = list[Number(el.dataset.idx)];
-      if (!item) return;
+      const found = enriched.find(x => x.item.id === el.dataset.id);
+      if (!found) return;
+      const { item, prod } = found;
       if (item.raw) {
-        currentProduct = item.raw;
+        currentProduct = prod;
         currentProduct.code = item.code;
         currentEntryId = item.id;
         if ($("barcode")) $("barcode").value = item.code;
@@ -1204,12 +1313,17 @@ function renderArchive() {
   });
 }
 
+// CONFRONTO SU 2 O PIÙ PRODOTTI (3, 4, 5...)
 function renderComparison() {
   const archive = getArchive();
   const items = archive
     .filter(x => selectedIds.has(x.id))
     .map(item => {
-      const ev = evaluateProduct(item.raw || {}, item.portion || 100);
+      const prod = item.raw ? {
+        ...item.raw,
+        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
+      } : {};
+      const ev = evaluateProduct(prod, item.portion || 100);
       const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
       return { item, ev, pricePerKg };
     })
@@ -1227,10 +1341,10 @@ function renderComparison() {
   box.classList.remove("hidden");
 
   const best = items[0];
-  const bestReason = `Scelta consigliata in base ai criteri: <b>${esc(best.item.name)}</b> (${esc(best.ev.rankText)}${best.item.store ? ` presso ${esc(best.item.store)}` : ""}).`;
+  const bestReason = `Miglior punteggio di merito tra i ${items.length} prodotti selezionati: <b>${esc(best.item.name)}</b> (${best.ev.rankPoints}/100${best.item.store ? ` · ${esc(best.item.store)}` : ""}).`;
 
   box.innerHTML = `
-    <h3 style="margin-top:0">Confronto diretto (ordinato per idoneità salute, poi prezzo)</h3>
+    <h3 style="margin-top:0">Confronto diretto (${items.length} prodotti · ordinato per merito)</h3>
     <p class="hint">${bestReason}</p>
     <div class="compare-wrap">
       <table class="compare-table">
@@ -1242,11 +1356,11 @@ function renderComparison() {
         </thead>
         <tbody>
           <tr>
-            <td><b>Giudizio globale</b></td>
-            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span></td>`).join("")}
+            <td><b>Punteggio merito</b></td>
+            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${ev.rankPoints}/100</span></td>`).join("")}
           </tr>
           <tr>
-            <td><b>Diabete tipo 2</b></td>
+            <td><b>Diabete / Glicemia</b></td>
             ${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.label)}</td>`).join("")}
           </tr>
           <tr>
@@ -1274,8 +1388,8 @@ function renderComparison() {
             ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
           </tr>
           <tr>
-            <td><b>Additivi</b></td>
-            ${items.map(({ ev }) => `<td>${ev.additives.length ? ev.additives.map(a => a.code).join(", ") : "Nessuno"}</td>`).join("")}
+            <td><b>Sale / porzione</b></td>
+            ${items.map(({ ev }) => `<td>${fmt(ev.pSalt)}</td>`).join("")}
           </tr>
           <tr>
             <td><b>Prezzo e negozio</b></td>
@@ -1291,10 +1405,16 @@ function renderComparison() {
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-// CLASSIFICA
+// CLASSIFICA PER MERITO REALE (0-100)
 function renderRanking() {
   const list = [...getArchive()]
-    .map(item => ({ item, ev: evaluateProduct(item.raw || {}, item.portion || 100) }))
+    .map(item => {
+      const prod = item.raw ? {
+        ...item.raw,
+        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
+      } : {};
+      return { item, ev: evaluateProduct(prod, item.portion || 100) };
+    })
     .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
 
   const box = $("rankList");
@@ -1305,11 +1425,11 @@ function renderRanking() {
   }
   box.innerHTML = list.map(({ item, ev }, idx) => `
     <div class="archive-item">
-      <b style="font-size:1.1rem;width:24px">#${idx + 1}</b>
+      <b style="font-size:1.1rem;width:28px">#${idx + 1}</b>
       ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
       <div class="archive-body" data-id="${esc(item.id)}">
         <b>${esc(item.name)}</b>
-        <div class="muted">${esc(item.brand)}${item.price ? ` · ${fmtEuro(item.price)}` : ""}${item.store ? ` (${esc(item.store)})` : ""}</div>
+        <div class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}${item.price ? ` · ${fmtEuro(item.price)}` : ""}</div>
         <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
       </div>
     </div>`).join("");
@@ -1322,7 +1442,7 @@ function renderRanking() {
   });
 }
 
-// ALTERNATIVE SUL MERCATO (Scheda dedicata)
+// ALTERNATIVE SUL MERCATO
 async function loadAlternatives() {
   const box = $("altList");
   if (!box) return;
@@ -1351,12 +1471,12 @@ async function loadAlternatives() {
   const cats = Array.isArray(currentProduct.categories_tags) ? currentProduct.categories_tags : [];
   const mainCat = cats[cats.length - 1] || cats[0];
   if (!mainCat) {
-    box.innerHTML = curatedSection + `<p class="muted">Categoria database non disponibile per altre ricerche automatiche.</p>`;
+    box.innerHTML = curatedSection;
     return;
   }
 
   if ($("altIntro")) {
-    $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}" nella stessa categoria:`;
+    $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}":`;
   }
   box.innerHTML = curatedSection + `<p class="muted">Ricerca prodotti specifici su Open Food Facts Italia…</p>`;
 
@@ -1364,20 +1484,21 @@ async function loadAlternatives() {
     const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group,ingredients_text_it,ingredients_text`;
     const r = await fetch(url);
     const data = await r.json();
-    const products = (data.products || []).filter(x => x.code && x.code !== currentProduct.code);
-
-    const better = products
+    const baseScore = evaluateProduct(currentProduct, 100).rankPoints;
+    const better = (data.products || [])
+      .filter(x => x.code && x.code !== currentProduct.code)
       .map(p => ({ p, ev: evaluateProduct(p, 100) }))
-      .filter(x => x.ev.rankColor === "green" || x.ev.rankColor === "orange")
+      .filter(x => x.ev.rankPoints > baseScore || x.ev.rankColor === "green")
+      .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints)
       .slice(0, 6);
 
     if (!better.length) {
-      box.innerHTML = curatedSection + `<p class="muted">Nessun altro codice specifico migliore trovato nel database italiano per questa categoria.</p>`;
+      box.innerHTML = curatedSection;
       return;
     }
 
     const dbHtml = `
-      <h4 style="margin:10px 0 6px">Prodotti specifici nel database italiano</h4>
+      <h4 style="margin:10px 0 6px">Riscontri nel database italiano</h4>
       ${better.map(({ p, ev }) => `
         <div class="archive-item">
           ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
@@ -1394,6 +1515,6 @@ async function loadAlternatives() {
       el.onclick = () => findProduct(el.dataset.code);
     });
   } catch (e) {
-    box.innerHTML = curatedSection + `<p class="muted">Connessione assente: mostrate solo le alternative consigliate offline.</p>`;
+    box.innerHTML = curatedSection;
   }
 }
