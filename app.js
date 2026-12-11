@@ -85,7 +85,8 @@ let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
 let pantryFilter = "all";
-let archiveSortMode = "genre"; // "genre" | "merit"
+let archiveSortMode = "genre";
+let manualSaveFeedback = "";
 
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
@@ -513,7 +514,6 @@ function parseQuantityGrams(p) {
   return "";
 }
 
-// Rilevamento alcol rigoroso: evita falsi positivi su olive, conserve, verdure, tè, ecc.
 function detectStrictAlcoholic(p, alcohol) {
   if (alcohol !== null && alcohol > 0.5) return true;
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
@@ -567,18 +567,19 @@ async function findProduct(code, savedMeta = null) {
 
     currentProduct = data.product;
     currentProduct.code = code;
+    manualSaveFeedback = "";
 
     let lastStore = "";
     try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
     const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
     const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
-    // Se l'utente aveva corretto a mano i valori nutrizionali per questo prodotto, li ripristina
     if (matchingEntry?.customNutriments) {
       currentProduct.nutriments = {
         ...(currentProduct.nutriments || {}),
         ...matchingEntry.customNutriments
       };
+      currentProduct._manualEdited = true;
     }
 
     currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
@@ -633,7 +634,6 @@ function evaluateProduct(p, portion) {
   const pProtein = per(protein, portion);
   const pAdded = per(added, portion);
 
-  // Valutazione Diabete / Glicemia
   let diabetes;
   if (pCarbs === null && pSugars === null) {
     diabetes = simpleFood
@@ -660,7 +660,6 @@ function evaluateProduct(p, portion) {
     }
   }
 
-  // Valutazione Fegato grasso (MASLD)
   let liver;
   if (hasKnownAlcohol) {
     liver = {
@@ -719,7 +718,6 @@ function evaluateProduct(p, portion) {
       })
     : 50;
 
-  // Giudizio globale coerente con Diabete e Fegato (mai giallo se entrambi verdi e senza spie rosse)
   let rankColor = "green";
   let rankText = `Verde · Favorevole (${rankPoints}/100)`;
 
@@ -816,112 +814,66 @@ function ensureSmartPanelsContainer() {
   return host;
 }
 
-// Consente di correggere a mano i valori su 100g se la scheda Open Food Facts differisce dall'etichetta fisica
+// Editor diretto su 100g/ml sempre visibile e funzionante anche se una funzione esterna manca
 function renderManualNutrientsEditor(p) {
   const n = p.nutriments || {};
-  const cVal = val(n, ["carbohydrates_100g"]) ?? "";
-  const sVal = val(n, ["sugars_100g"]) ?? "";
-  const fVal = val(n, ["fiber_100g"]) ?? "";
-  const satVal = val(n, ["saturated-fat_100g"]) ?? "";
-  const saltVal = val(n, ["salt_100g"]) ?? "";
+  const cVal = val(n, ["carbohydrates_100g"]);
+  const sVal = val(n, ["sugars_100g"]);
+  const fVal = val(n, ["fiber_100g"]);
+  const satVal = val(n, ["saturated-fat_100g"]);
+  const saltVal = val(n, ["salt_100g"]);
+  const protVal = val(n, ["proteins_100g"]);
+
+  const statusNote = p._manualEdited
+    ? `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto (ricordati di premere "Salva in Archivio" per conservarli).</div>`
+    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Lascia vuoto un campo solo se non vuoi modificarlo; inserisci 0 se in etichetta è 0.</div>`;
+
+  const feedbackHtml = manualSaveFeedback
+    ? `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:rgba(13,148,136,0.12);font-size:0.86rem;font-weight:600">${esc(manualSaveFeedback)}</div>`
+    : "";
 
   return `
-    <details class="traffic-card" style="margin-bottom:10px;border-left:4px solid #64748b">
-      <summary style="cursor:pointer;font-weight:700">Valori su 100g diversi dalla confezione? Correggi qui</summary>
-      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-        <label style="font-size:0.82rem">Carboidrati (g)<br><input id="edCarbs" type="number" step="0.1" value="${cVal}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Zuccheri (g)<br><input id="edSugars" type="number" step="0.1" value="${sVal}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Fibre (g)<br><input id="edFiber" type="number" step="0.1" value="${fVal}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Grassi saturi (g)<br><input id="edSat" type="number" step="0.1" value="${satVal}" style="width:100%"></label>
-        <label style="font-size:0.82rem">Sale (g)<br><input id="edSalt" type="number" step="0.01" value="${saltVal}" style="width:100%"></label>
+    <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
+      <div class="traffic-heading">Correggi Valori Nutrizionali (per 100 g / 100 ml)</div>
+      ${statusNote}
+      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
+        <label style="font-size:0.82rem">Carboidrati (g)<br><input id="edCarbs" type="number" step="0.1" value="${cVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Zuccheri (g)<br><input id="edSugars" type="number" step="0.1" value="${sVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Fibre (g)<br><input id="edFiber" type="number" step="0.1" value="${fVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Grassi saturi (g)<br><input id="edSat" type="number" step="0.1" value="${satVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Sale (g)<br><input id="edSalt" type="number" step="0.01" value="${saltVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Proteine (g)<br><input id="edProtein" type="number" step="0.1" value="${protVal ?? ""}" style="width:100%"></label>
       </div>
-      <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="margin-top:8px;padding:6px 10px;font-size:0.85rem">Applica valori da etichetta</button>
-    </details>`;
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna valutazione</button>
+        <button type="button" id="resetManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Ripristina originali</button>
+      </div>
+      ${feedbackHtml}
+    </div>`;
 }
 
-function renderSmartCoachPanels(p, ev, portion) {
-  const host = ensureSmartPanelsContainer();
-  if (!host) return;
-
-  const advice = typeof buildPortionAndTherapyAdvice === "function"
-    ? buildPortionAndTherapyAdvice(p, ev, portion)
-    : null;
-
-  const tailoredPlan = typeof buildTailoredProductPlan === "function"
-    ? buildTailoredProductPlan(p, ev, portion)
-    : null;
-
-  const catKey = typeof detectProductCategoryKey === "function"
-    ? detectProductCategoryKey(p)
-    : "general";
-
-  const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
-    ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
-    : []).slice(0, 3);
-
-  const portionHtml = advice ? `
-    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #2563eb">
-      <div class="traffic-heading">Porzione &amp; Zuccheri</div>
-      <p style="margin:6px 0">${advice.sugarSentence}</p>
-      <p style="margin:6px 0">${advice.portionSentence}</p>
-      <p class="hint" style="margin:6px 0 0">${esc(advice.therapyNote)}</p>
-    </div>` : "";
-
-  const flagsHtml = ev.redFlags.length ? `
-    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #dc2626">
-      <div class="traffic-heading">Segnalazioni Ingredienti &amp; Valori (${ev.redFlags.length})</div>
-      ${ev.redFlags.map(f => `
-        <div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,0.08)">
-          <span class="badge ${f.level}" style="margin-bottom:4px"><span class="dot ${f.level}"></span> ${esc(f.title)}</span>
-          <p class="traffic-reason" style="margin:4px 0 0">${esc(f.detail)}</p>
-        </div>`).join("")}
-    </div>` : "";
-
-  const tailoredHtml = tailoredPlan ? `
-    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
-      <div class="traffic-heading">Momento, Abbinamento &amp; Ricetta Rapida</div>
-      <p style="margin:6px 0"><b>Momento consigliato:</b> ${esc(tailoredPlan.bestTiming)}</p>
-      <div style="margin-top:8px">
-        <b>Abbinamento sul prodotto:</b>
-        <ul style="margin:4px 0 8px;padding-left:18px">
-          ${tailoredPlan.pairingSteps.map(step => `<li style="margin-bottom:4px">${esc(step)}</li>`).join("")}
-        </ul>
-      </div>
-      <div style="padding:8px;border-radius:8px;background:rgba(13,148,136,0.09)">
-        <b>${esc(tailoredPlan.recipe.title)}</b>
-        <div class="muted" style="margin-top:3px">${esc(tailoredPlan.recipe.steps)}</div>
-      </div>
-    </div>` : "";
-
-  const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
-  const immediateAltsHtml = showImmediateAlts ? `
-    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
-      <div class="traffic-heading">Alternative nei Supermercati Italiani</div>
-      <div id="inlineCuratedAlts">
-        ${curatedAlts.map((alt, i) => `
-          <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(22,163,74,0.07)">
-            <b>${i + 1}. ${esc(alt.name)}</b>
-            <div class="muted" style="margin-top:2px">${esc(alt.benefit)}</div>
-          </div>`).join("")}
-      </div>
-      <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px"></div>
-    </div>` : "";
-
-  host.innerHTML = portionHtml + flagsHtml + tailoredHtml + immediateAltsHtml + renderManualNutrientsEditor(p);
-
-  if ($("applyManualNutrientsBtn")) {
-    $("applyManualNutrientsBtn").onclick = () => {
+function bindManualNutrientsEvents(p) {
+  const applyBtn = $("applyManualNutrientsBtn");
+  if (applyBtn) {
+    applyBtn.onclick = () => {
+      if (!currentProduct) return;
       const parseOpt = id => {
         const raw = $(id)?.value;
-        if (raw === undefined || raw.trim() === "") return null;
-        const num = Number(raw.replace(",", "."));
+        if (raw === undefined || String(raw).trim() === "") return null;
+        const num = Number(String(raw).replace(",", "."));
         return Number.isFinite(num) ? num : null;
       };
+
       const c = parseOpt("edCarbs");
       const s = parseOpt("edSugars");
       const f = parseOpt("edFiber");
       const sat = parseOpt("edSat");
       const salt = parseOpt("edSalt");
+      const prot = parseOpt("edProtein");
+
+      if (!currentProduct._origNutriments) {
+        currentProduct._origNutriments = { ...(currentProduct.nutriments || {}) };
+      }
 
       const updatedNutriments = { ...(currentProduct.nutriments || {}) };
       if (c !== null) updatedNutriments.carbohydrates_100g = c;
@@ -929,16 +881,138 @@ function renderSmartCoachPanels(p, ev, portion) {
       if (f !== null) updatedNutriments.fiber_100g = f;
       if (sat !== null) updatedNutriments["saturated-fat_100g"] = sat;
       if (salt !== null) updatedNutriments.salt_100g = salt;
+      if (prot !== null) updatedNutriments.proteins_100g = prot;
 
       currentProduct.nutriments = updatedNutriments;
       currentProduct._manualEdited = true;
+      manualSaveFeedback = "Valori aggiornati! Se vuoi tenerli in memoria anche dopo, premi 'Salva in Archivio'.";
+
+      // Aggiorna subito anche l'eventuale voce già presente in archivio con lo stesso id
+      try {
+        const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
+        const archive = getArchive();
+        const idx = archive.findIndex(x => x.id === entryId || x.code === currentProduct.code);
+        if (idx !== -1) {
+          const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || archive[idx].portion || 100));
+          const ev = evaluateProduct(currentProduct, portion);
+          archive[idx] = {
+            ...archive[idx],
+            customNutriments: {
+              carbohydrates_100g: updatedNutriments.carbohydrates_100g,
+              sugars_100g: updatedNutriments.sugars_100g,
+              fiber_100g: updatedNutriments.fiber_100g,
+              "saturated-fat_100g": updatedNutriments["saturated-fat_100g"],
+              salt_100g: updatedNutriments.salt_100g,
+              proteins_100g: updatedNutriments.proteins_100g
+            },
+            rankColor: ev.rankColor,
+            rankText: ev.rankText,
+            rankPoints: ev.rankPoints,
+            raw: currentProduct
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+          manualSaveFeedback = "Valori aggiornati e salvati anche nell'Archivio!";
+        }
+      } catch (e) {}
+
       renderProduct(currentProduct);
     };
   }
 
-  if (showImmediateAlts) {
-    fetchInlineLiveAlternatives(p);
+  const resetBtn = $("resetManualNutrientsBtn");
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      if (!currentProduct) return;
+      if (currentProduct._origNutriments) {
+        currentProduct.nutriments = { ...currentProduct._origNutriments };
+      }
+      currentProduct._manualEdited = false;
+      manualSaveFeedback = "Ripristinati i valori originali del database.";
+      renderProduct(currentProduct);
+    };
   }
+}
+
+function renderSmartCoachPanels(p, ev, portion) {
+  const host = ensureSmartPanelsContainer();
+  if (!host) return;
+
+  let extraHtml = "";
+  try {
+    const advice = typeof buildPortionAndTherapyAdvice === "function"
+      ? buildPortionAndTherapyAdvice(p, ev, portion)
+      : null;
+
+    const tailoredPlan = typeof buildTailoredProductPlan === "function"
+      ? buildTailoredProductPlan(p, ev, portion)
+      : null;
+
+    const catKey = typeof detectProductCategoryKey === "function"
+      ? detectProductCategoryKey(p)
+      : "general";
+
+    const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
+      ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
+      : []).slice(0, 3);
+
+    const portionHtml = advice ? `
+      <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #2563eb">
+        <div class="traffic-heading">Porzione &amp; Zuccheri</div>
+        <p style="margin:6px 0">${advice.sugarSentence}</p>
+        <p style="margin:6px 0">${advice.portionSentence}</p>
+        <p class="hint" style="margin:6px 0 0">${esc(advice.therapyNote)}</p>
+      </div>` : "";
+
+    const flagsHtml = ev.redFlags.length ? `
+      <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #dc2626">
+        <div class="traffic-heading">Segnalazioni Ingredienti &amp; Valori (${ev.redFlags.length})</div>
+        ${ev.redFlags.map(f => `
+          <div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,0.08)">
+            <span class="badge ${f.level}" style="margin-bottom:4px"><span class="dot ${f.level}"></span> ${esc(f.title)}</span>
+            <p class="traffic-reason" style="margin:4px 0 0">${esc(f.detail)}</p>
+          </div>`).join("")}
+      </div>` : "";
+
+    const tailoredHtml = tailoredPlan ? `
+      <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
+        <div class="traffic-heading">Momento, Abbinamento &amp; Ricetta Rapida</div>
+        <p style="margin:6px 0"><b>Momento consigliato:</b> ${esc(tailoredPlan.bestTiming)}</p>
+        <div style="margin-top:8px">
+          <b>Abbinamento sul prodotto:</b>
+          <ul style="margin:4px 0 8px;padding-left:18px">
+            ${tailoredPlan.pairingSteps.map(step => `<li style="margin-bottom:4px">${esc(step)}</li>`).join("")}
+          </ul>
+        </div>
+        <div style="padding:8px;border-radius:8px;background:rgba(13,148,136,0.09)">
+          <b>${esc(tailoredPlan.recipe.title)}</b>
+          <div class="muted" style="margin-top:3px">${esc(tailoredPlan.recipe.steps)}</div>
+        </div>
+      </div>` : "";
+
+    const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
+    const immediateAltsHtml = showImmediateAlts ? `
+      <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
+        <div class="traffic-heading">Alternative nei Supermercati Italiani</div>
+        <div id="inlineCuratedAlts">
+          ${curatedAlts.map((alt, i) => `
+            <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(22,163,74,0.07)">
+              <b>${i + 1}. ${esc(alt.name)}</b>
+              <div class="muted" style="margin-top:2px">${esc(alt.benefit)}</div>
+            </div>`).join("")}
+        </div>
+        <div id="inlineLiveAlts" class="muted" style="font-size:0.88rem;margin-top:6px"></div>
+      </div>` : "";
+
+    extraHtml = portionHtml + flagsHtml + tailoredHtml + immediateAltsHtml;
+    if (showImmediateAlts) {
+      fetchInlineLiveAlternatives(p);
+    }
+  } catch (e) {
+    extraHtml = "";
+  }
+
+  host.innerHTML = renderManualNutrientsEditor(p) + extraHtml;
+  bindManualNutrientsEvents(p);
 }
 
 async function fetchInlineLiveAlternatives(p) {
@@ -956,565 +1030,6 @@ async function fetchInlineLiveAlternatives(p) {
     const r = await fetch(url);
     if (!r.ok) { box.textContent = ""; return; }
     const data = await r.json();
+    const baseScore = evaluateProduct(p, 100).rankPoints;
     const matches = (data.products || [])
-      .filter(x => x.code && x.code !== p.code)
-      .map(item => ({ item, ev: evaluateProduct(item, 100) }))
-      .filter(x => x.ev.rankColor === "green" || x.ev.rankPoints > evaluateProduct(p, 100).rankPoints)
-      .slice(0, 2);
-
-    if (!matches.length) {
-      box.textContent = "";
-      return;
-    }
-
-    box.innerHTML = `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,0.15)">
-      <b>Altri riscontri nel database Italia:</b>
-      ${matches.map(({ item, ev }) => `
-        <div style="margin-top:4px">
-          • <a href="#" data-altcode="${esc(item.code)}" style="font-weight:600">${esc(item.product_name_it || item.product_name)}</a>
-          (${esc(item.brands || "Marca n.d.")} · Merito ${ev.rankPoints}/100)
-        </div>`).join("")}
-    </div>`;
-
-    box.querySelectorAll("a[data-altcode]").forEach(a => {
-      a.onclick = e => {
-        e.preventDefault();
-        findProduct(a.dataset.altcode);
-      };
-    });
-  } catch (e) {
-    box.textContent = "";
-  }
-}
-
-function renderProduct(p) {
-  const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
-  const ev = evaluateProduct(p, portion);
-  updateUnitPriceNote();
-
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Prodotto";
-  if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
-  if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel].filter(Boolean).join(" · ");
-
-  const imgUrl = p.image_front_small_url || p.image_url;
-  if ($("prodImg")) {
-    if (imgUrl) {
-      $("prodImg").src = imgUrl;
-      $("prodImg").classList.remove("hidden");
-    } else {
-      $("prodImg").classList.add("hidden");
-    }
-  }
-
-  const badge = $("overallBadge");
-  if (badge) {
-    badge.className = `badge ${ev.rankColor}`;
-    badge.innerHTML = `<span class="dot ${ev.rankColor}"></span> ${ev.rankText}`;
-  }
-
-  if ($("trafficLights")) {
-    $("trafficLights").innerHTML = `
-      <div class="traffic-card">
-        <div class="traffic-heading"><span class="dot ${ev.diabetes.color}"></span> Diabete / Glicemia</div>
-        <p class="traffic-status">${ev.diabetes.label}</p>
-        <p class="traffic-reason">${esc(ev.diabetes.reason)}</p>
-      </div>
-      <div class="traffic-card">
-        <div class="traffic-heading"><span class="dot ${ev.liver.color}"></span> Fegato grasso</div>
-        <p class="traffic-status">${ev.liver.label}</p>
-        <p class="traffic-reason">${esc(ev.liver.reason)}</p>
-      </div>`;
-  }
-
-  renderSmartCoachPanels(p, ev, portion);
-
-  const rows = [
-    ["Carboidrati", ev.carbs, "g"],
-    ["di cui zuccheri", ev.sugars, "g"],
-    ["Fibre", ev.fiber, "g"],
-    ["Grassi saturi", ev.sat, "g"],
-    ["Sale", ev.salt, "g"],
-    ["Energia", ev.kcal, "kcal"]
-  ];
-  if ($("metrics")) {
-    $("metrics").innerHTML = rows.map(([label, v, u]) => `
-      <div class="metric">
-        <small>${label}</small>
-        <b>${fmt(per(v, portion), u)}</b>
-        <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
-      </div>`).join("");
-  }
-
-  if ($("scaleDetail")) $("scaleDetail").classList.add("hidden");
-  if ($("factorList")) {
-    $("factorList").innerHTML = ev.factors.map((f, idx) => `
-      <button type="button" class="item-btn" data-fidx="${idx}">
-        <span><b>${f.positive ? "Favorevole" : "Da valutare"}:</b> ${esc(f.name)}</span>
-        <span><b>${esc(f.valueText)}</b> ▸</span>
-      </button>`).join("");
-
-    $("factorList").querySelectorAll(".item-btn").forEach(btn => {
-      btn.onclick = () => {
-        const f = ev.factors[Number(btn.dataset.fidx)];
-        const box = $("scaleDetail");
-        if (!box) return;
-        box.classList.remove("hidden");
-        box.innerHTML = `
-          <b>${esc(f.name)}: ${esc(f.valueText)} (porzione ${portion} g/ml)</b>
-          <div class="scale-bar"><div class="scale-pin" style="left:${f.pct}%"></div></div>
-          <div class="scale-labels"><span>${esc(f.minLabel)}</span><span>${esc(f.midLabel)}</span><span>${esc(f.maxLabel)}</span></div>
-          <p class="hint" style="margin:8px 0 0">${esc(f.note)}</p>`;
-      };
-    });
-  }
-
-  if ($("additivesBox")) {
-    if (!ev.additives.length) {
-      $("additivesBox").innerHTML = `<p class="muted">Nessun additivo registrato nel database per questo prodotto.</p>`;
-    } else {
-      $("additivesBox").innerHTML = ev.additives.map(a => {
-        const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
-        return `<div class="additive-row">
-          <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
-          <span class="badge ${color}">${esc(a.label)}</span>
-        </div>`;
-      }).join("");
-    }
-  }
-
-  if ($("diabetes")) {
-    $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}).</p>`;
-  }
-
-  if ($("liver")) {
-    $("liver").innerHTML = `<p><b>Grassi saturi porzione:</b> ${fmt(ev.pSat)}. Valutazione calibrata su zuccheri, grassi saturi e qualità degli ingredienti.</p>`;
-  }
-
-  const missing = [ev.carbs, ev.sugars, ev.fiber, ev.sat].filter(x => x === null).length;
-  if ($("warning")) {
-    $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood);
-    $("warning").textContent = "Alcuni dati nutrizionali non sono completi su Open Food Facts: controlla l'etichetta sulla confezione o correggili qui sopra.";
-  }
-
-  const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile nel database.";
-  if ($("ingredients")) $("ingredients").textContent = ingText;
-
-  if ($("result")) {
-    $("result").classList.remove("hidden");
-    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-}
-
-// ARCHIVIO LOCALE
-function normalizeArchiveItems(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(item => item && typeof item === "object" && (item.code || item.raw?.code))
-    .map(item => {
-      const code = String(item.code || item.raw?.code || "").trim();
-      const store = String(item.store || "").trim();
-      return {
-        ...item,
-        code,
-        store,
-        id: item.id || makeEntryId(code, store)
-      };
-    });
-}
-
-function migrateArchiveIfNeeded() {
-  try {
-    const rawCurrent = localStorage.getItem(STORAGE_KEY);
-    const currentList = normalizeArchiveItems(rawCurrent ? JSON.parse(rawCurrent) : []);
-    const mergedById = new Map(currentList.map(item => [item.id, item]));
-    let changed = false;
-
-    for (const oldKey of LEGACY_STORAGE_KEYS) {
-      const raw = localStorage.getItem(oldKey);
-      if (!raw) continue;
-      const oldList = normalizeArchiveItems(JSON.parse(raw));
-      for (const item of oldList) {
-        if (!mergedById.has(item.id)) {
-          mergedById.set(item.id, item);
-          changed = true;
-        }
-      }
-    }
-
-    const finalList = Array.from(mergedById.values());
-    if (changed || rawCurrent === null) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(finalList));
-    }
-    return finalList;
-  } catch (e) {
-    return [];
-  }
-}
-
-function getArchive() {
-  return migrateArchiveIfNeeded();
-}
-
-function saveCurrentToArchive() {
-  if (!currentProduct) return;
-  const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
-  const packWeight = parseFloat($("packWeight")?.value) || null;
-  const price = parseFloat($("priceInput")?.value) || null;
-  const store = $("storeInput")?.value.trim() || "";
-
-  try {
-    if (store) localStorage.setItem(LAST_STORE_KEY, store);
-  } catch (e) {}
-
-  const entryId = makeEntryId(currentProduct.code, store);
-  currentEntryId = entryId;
-
-  const ev = evaluateProduct(currentProduct, portion);
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Altri prodotti";
-  const archive = getArchive().filter(x => x.id !== entryId);
-
-  const customNutriments = currentProduct._manualEdited ? {
-    carbohydrates_100g: currentProduct.nutriments?.carbohydrates_100g,
-    sugars_100g: currentProduct.nutriments?.sugars_100g,
-    fiber_100g: currentProduct.nutriments?.fiber_100g,
-    "saturated-fat_100g": currentProduct.nutriments?.["saturated-fat_100g"],
-    salt_100g: currentProduct.nutriments?.salt_100g
-  } : null;
-
-  archive.unshift({
-    id: entryId,
-    code: currentProduct.code,
-    name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
-    brand: currentProduct.brands || "",
-    genre,
-    img: currentProduct.image_front_small_url || currentProduct.image_url || "",
-    portion,
-    packWeight,
-    price,
-    store,
-    rankColor: ev.rankColor,
-    rankText: ev.rankText,
-    rankPoints: ev.rankPoints,
-    customNutriments,
-    raw: currentProduct
-  });
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-  } catch (e) {}
-  alert(store ? `Prodotto salvato in archivio per ${store}!` : "Prodotto salvato in archivio!");
-}
-
-function updateCompareButtons() {
-  const count = selectedIds.size;
-  if ($("compareBtn")) {
-    $("compareBtn").disabled = count < 2;
-    $("compareBtn").textContent = `Confronta selezionati (${count})`;
-  }
-  if ($("resetCompareBtn")) $("resetCompareBtn").classList.toggle("hidden", count === 0);
-}
-
-function renderArchive() {
-  ensureArchiveSortControls();
-  const rawList = getArchive();
-  const box = $("archiveList");
-  if (!box) return;
-  updateCompareButtons();
-
-  if (!rawList.length) {
-    $("compareBox")?.classList.add("hidden");
-    box.innerHTML = `<p class="muted">Nessun prodotto salvato. Scansiona un codice, inserisci eventualmente prezzo e supermercato, e premi "Salva in Archivio".</p>`;
-    return;
-  }
-
-  const enriched = rawList.map(item => {
-    const prod = item.raw ? {
-      ...item.raw,
-      nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-    } : {};
-    const ev = evaluateProduct(prod, item.portion || 100);
-    const genre = item.genre || (typeof detectProductGenre === "function" ? detectProductGenre(prod) : "Altri prodotti");
-    return { item, prod, ev, genre };
-  });
-
-  if (archiveSortMode === "merit") {
-    enriched.sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
-  } else {
-    enriched.sort((a, b) => {
-      const gCmp = a.genre.localeCompare(b.genre, "it");
-      if (gCmp !== 0) return gCmp;
-      return b.ev.rankPoints - a.ev.rankPoints;
-    });
-  }
-
-  const renderRow = ({ item, ev, genre }) => {
-    const checked = selectedIds.has(item.id) ? "checked" : "";
-    const priceInfo = item.price
-      ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
-      : "";
-    const storeInfo = item.store ? ` · <b>${esc(item.store)}</b>` : "";
-
-    return `
-      <div class="archive-item">
-        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
-        ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-        <div class="archive-body" data-id="${esc(item.id)}">
-          <b>${esc(item.name || "Prodotto")}</b>
-          <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · ${item.portion || 100} g/ml${esc(priceInfo)}</div>
-          <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-        </div>
-      </div>`;
-  };
-
-  if (archiveSortMode === "genre") {
-    const groups = new Map();
-    for (const entry of enriched) {
-      if (!groups.has(entry.genre)) groups.set(entry.genre, []);
-      groups.get(entry.genre).push(entry);
-    }
-    box.innerHTML = Array.from(groups.entries()).map(([genreName, entries]) => `
-      <div style="margin-bottom:14px">
-        <h4 style="margin:0 0 6px">${esc(genreName)} (${entries.length})</h4>
-        ${entries.map(renderRow).join("")}
-      </div>`).join("");
-  } else {
-    box.innerHTML = enriched.map(renderRow).join("");
-  }
-
-  box.querySelectorAll(".cmp-check").forEach(cb => {
-    cb.onchange = () => {
-      const id = cb.dataset.id;
-      if (cb.checked) selectedIds.add(id);
-      else selectedIds.delete(id);
-      updateCompareButtons();
-    };
-  });
-
-  box.querySelectorAll(".archive-body").forEach(el => {
-    el.onclick = () => {
-      const found = enriched.find(x => x.item.id === el.dataset.id);
-      if (!found) return;
-      const { item, prod } = found;
-      if (item.raw) {
-        currentProduct = prod;
-        currentProduct.code = item.code;
-        currentEntryId = item.id;
-        if ($("barcode")) $("barcode").value = item.code;
-        if ($("portion")) $("portion").value = item.portion || 100;
-        if ($("packWeight")) $("packWeight").value = item.packWeight || "";
-        if ($("priceInput")) $("priceInput").value = item.price || "";
-        if ($("storeInput")) $("storeInput").value = item.store || "";
-        switchTab("tabScan");
-        renderProduct(currentProduct);
-      } else if (item.code) {
-        findProduct(item.code, item);
-      }
-    };
-  });
-}
-
-// CONFRONTO SU 2 O PIÙ PRODOTTI (3, 4, 5...)
-function renderComparison() {
-  const archive = getArchive();
-  const items = archive
-    .filter(x => selectedIds.has(x.id))
-    .map(item => {
-      const prod = item.raw ? {
-        ...item.raw,
-        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-      } : {};
-      const ev = evaluateProduct(prod, item.portion || 100);
-      const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
-      return { item, ev, pricePerKg };
-    })
-    .sort((a, b) => {
-      if (b.ev.rankPoints !== a.ev.rankPoints) return b.ev.rankPoints - a.ev.rankPoints;
-      const pa = a.pricePerKg ?? a.item.price ?? 999999;
-      const pb = b.pricePerKg ?? b.item.price ?? 999999;
-      return pa - pb;
-    });
-
-  if (items.length < 2) return;
-
-  const box = $("compareBox");
-  if (!box) return;
-  box.classList.remove("hidden");
-
-  const best = items[0];
-  const bestReason = `Miglior punteggio di merito tra i ${items.length} prodotti selezionati: <b>${esc(best.item.name)}</b> (${best.ev.rankPoints}/100${best.item.store ? ` · ${esc(best.item.store)}` : ""}).`;
-
-  box.innerHTML = `
-    <h3 style="margin-top:0">Confronto diretto (${items.length} prodotti · ordinato per merito)</h3>
-    <p class="hint">${bestReason}</p>
-    <div class="compare-wrap">
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th>Parametro</th>
-            ${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><b>Punteggio merito</b></td>
-            ${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}"><span class="dot ${ev.rankColor}"></span> ${ev.rankPoints}/100</span></td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Diabete / Glicemia</b></td>
-            ${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.label)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Fegato grasso</b></td>
-            ${items.map(({ ev }) => `<td><span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.label)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Porzione valutata</b></td>
-            ${items.map(({ item }) => `<td>${item.portion || 100} g/ml</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Carboidrati / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Zuccheri / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Fibre / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Grassi saturi / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pSat)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Sale / porzione</b></td>
-            ${items.map(({ ev }) => `<td>${fmt(ev.pSalt)}</td>`).join("")}
-          </tr>
-          <tr>
-            <td><b>Prezzo e negozio</b></td>
-            ${items.map(({ item, pricePerKg }) => {
-              if (!item.price) return `<td><span class="muted">Non inserito</span></td>`;
-              return `<td><b>${fmtEuro(item.price)}</b>${pricePerKg ? `<br><small>${fmtEuro(pricePerKg)} / l-kg</small>` : ""}${item.store ? `<br><small>${esc(item.store)}</small>` : ""}</td>`;
-            }).join("")}
-          </tr>
-        </tbody>
-      </table>
-    </div>`;
-
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-
-// CLASSIFICA PER MERITO REALE (0-100)
-function renderRanking() {
-  const list = [...getArchive()]
-    .map(item => {
-      const prod = item.raw ? {
-        ...item.raw,
-        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-      } : {};
-      return { item, ev: evaluateProduct(prod, item.portion || 100) };
-    })
-    .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
-
-  const box = $("rankList");
-  if (!box) return;
-  if (!list.length) {
-    box.innerHTML = `<p class="muted">Salva almeno un prodotto in Archivio per vedere la classifica.</p>`;
-    return;
-  }
-  box.innerHTML = list.map(({ item, ev }, idx) => `
-    <div class="archive-item">
-      <b style="font-size:1.1rem;width:28px">#${idx + 1}</b>
-      ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-      <div class="archive-body" data-id="${esc(item.id)}">
-        <b>${esc(item.name)}</b>
-        <div class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}${item.price ? ` · ${fmtEuro(item.price)}` : ""}</div>
-        <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-      </div>
-    </div>`).join("");
-
-  box.querySelectorAll(".archive-body").forEach(el => {
-    el.onclick = () => {
-      const found = getArchive().find(x => x.id === el.dataset.id);
-      if (found) findProduct(found.code, found);
-    };
-  });
-}
-
-// ALTERNATIVE SUL MERCATO
-async function loadAlternatives() {
-  const box = $("altList");
-  if (!box) return;
-  if (!currentProduct) {
-    box.innerHTML = `<p class="muted">Nessun prodotto attivo. Scansiona o apri prima un prodotto dall'Archivio.</p>`;
-    return;
-  }
-
-  const catKey = typeof detectProductCategoryKey === "function"
-    ? detectProductCategoryKey(currentProduct)
-    : "general";
-  const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
-    ? (ITALIAN_SUPERMARKET_ALTERNATIVES[catKey] || ITALIAN_SUPERMARKET_ALTERNATIVES.general)
-    : []);
-
-  const curatedSection = curatedAlts.length ? `
-    <div style="margin-bottom:14px">
-      <h4 style="margin:0 0 6px">Alternative consigliate nei supermercati italiani</h4>
-      ${curatedAlts.map((alt, idx) => `
-        <div class="archive-item" style="flex-direction:column;align-items:flex-start">
-          <b>${idx + 1}. ${esc(alt.name)}</b>
-          <div class="muted">${esc(alt.benefit)}</div>
-        </div>`).join("")}
-    </div>` : "";
-
-  const cats = Array.isArray(currentProduct.categories_tags) ? currentProduct.categories_tags : [];
-  const mainCat = cats[cats.length - 1] || cats[0];
-  if (!mainCat) {
-    box.innerHTML = curatedSection;
-    return;
-  }
-
-  if ($("altIntro")) {
-    $("altIntro").textContent = `Alternative per "${currentProduct.product_name_it || currentProduct.product_name}":`;
-  }
-  box.innerHTML = curatedSection + `<p class="muted">Ricerca prodotti specifici su Open Food Facts Italia…</p>`;
-
-  try {
-    const url = `https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(mainCat)}&countries_tags=en:italy&page_size=12&fields=code,product_name,product_name_it,brands,quantity,image_front_small_url,nutriments,additives_tags,nova_group,ingredients_text_it,ingredients_text`;
-    const r = await fetch(url);
-    const data = await r.json();
-    const baseScore = evaluateProduct(currentProduct, 100).rankPoints;
-    const better = (data.products || [])
-      .filter(x => x.code && x.code !== currentProduct.code)
-      .map(p => ({ p, ev: evaluateProduct(p, 100) }))
-      .filter(x => x.ev.rankPoints > baseScore || x.ev.rankColor === "green")
-      .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints)
-      .slice(0, 6);
-
-    if (!better.length) {
-      box.innerHTML = curatedSection;
-      return;
-    }
-
-    const dbHtml = `
-      <h4 style="margin:10px 0 6px">Riscontri nel database italiano</h4>
-      ${better.map(({ p, ev }) => `
-        <div class="archive-item">
-          ${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
-          <div class="archive-body" data-code="${esc(p.code)}">
-            <b>${esc(p.product_name_it || p.product_name || "Prodotto alternativo")}</b>
-            <div class="muted">${esc(p.brands || "")} · Carboidrati ${fmt(ev.carbs)}/100g · Zuccheri ${fmt(ev.sugars)}/100g · Fibre ${fmt(ev.fiber)}/100g</div>
-            <span class="badge ${ev.rankColor}" style="margin-top:4px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
-          </div>
-        </div>`).join("")}`;
-
-    box.innerHTML = curatedSection + dbHtml;
-
-    box.querySelectorAll(".archive-body").forEach(el => {
-      el.onclick = () => findProduct(el.dataset.code);
-    });
-  } catch (e) {
-    box.innerHTML = curatedSection;
-  }
-}
+      .filter(x => x.code && x.code
