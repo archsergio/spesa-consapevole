@@ -106,6 +106,17 @@ const FRESH_PRODUCE_REFERENCE_100G = {
     proteins_100g: 2.5,
     salt_100g: 0.0
   },
+  castagne: {
+    match: /\b(castagn[ae]|marron[ie]|caldarrost[ae])\b/i,
+    "energy-kcal_100g": 180,
+    fat_100g: 1.5,
+    "saturated-fat_100g": 0.3,
+    carbohydrates_100g: 36.5,
+    sugars_100g: 6.5,
+    fiber_100g: 4.7,
+    proteins_100g: 2.9,
+    salt_100g: 0.0
+  },
   mele_granny: {
     match: /\b(granny\s*smith)\b/i,
     "energy-kcal_100g": 45,
@@ -1126,7 +1137,7 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = createManualProductDraft(code, activeStore);
     applyProduceReferenceIfMissing(currentProduct, true);
     currentEntryId = makeEntryId(code, activeStore);
-    manualSaveFeedback = "Scheda ortofrutta pronta: indica tipo/varietà (es. Funghi misti, Mele Red Delicious, Banane, Patate), quantità e supermercato.";
+    manualSaveFeedback = "Scheda ortofrutta pronta: indica tipo/varietà (es. Funghi misti, Castagne, Mele, Patate), quantità e supermercato.";
     if ($("portion")) $("portion").value = 100;
     if ($("packWeight")) $("packWeight").value = "";
     if ($("priceInput")) $("priceInput").value = "";
@@ -1183,7 +1194,13 @@ function evaluateProduct(p, portion) {
 
   let diabetes;
   if (isFreshProduce && !hasKnownAlcohol && highRiskAdd === 0) {
-    if (pSugars !== null && pSugars > 18) {
+    if (pCarbs !== null && pCarbs > 25) {
+      diabetes = {
+        color: "orange",
+        label: "Giallo · porzione ricca di amido/carboidrati",
+        reason: `${fmt(pCarbs)} carboidrati (di cui ${fmt(pSugars)} zuccheri) e ${fmt(pFiber)} fibre nella porzione da ${portion} g.`
+      };
+    } else if (pSugars !== null && pSugars > 18) {
       diabetes = {
         color: "orange",
         label: "Giallo · porzione abbondante di zuccheri naturali",
@@ -1409,7 +1426,7 @@ function renderManualNutrientsEditor(p) {
   const titleVal = p.product_name_it || p.product_name || "";
   const brandVal = p.brands || "";
 
-  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/varietà (es. Funghi misti, Mele Red Delicious, Banane, Patate), quantità e supermercato; i valori restano sempre modificabili.</div>`;
+  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/varietà (es. Funghi misti, Castagne, Mele, Patate), quantità e supermercato; i valori restano sempre modificabili.</div>`;
   if (p._manualEdited) {
     statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto.</div>`;
   } else if (p._estimatedFromTable) {
@@ -1425,7 +1442,7 @@ function renderManualNutrientsEditor(p) {
 
   const metaFields = `
     <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Funghi misti, Mele, Patate" style="width:100%"></label>
+      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Funghi misti, Castagne, Mele" style="width:100%"></label>
       <label style="font-size:0.82rem">Provenienza / Nota<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia / Stagionale" style="width:100%"></label>
     </div>`;
 
