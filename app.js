@@ -96,7 +96,7 @@ const PANTRY_ESSENTIALS = [
 
 const FRESH_PRODUCE_REFERENCE_100G = {
   funghi: {
-    match: /\b(fungh[oi]|champignon|pleurotus|porcin[oi]|chiodin[oi]|finferl[oi]|gallinacc[ei])\b/i,
+    match: /\b(fungh[oi]|champignon|pleurotus|porcin[oi]|chiodin[oi]|finferl[oi]|gallinacc[ei]|poker\s+di\s+fungh[oi])\b/i,
     "energy-kcal_100g": 22,
     fat_100g: 0.2,
     "saturated-fat_100g": 0.0,
@@ -319,18 +319,16 @@ const FRESH_PRODUCE_REFERENCE_100G = {
 
 function hasAnyNutrientValue(nutriments) {
   if (!nutriments || typeof nutriments !== "object") return false;
-  const keys = [
+  const coreKeys = [
     "energy-kcal_100g",
     "energy-kj_100g",
     "fat_100g",
-    "saturated-fat_100g",
     "carbohydrates_100g",
     "sugars_100g",
     "fiber_100g",
-    "proteins_100g",
-    "salt_100g"
+    "proteins_100g"
   ];
-  return keys.some(k => {
+  return coreKeys.some(k => {
     const v = nutriments[k];
     return v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v));
   });
@@ -1183,13 +1181,6 @@ function evaluateProduct(p, portion) {
   const pSalt = per(salt, portion);
   const pAdded = per(added, portion);
 
-  const noNutrientsEntered = pCarbs === null && pSugars === null && pSat === null && pKcal === null;
-  const isFruitOrProduceWithoutLabel =
-    (noNutrientsEntered || Boolean(p._estimatedFromTable)) &&
-    !hasKnownAlcohol &&
-    highRiskAdd === 0 &&
-    isFreshProduce;
-
   let diabetes;
   if (isFreshProduce && !hasKnownAlcohol && highRiskAdd === 0) {
     if (pSugars !== null && pSugars > 18) {
@@ -1382,7 +1373,6 @@ function evaluateProduct(p, portion) {
     ...baseEv,
     isDrink,
     isFreshProduce,
-    isFruitOrProduceWithoutLabel,
     rankColor, rankText, rankPoints,
     redFlags, factors
   };
@@ -1536,6 +1526,11 @@ function bindManualNutrientsEvents(p) {
         currentProduct._estimatedFromTable = false;
       }
 
+      if (!hasAnyNutrientValue(currentProduct.nutriments) && isSeasonalProduceItem(currentProduct)) {
+        applyProduceReferenceIfMissing(currentProduct, true);
+        currentProduct._manualEdited = false;
+      }
+
       manualSaveFeedback = "Scheda aggiornata! Premi 'Salva in Archivio' per conservarla.";
 
       try {
@@ -1582,7 +1577,10 @@ function bindManualNutrientsEvents(p) {
       }
       currentProduct._manualEdited = false;
       currentProduct._estimatedFromTable = false;
-      manualSaveFeedback = "Ripristinati i valori originali.";
+      if (!hasAnyNutrientValue(currentProduct.nutriments)) {
+        applyProduceReferenceIfMissing(currentProduct, true);
+      }
+      manualSaveFeedback = "Ripristinati i valori.";
       renderProduct(currentProduct);
     };
   }
