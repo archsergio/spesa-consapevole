@@ -44,9 +44,9 @@ function detectProductGenre(p) {
   const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
   const alcohol100 = Number(p?.nutriments?.alcohol_100g);
 
-  const isPreservedInVinegarOrOil = /\b(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni)\b/i.test(text);
+  const isPreservedInVinegarOrOil = /\b(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni|polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati)\b/i.test(text);
   const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
-  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio)/i.test(text);
+  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori)/i.test(text);
 
   // 12. Bevande
   if (
@@ -103,9 +103,9 @@ function detectProductGenre(p) {
     return "Frutta e Verdura";
   }
 
-  // 10. Conserve e Piatti pronti (melanzane con peperoni, carciofi tagliati, cetrioli, cipolline, olive, sughi, crêpes salate, piatti pronti)
+  // 10. Conserve e Piatti pronti (polpa di pomodoro, passata, pelati, melanzane con peperoni, carciofi tagliati, cetrioli, cipolline, olive, sughi, crêpes salate, piatti pronti)
   if (
-    /\b(passata|pelati|pomodori-pelati|polpa-di-pomodoro|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|pickles)\b/i.test(text)
+    /\b(polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|pickles)\b/i.test(text)
   ) {
     return "Conserve e Piatti pronti";
   }
