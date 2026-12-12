@@ -101,7 +101,6 @@ const PANTRY_ESSENTIALS = [
 ];
 
 const METABOLIC_RECIPES = [
-  // COLAZIONE (6)
   {
     id: "c_yogurt_avena_noci",
     title: "Yogurt greco bianco con fiocchi d'avena, noci e cannella",
@@ -162,8 +161,6 @@ const METABOLIC_RECIPES = [
     steps: "Condisci i fiocchi di latte con pomodorini, origano e un filo d'olio EVO; gusta con la fetta di segale.",
     metabolicNote: "Buon apporto proteico e ridotto carico glicemico."
   },
-
-  // PRANZO (6)
   {
     id: "p_pasta_integrale_ceci_rosmarino",
     title: "Pasta integrale con ceci in barattolo e rosmarino",
@@ -224,8 +221,6 @@ const METABOLIC_RECIPES = [
     steps: "Mangia prima qualche fettina di finocchio crudo, poi scalda i legumi con acqua o brodo leggero e alloro e completa con olio EVO a crudo.",
     metabolicNote: "Fibre abbondanti e indice glicemico contenuto."
   },
-
-  // CENA (6)
   {
     id: "s_merluzzo_pomodorini_olive",
     title: "Merluzzo o nasello in padella con pomodorini e capperi",
@@ -554,12 +549,22 @@ function getProducePresetByName(title) {
 
 function isSeasonalProduceItem(p) {
   if (!p) return false;
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
-  return genre === "Frutta e Verdura" || Boolean(p._manualDraft) || Boolean(p._estimatedFromTable);
+  if (p._manualEdited) return false;
+  if (p._estimatedFromTable) return true;
+  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase() : "";
+  if (/(yogurt|yaourt|kefir|milk|latte|cheese|formagg|ricotta|meat|carne|pollo|tacchino|fish|pesce|pasta|bread|pane|biscuit|cookie|snack|drink|bevanda|wine|vino|beer|birra|oil|olio|sauce|salsa|canned|conserv)/i.test(cats)) {
+    return false;
+  }
+  const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
+  if (/\b(yogurt|yaourt|kefir|latte|formaggio|ricotta|mozzarella|prosciutto|salame|tonno|sgombro|pasta|riso|pane|biscotti|snack|vino|birra)\b/i.test(title)) {
+    return false;
+  }
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(p) : "";
+  return genre === "Frutta e Verdura" || Boolean(p._manualDraft);
 }
 
 function applyProduceReferenceIfMissing(p, forceByTitle = false) {
-  if (!p) return p;
+  if (!p || p._manualEdited) return p;
   if (!isSeasonalProduceItem(p)) return p;
   if (!forceByTitle && hasAnyNutrientValue(p.nutriments)) return p;
 
@@ -609,17 +614,37 @@ function ensureAlcoholDefaultIfNeeded(p) {
 }
 
 function hydrateProductState(rawProd, savedMeta = null, code = "") {
+  const isManualEdited = Boolean(
+    (savedMeta && savedMeta._manualEdited) ||
+    (rawProd && rawProd._manualEdited) ||
+    (savedMeta && savedMeta.customNutriments)
+  );
+
   const mergedNut = {
     ...((rawProd && rawProd.nutriments) || {}),
     ...((savedMeta && savedMeta.customNutriments) || {})
   };
+
+  const resolvedTitle =
+    (savedMeta && savedMeta.name) ||
+    (rawProd && (rawProd.product_name_it || rawProd.product_name)) ||
+    "";
+
+  const resolvedBrand =
+    (savedMeta && "brand" in savedMeta && savedMeta.brand !== undefined && savedMeta.brand !== "")
+      ? savedMeta.brand
+      : ((rawProd && rawProd.brands) || "");
+
   const prod = {
     ...(rawProd || {}),
     code: String(code || (rawProd && rawProd.code) || (savedMeta && savedMeta.code) || "").trim(),
+    product_name_it: resolvedTitle || (rawProd && rawProd.product_name_it) || "",
+    product_name: resolvedTitle || (rawProd && rawProd.product_name) || "",
+    brands: resolvedBrand,
     _manualDraft: Boolean(rawProd && rawProd._manualDraft),
-    _manualEdited: Boolean(rawProd && rawProd._manualEdited),
-    _estimatedFromTable: Boolean(rawProd && rawProd._estimatedFromTable),
-    _estimatedPresetKey: rawProd && rawProd._estimatedPresetKey ? rawProd._estimatedPresetKey : null,
+    _manualEdited: isManualEdited,
+    _estimatedFromTable: isManualEdited ? false : Boolean(rawProd && rawProd._estimatedFromTable),
+    _estimatedPresetKey: isManualEdited ? null : ((rawProd && rawProd._estimatedPresetKey) || null),
     _customImg: (savedMeta && "customImg" in savedMeta) ? savedMeta.customImg : (rawProd && rawProd._customImg) || null,
     _photoRemoved: Boolean((savedMeta && savedMeta.photoRemoved) || (rawProd && rawProd._photoRemoved)),
     nutriments: mergedNut
@@ -1191,9 +1216,11 @@ function compressImageFileToDataUrl(file, maxSide = 480, quality = 0.75) {
 function persistCurrentPhotoState() {
   if (!currentProduct) return;
   try {
-    const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
+    const storeVal = $("storeInput")?.value.trim() || "";
+    const entryId = currentEntryId || makeEntryId(currentProduct.code, storeVal);
+    currentEntryId = entryId;
     const archive = getArchive();
-    const idx = archive.findIndex(x => x.id === entryId || x.code === currentProduct.code);
+    const idx = archive.findIndex(x => String(x.id) === String(entryId) || x.code === currentProduct.code);
     if (idx !== -1) {
       const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
       archive[idx] = {
@@ -1237,7 +1264,7 @@ function ensurePhotoControls() {
         const dataUrl = await compressImageFileToDataUrl(file);
         currentProduct._customImg = dataUrl;
         currentProduct._photoRemoved = false;
-        manualSaveFeedback = "Foto aggiornata! Se vuoi conservarla anche dopo, premi 'Salva in Archivio'.";
+        manualSaveFeedback = "Foto aggiornata e salvata in Archivio.";
         persistCurrentPhotoState();
         renderProduct(currentProduct);
       } catch (err) {
@@ -1249,7 +1276,7 @@ function ensurePhotoControls() {
       if (!currentProduct) return;
       currentProduct._customImg = null;
       currentProduct._photoRemoved = true;
-      manualSaveFeedback = "Foto rimossa. Puoi aggiungerne un'altra o premere 'Salva in Archivio'.";
+      manualSaveFeedback = "Foto rimossa e salvata in Archivio.";
       persistCurrentPhotoState();
       renderProduct(currentProduct);
     };
@@ -1333,11 +1360,11 @@ function updateUnitPriceNote() {
 function createManualProductDraft(code, activeStore) {
   return {
     code,
-    product_name: `Ortofrutta (${code})`,
-    product_name_it: `Ortofrutta (${code})`,
+    product_name: `Prodotto (${code})`,
+    product_name_it: `Prodotto (${code})`,
     brands: "",
     quantity: "",
-    categories_tags: ["en:fruits-and-vegetables"],
+    categories_tags: [],
     nutriments: {
       "energy-kcal_100g": null,
       fat_100g: null,
@@ -1355,7 +1382,21 @@ function createManualProductDraft(code, activeStore) {
   };
 }
 
-async function findProduct(code, savedMeta = null) {
+function openSavedArchiveEntry(item) {
+  const prod = hydrateProductState(item.raw, item, item.code);
+  currentProduct = prod;
+  currentEntryId = item.id;
+  manualSaveFeedback = "";
+  if ($("barcode")) $("barcode").value = item.code || "";
+  if ($("portion")) $("portion").value = item.portion || 100;
+  if ($("packWeight")) $("packWeight").value = item.packWeight || parseQuantityGrams(prod);
+  if ($("priceInput")) $("priceInput").value = item.price || "";
+  if ($("storeInput")) $("storeInput").value = item.store || "";
+  switchTab("tabScan");
+  renderProduct(currentProduct);
+}
+
+async function findProduct(code, savedMeta = null, forceRemote = false) {
   code = String(code).replace(/\s/g, "");
   if (!/^\d{6,14}$/.test(code)) {
     alert("Inserisci un codice numerico valido di 6-14 cifre.");
@@ -1365,7 +1406,12 @@ async function findProduct(code, savedMeta = null) {
   let lastStore = "";
   try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
   const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
-  const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
+  const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (!activeStore || (x.store || "") === activeStore)) || getArchive().find(x => x.code === code) || null;
+
+  if (matchingEntry && !forceRemote && matchingEntry._manualEdited) {
+    openSavedArchiveEntry(matchingEntry);
+    return;
+  }
 
   currentProduct = null;
   currentEntryId = null;
@@ -1414,7 +1460,7 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = hydrateProductState(createManualProductDraft(code, activeStore), null, code);
     applyProduceReferenceIfMissing(currentProduct, true);
     currentEntryId = makeEntryId(code, activeStore);
-    manualSaveFeedback = "Scheda pronta: indica tipo/varietà (es. Funghi misti, Castagne, Barbera), quantità e supermercato.";
+    manualSaveFeedback = "Prodotto non trovato online: compila nome, marca, valori e premi 'Salva in Archivio'.";
     if ($("portion")) $("portion").value = 100;
     if ($("packWeight")) $("packWeight").value = "";
     if ($("priceInput")) $("priceInput").value = "";
@@ -1447,7 +1493,7 @@ function evaluateProduct(p, portion) {
   const added = val(n, ["added-sugars_100g"]);
   const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Latticini, Formaggi e uova";
   const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0) || detectStrictAlcoholic(p, alcohol);
   const isFreshProduce = isSeasonalProduceItem(p);
 
@@ -1704,14 +1750,14 @@ function renderManualNutrientsEditor(p) {
   const titleVal = p.product_name_it || p.product_name || "";
   const brandVal = p.brands || "";
 
-  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/varietà (es. Funghi misti, Castagne, Barbera), quantità e supermercato; i valori restano sempre modificabili.</div>`;
+  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/nome, marca/provenienza, valori per 100 g e premi "Aggiorna scheda" o "Salva in Archivio".</div>`;
   if (p._manualEdited) {
-    statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto.</div>`;
+    statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Dati personalizzati salvati (non sovrascritti).</div>`;
   } else if (p._estimatedFromTable) {
     const presetLabel = p._estimatedPresetKey && p._estimatedPresetKey !== "generico_frutta"
       ? ` (${p._estimatedPresetKey})`
       : " (ortofrutta generica)";
-    statusNote = `<div style="margin-top:6px;font-size:0.84rem;font-weight:600;color:#2563eb">Stima media per 100 g di parte edibile${esc(presetLabel)} — adattata al tipo indicato e alla porzione.</div>`;
+    statusNote = `<div style="margin-top:6px;font-size:0.84rem;font-weight:600;color:#2563eb">Stima media per 100 g${esc(presetLabel)}.</div>`;
   }
 
   const feedbackHtml = manualSaveFeedback
@@ -1720,13 +1766,13 @@ function renderManualNutrientsEditor(p) {
 
   const metaFields = `
     <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Funghi misti, Castagne, Barbera" style="width:100%"></label>
-      <label style="font-size:0.82rem">Provenienza / Nota<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia / Cantina" style="width:100%"></label>
+      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Yogurt Zero al Caffè" style="width:100%"></label>
+      <label style="font-size:0.82rem">Marca / Provenienza<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Primia" style="width:100%"></label>
     </div>`;
 
   return `
     <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
-      <div class="traffic-heading">Tipo, Provenienza &amp; Valori Nutrizionali (per 100 g / 100 ml)</div>
+      <div class="traffic-heading">Tipo, Marca &amp; Valori Nutrizionali (per 100 g / 100 ml)</div>
       ${statusNote}
       ${metaFields}
       <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
@@ -1806,18 +1852,6 @@ function bindManualNutrientsEvents(p) {
 
       const newTitle = currentProduct.product_name_it || currentProduct.product_name || "";
       const titleChanged = newTitle !== prevTitle;
-      const prevPreset = getProducePresetByName(prevTitle).preset;
-
-      const stillMatchesPrevPreset = currentProduct._estimatedFromTable && [
-        [kcal, prevPreset["energy-kcal_100g"]],
-        [fat, prevPreset.fat_100g],
-        [sat, prevPreset["saturated-fat_100g"]],
-        [c, prevPreset.carbohydrates_100g],
-        [s, prevPreset.sugars_100g],
-        [f, prevPreset.fiber_100g],
-        [prot, prevPreset.proteins_100g],
-        [salt, prevPreset.salt_100g]
-      ].every(([v, pv]) => v === null || Math.abs(v - pv) < 0.05);
 
       const updatedNutriments = { ...(currentProduct.nutriments || {}) };
       const fieldsMap = [
@@ -1837,44 +1871,57 @@ function bindManualNutrientsEvents(p) {
 
       const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt, alc].some(x => x !== null);
       currentProduct.nutriments = updatedNutriments;
+      currentProduct._manualEdited = true;
+      currentProduct._estimatedFromTable = false;
 
-      if (titleChanged && isSeasonalProduceItem(currentProduct) && (!hasAnyNut || stillMatchesPrevPreset)) {
+      if (titleChanged && !hasAnyNut && isSeasonalProduceItem(currentProduct)) {
         applyProduceReferenceIfMissing(currentProduct, true);
         ensureAlcoholDefaultIfNeeded(currentProduct);
-        currentProduct._manualEdited = false;
-      } else if (hasAnyNut) {
-        currentProduct._manualEdited = true;
-        currentProduct._estimatedFromTable = false;
       }
-
-      if (!hasAnyNutrientValue(currentProduct.nutriments) && isSeasonalProduceItem(currentProduct)) {
-        applyProduceReferenceIfMissing(currentProduct, true);
-        currentProduct._manualEdited = false;
-      }
-
-      manualSaveFeedback = "Scheda aggiornata! Premi 'Salva in Archivio' per conservarla.";
 
       try {
-        const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
+        const storeVal = $("storeInput")?.value.trim() || "";
+        const entryId = currentEntryId || makeEntryId(currentProduct.code, storeVal);
+        currentEntryId = entryId;
         const archive = getArchive();
-        const idx = archive.findIndex(x => x.id === entryId);
+        const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
+        const packWeight = parseFloat($("packWeight")?.value) || null;
+        const price = parseFloat($("priceInput")?.value) || null;
+        const ev = evaluateProduct(currentProduct, portion);
+        const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Latticini, Formaggi e uova";
+
+        const updatedEntry = {
+          id: entryId,
+          code: currentProduct.code,
+          name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
+          brand: currentProduct.brands || "",
+          genre,
+          img: getEffectiveProductImage(currentProduct),
+          customImg: currentProduct._photoRemoved ? "" : (currentProduct._customImg || null),
+          photoRemoved: Boolean(currentProduct._photoRemoved),
+          portion,
+          packWeight,
+          price,
+          store: storeVal,
+          _manualEdited: true,
+          rankColor: ev.rankColor,
+          rankText: ev.rankText,
+          rankPoints: ev.rankPoints,
+          customNutriments: buildCustomNutrientsSnapshot(currentProduct),
+          raw: currentProduct
+        };
+
+        const idx = archive.findIndex(x => String(x.id) === String(entryId) || x.code === currentProduct.code);
         if (idx !== -1) {
-          const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || archive[idx].portion || 100));
-          const ev = evaluateProduct(currentProduct, portion);
-          archive[idx] = {
-            ...archive[idx],
-            name: currentProduct.product_name_it || currentProduct.product_name || archive[idx].name,
-            brand: currentProduct.brands ?? archive[idx].brand,
-            customNutriments: buildCustomNutrientsSnapshot(currentProduct),
-            rankColor: ev.rankColor,
-            rankText: ev.rankText,
-            rankPoints: ev.rankPoints,
-            raw: currentProduct
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-          manualSaveFeedback = "Modifiche salvate anche nell'Archivio!";
+          archive[idx] = { ...archive[idx], ...updatedEntry };
+        } else {
+          archive.unshift(updatedEntry);
         }
-      } catch (e) {}
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+        manualSaveFeedback = "Scheda aggiornata e salvata in Archivio!";
+      } catch (e) {
+        manualSaveFeedback = "Scheda aggiornata in memoria; premi 'Salva in Archivio'.";
+      }
 
       renderProduct(currentProduct);
     };
@@ -2034,7 +2081,7 @@ function renderProduct(p) {
   updateUnitPriceNote();
   ensurePhotoControls();
 
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Latticini, Formaggi e uova";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel, p.code ? `Cod. ${p.code}` : ""].filter(Boolean).join(" · ");
 
@@ -2157,7 +2204,6 @@ function renderProduct(p) {
   }
 }
 
-// ARCHIVIO LOCALE
 function normalizeArchiveItems(list) {
   if (!Array.isArray(list)) return [];
   return list
@@ -2211,20 +2257,51 @@ function getArchive() {
 function saveCurrentToArchive() {
   if (!currentProduct) return;
 
-  const prevTitle = currentProduct.product_name_it || currentProduct.product_name || "";
   if ($("edTitle")) {
     const t = $("edTitle").value.trim();
     if (t) {
       currentProduct.product_name_it = t;
       currentProduct.product_name = t;
-      if (t !== prevTitle && isSeasonalProduceItem(currentProduct) && !currentProduct._manualEdited) {
-        applyProduceReferenceIfMissing(currentProduct, true);
-        ensureAlcoholDefaultIfNeeded(currentProduct);
-      }
     }
   }
   if ($("edBrand")) {
     currentProduct.brands = $("edBrand").value.trim();
+  }
+
+  const parseOpt = id => {
+    const el = $(id);
+    if (!el) return undefined;
+    const raw = el.value;
+    if (raw === undefined || String(raw).trim() === "") return null;
+    const num = Number(String(raw).replace(",", "."));
+    return Number.isFinite(num) ? num : null;
+  };
+
+  const edKcal = parseOpt("edKcal");
+  const edFat = parseOpt("edFat");
+  const edSat = parseOpt("edSat");
+  const edCarbs = parseOpt("edCarbs");
+  const edSugars = parseOpt("edSugars");
+  const edFiber = parseOpt("edFiber");
+  const edProtein = parseOpt("edProtein");
+  const edSalt = parseOpt("edSalt");
+  const edAlcohol = parseOpt("edAlcohol");
+
+  if (edKcal !== undefined) {
+    currentProduct._manualEdited = true;
+    currentProduct._estimatedFromTable = false;
+    currentProduct.nutriments = {
+      ...(currentProduct.nutriments || {}),
+      "energy-kcal_100g": edKcal,
+      fat_100g: edFat ?? null,
+      "saturated-fat_100g": edSat ?? null,
+      carbohydrates_100g: edCarbs ?? null,
+      sugars_100g: edSugars ?? null,
+      fiber_100g: edFiber ?? null,
+      proteins_100g: edProtein ?? null,
+      salt_100g: edSalt ?? null,
+      alcohol_100g: edAlcohol ?? null
+    };
   }
 
   const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
@@ -2240,8 +2317,8 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Frutta e Verdura";
-  const archive = getArchive().filter(x => x.id !== entryId);
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Latticini, Formaggi e uova";
+  const archive = getArchive().filter(x => String(x.id) !== String(entryId));
 
   const customNutriments = buildCustomNutrientsSnapshot(currentProduct);
   const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
@@ -2260,6 +2337,7 @@ function saveCurrentToArchive() {
     packWeight,
     price,
     store,
+    _manualEdited: Boolean(currentProduct._manualEdited || customNutriments),
     rankColor: ev.rankColor,
     rankText: ev.rankText,
     rankPoints: ev.rankPoints,
@@ -2270,6 +2348,7 @@ function saveCurrentToArchive() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
   } catch (e) {}
+  manualSaveFeedback = store ? `Salvato in archivio per ${store}!` : "Salvato in archivio!";
   renderProduct(currentProduct);
   alert(store ? `Prodotto salvato in archivio per ${store}!` : "Prodotto salvato in archivio!");
 }
@@ -2306,11 +2385,11 @@ function renderArchive() {
     const genre = typeof detectProductGenre === "function"
       ? detectProductGenre({
           ...prod,
-          product_name_it: prod.product_name_it || item.name,
-          product_name: prod.product_name || item.name,
-          brands: prod.brands || item.brand
+          product_name_it: item.name || prod.product_name_it,
+          product_name: item.name || prod.product_name,
+          brands: item.brand || prod.brands
         })
-      : (item.genre || "Frutta e Verdura");
+      : (item.genre || "Latticini, Formaggi e uova");
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
     return { item, prod, ev, genre, displayImg };
   });
@@ -2388,21 +2467,8 @@ function renderArchive() {
     el.onclick = () => {
       const found = enriched.find(x => String(x.item.id) === String(el.dataset.id));
       if (!found) return;
-      const { item, prod } = found;
-      manualSaveFeedback = "";
-      if (item.raw) {
-        currentProduct = prod;
-        currentEntryId = item.id;
-        if ($("barcode")) $("barcode").value = item.code;
-        if ($("portion")) $("portion").value = item.portion || 100;
-        if ($("packWeight")) $("packWeight").value = item.packWeight || "";
-        if ($("priceInput")) $("priceInput").value = item.price || "";
-        if ($("storeInput")) $("storeInput").value = item.store || "";
-        switchTab("tabScan");
-        renderProduct(currentProduct);
-      } else if (item.code) {
-        findProduct(item.code, item);
-      }
+      const { item } = found;
+      openSavedArchiveEntry(item);
     };
   });
 }
@@ -2540,7 +2606,7 @@ function renderRanking() {
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
       const found = getArchive().find(x => String(x.id) === String(el.dataset.id));
-      if (found) findProduct(found.code, found);
+      if (found) openSavedArchiveEntry(found);
     };
   });
 }
