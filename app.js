@@ -179,6 +179,31 @@ function ensurePantryTabAndView() {
   });
 }
 
+function deleteArchiveItemsByIds(idsToDelete) {
+  const idSet = new Set(Array.from(idsToDelete).map(String));
+  if (!idSet.size) return;
+
+  const nextArchive = getArchive().filter(x => !idSet.has(String(x.id)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextArchive));
+    LEGACY_STORAGE_KEYS.forEach(k => {
+      try {
+        const rawOld = localStorage.getItem(k);
+        if (rawOld) {
+          const filteredOld = normalizeArchiveItems(JSON.parse(rawOld)).filter(x => !idSet.has(String(x.id)));
+          localStorage.setItem(k, JSON.stringify(filteredOld));
+        }
+      } catch (e) {}
+    });
+  } catch (e) {}
+
+  idSet.forEach(id => selectedIds.delete(id));
+  if (selectedIds.size < 2) {
+    $("compareBox")?.classList.add("hidden");
+  }
+  renderArchive();
+}
+
 function ensureArchiveActionButtons() {
   const archiveList = $("archiveList");
   if (!archiveList) return;
@@ -205,13 +230,7 @@ function ensureArchiveActionButtons() {
       if (!confirm(`Vuoi eliminare ${count} ${count === 1 ? "prodotto selezionato" : "prodotti selezionati"} dall'archivio?`)) {
         return;
       }
-      const nextArchive = getArchive().filter(x => !selectedIds.has(x.id));
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextArchive));
-      } catch (e) {}
-      selectedIds.clear();
-      $("compareBox")?.classList.add("hidden");
-      renderArchive();
+      deleteArchiveItemsByIds(selectedIds);
     };
   }
 
@@ -531,9 +550,10 @@ function safeClassifyAdditive(tag) {
   return { code: clean, name: "Additivo", risk: "limited", label: "Da valutare" };
 }
 
-function makeEntryId(code, store) {
+function makeEntryId(code, store, fallbackIdx = 0) {
+  const cleanCode = String(code || "").trim() || `item_${fallbackIdx}`;
   const cleanStore = String(store || "").trim().toLowerCase().replace(/\s+/g, " ");
-  return cleanStore ? `${code}__${cleanStore}` : code;
+  return cleanStore ? `${cleanCode}__${cleanStore}` : cleanCode;
 }
 
 function parseQuantityGrams(p) {
@@ -570,7 +590,7 @@ function detectStrictAlcoholic(p, alcohol) {
   const title = `${p?.product_name_it || ""} ${p?.product_name || ""}`;
   const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
 
-  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|the-verde|green-tea|acqua|water)/i.test(hay)) {
+  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|the-verde|green-tea|acqua|water|in-aceto|cipolline|cetrioli)/i.test(hay)) {
     return false;
   }
   return /\b(alcoholic-beverages|wines|vino|barbera|nebbiolo|chianti|prosecco|spumante|birra|beer|whisky|rum|gin|vodka|grappa|amaro|liquore)\b/i.test(hay);
@@ -1249,15 +1269,16 @@ function renderProduct(p) {
 function normalizeArchiveItems(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter(item => item && typeof item === "object" && (item.code || item.raw?.code))
-    .map(item => {
+    .filter(item => item && typeof item === "object")
+    .map((item, idx) => {
       const code = String(item.code || item.raw?.code || "").trim();
       const store = String(item.store || "").trim();
+      const existingId = String(item.id || "").trim();
       return {
         ...item,
         code,
         store,
-        id: item.id || makeEntryId(code, store)
+        id: existingId || makeEntryId(code, store, idx)
       };
     });
 }
@@ -1406,7 +1427,7 @@ function renderArchive() {
   }
 
   const renderRow = ({ item, ev, genre }) => {
-    const checked = selectedIds.has(item.id) ? "checked" : "";
+    const checked = selectedIds.has(String(item.id)) ? "checked" : "";
     const priceInfo = item.price
       ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
       : "";
@@ -1421,6 +1442,7 @@ function renderArchive() {
           <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · ${item.portion || 100} g/ml${esc(priceInfo)}</div>
           <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
         </div>
+        <button type="button" class="btn secondary del-single-btn" data-id="${esc(item.id)}" style="padding:5px 8px;font-size:0.8rem;flex-shrink:0" title="Elimina prodotto">Elimina</button>
       </div>`;
   };
 
@@ -1441,16 +1463,28 @@ function renderArchive() {
 
   box.querySelectorAll(".cmp-check").forEach(cb => {
     cb.onchange = () => {
-      const id = cb.dataset.id;
+      const id = String(cb.dataset.id);
       if (cb.checked) selectedIds.add(id);
       else selectedIds.delete(id);
       updateCompareButtons();
     };
   });
 
+  box.querySelectorAll(".del-single-btn").forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const id = String(btn.dataset.id);
+      const target = enriched.find(x => String(x.item.id) === id);
+      const label = target?.item?.name || "questo prodotto";
+      if (confirm(`Vuoi eliminare "${label}" dall'archivio?`)) {
+        deleteArchiveItemsByIds([id]);
+      }
+    };
+  });
+
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
-      const found = enriched.find(x => x.item.id === el.dataset.id);
+      const found = enriched.find(x => String(x.item.id) === String(el.dataset.id));
       if (!found) return;
       const { item, prod } = found;
       manualSaveFeedback = "";
@@ -1475,7 +1509,7 @@ function renderArchive() {
 function renderComparison() {
   const archive = getArchive();
   const items = archive
-    .filter(x => selectedIds.has(x.id))
+    .filter(x => selectedIds.has(String(x.id)))
     .map(item => {
       const prod = item.raw ? {
         ...item.raw,
@@ -1605,7 +1639,7 @@ function renderRanking() {
 
   box.querySelectorAll(".archive-body").forEach(el => {
     el.onclick = () => {
-      const found = getArchive().find(x => x.id === el.dataset.id);
+      const found = getArchive().find(x => String(x.id) === String(el.dataset.id));
       if (found) findProduct(found.code, found);
     };
   });
