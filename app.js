@@ -95,75 +95,190 @@ const PANTRY_ESSENTIALS = [
 ];
 
 const METABOLIC_RECIPES = [
+  // COLAZIONE (6)
   {
-    id: "r_sgombro_finocchi",
-    title: "Insalata tiepida di sgombro, finocchi e ceci",
-    slot: "meal",
+    id: "c_yogurt_avena_noci",
+    title: "Yogurt greco bianco con fiocchi d'avena, noci e cannella",
+    meal: "colazione",
+    minutes: 5,
+    tags: ["yogurt", "avena", "noci", "cannella"],
+    ingredients: "150 g di yogurt greco bianco 0% o 2% senza zuccheri, 30 g di fiocchi d'avena integrali, 2 gherigli di noce, cannella in polvere.",
+    steps: "Mescola lo yogurt con i fiocchi d'avena e la cannella, poi aggiungi le noci spezzettate.",
+    metabolicNote: "Proteine e fibre solubili aiutano a mantenere stabile la glicemia del mattino."
+  },
+  {
+    id: "c_pane_integrale_uovo",
+    title: "Fetta di pane integrale o di segale con uovo sodo o alla coque",
+    meal: "colazione",
     minutes: 8,
-    tags: ["sgombro", "tonno", "pesce", "finocchi", "ceci", "legumi", "insalata"],
-    ingredients: "1 scatoletta di sgombro al naturale o in olio EVO scolato, 100 g di ceci già cotti sciacquati, 1 finocchio a fettine sottili, rucola, succo di limone, 1 cucchiaino di olio EVO a crudo.",
-    steps: "Inizia con qualche fettina di finocchio crudo; unisci sgombro, ceci e rucola, condisci con limone e olio EVO a crudo. Piatto completo ad alto potere saziante e basso impatto glicemico.",
-    metabolicNote: "Omega-3 del pesce e fibre di finocchi e ceci proteggono il fegato e riducono la risposta glicemica."
+    tags: ["pane", "segale", "uova"],
+    ingredients: "1 fetta di pane integrale o di segale tostato, 1 uovo, pepe nero o erbe aromatiche.",
+    steps: "Cuoci l'uovo in acqua bollente per 6–8 minuti e accompagnalo con la fetta di pane tostato.",
+    metabolicNote: "Colazione salata bilanciata, senza zuccheri semplici."
   },
   {
-    id: "r_uova_spinaci_segale",
-    title: "Uova strapazzate con spinaci e 1 fetta di segale",
-    slot: "meal",
+    id: "c_kefir_semi_mela",
+    title: "Kefir bianco naturale con semi di lino e mezza mela con buccia",
+    meal: "colazione",
+    minutes: 5,
+    tags: ["kefir", "semi", "mela", "frutta"],
+    ingredients: "150–200 ml di kefir bianco al naturale, 1 cucchiaino di semi di lino macinati o chia, 60–80 g di mela a cubetti con la buccia.",
+    steps: "Versa il kefir in una ciotola, unisci i cubetti di mela e i semi.",
+    metabolicNote: "Porzione contenuta di frutta con buccia e fermenti lattici leggeri per il fegato."
+  },
+  {
+    id: "c_ricotta_cacao_mandorle",
+    title: "Crema di ricotta vaccina con cacao amaro e mandorle",
+    meal: "colazione",
+    minutes: 5,
+    tags: ["ricotta", "cacao", "mandorle"],
+    ingredients: "100 g di ricotta vaccina ben sgocciolata, 1 cucchiaino di cacao amaro, 5–6 mandorle tritate.",
+    steps: "Lavora la ricotta a crema con il cacao amaro e completa con le mandorle.",
+    metabolicNote: "Alternativa cremosa e saziante senza zuccheri aggiunti."
+  },
+  {
+    id: "c_porridge_avena_acqua_latte",
+    title: "Porridge veloce d'avena con cannella e 1 quadretto di fondente 85%",
+    meal: "colazione",
     minutes: 7,
-    tags: ["uova", "spinaci", "verdure", "segale", "pane", "colazione", "cena"],
-    ingredients: "2 uova, una manciata di spinacino fresco o surgelato, 1 fetta sottile di pane di segale integrale, 1 cucchiaino di olio EVO, pepe o curcuma.",
-    steps: "Appassisci gli spinaci in padella antiaderente con un filo d'olio, aggiungi le uova sbattute e strapazzale dolcemente senza farle seccare. Accompagna con una sola fetta di segale tostata.",
-    metabolicNote: "Proteine e grassi equilibrati rallentano l'assorbimento dell'amido del pane."
+    tags: ["avena", "cannella", "cioccolato", "fondente"],
+    ingredients: "35 g di fiocchi d'avena integrali, 120 ml di acqua o bevanda/latte parzialmente scremato senza zuccheri, cannella, 10 g di cioccolato fondente 85%.",
+    steps: "Sobbolli i fiocchi d'avena con il liquido e la cannella per 4–5 minuti fino a cremosità; unisci il fondente tritato fuori dal fuoco.",
+    metabolicNote: "Beta-glucani utili per colesterolo e controllo glicemico, con pochissimo zucchero."
   },
   {
-    id: "r_pasta_legumi_broccoli",
-    title: "Pasta di legumi o integrale con cimette di broccoli e olio EVO",
-    slot: "meal",
+    id: "c_fiocchi_latte_pomodorini_origano",
+    title: "Fiocchi di latte con pomodorini, origano e 1 fetta di segale",
+    meal: "colazione",
+    minutes: 5,
+    tags: ["fiocchi", "pomodori", "origano", "segale", "pane"],
+    ingredients: "100–120 g di fiocchi di latte magri, 5–6 pomodorini tagliati, origano secco, 1 cucchiaino di olio EVO, 1 fetta di segale.",
+    steps: "Condisci i fiocchi di latte con pomodorini, origano e un filo d'olio EVO; gusta con la fetta di segale.",
+    metabolicNote: "Buon apporto proteico e ridotto carico glicemico."
+  },
+
+  // PRANZO (6)
+  {
+    id: "p_pasta_integrale_ceci_rosmarino",
+    title: "Pasta integrale con ceci in barattolo e rosmarino",
+    meal: "pranzo",
     minutes: 12,
-    tags: ["pasta", "legumi", "broccoli", "verdure", "integrale", "riso"],
-    ingredients: "60–70 g di pasta 100% integrale o di lenticchie rosse/ceci, 150 g di cimette di broccoli (anche surgelate), aglio, peperoncino, 1 cucchiaio raso di olio EVO a crudo.",
-    steps: "Cuoci i broccoli con la pasta negli ultimi minuti (oppure mangia una porzione di verdura prima). Scola al dente e condisci a crudo con olio EVO e una spolverata di parmigiano o lievito alimentare.",
-    metabolicNote: "Porzione misurata di carboidrati complessi unita a fibre e proteine vegetali."
+    tags: ["pasta", "ceci", "legumi", "integrale"],
+    ingredients: "60 g di pasta 100% integrale, 100 g di ceci cotti sciacquati e risciacquati, rosmarino, 1 cucchiaio raso di olio EVO.",
+    steps: "Cuoci la pasta al dente, saltala brevemente con i ceci e il rosmarino e condisci a crudo con olio EVO.",
+    metabolicNote: "L'abbinamento cereale integrale + legumi modera l'impatto glicemico del piatto."
   },
   {
-    id: "r_merluzzo_zucchine_limone",
-    title: "Filetto di merluzzo o nasello in padella con zucchine",
-    slot: "meal",
+    id: "p_riso_basmati_sgombro_zucchine",
+    title: "Riso Basmati o Venere con sgombro e zucchine",
+    meal: "pranzo",
+    minutes: 14,
+    tags: ["riso", "sgombro", "tonno", "pesce", "zucchine"],
+    ingredients: "60 g di riso Basmati integrale o Venere, 1 scatoletta di sgombro al naturale o in olio EVO scolato, 150 g di zucchine, succo di limone, olio EVO.",
+    steps: "Lessa il riso; nel frattempo rosola le zucchine in padella con poco olio, unisci lo sgombro sminuzzato e il riso scolato con una spruzzata di limone.",
+    metabolicNote: "Omega-3 del pesce azzurro e porzione calibrata di riso."
+  },
+  {
+    id: "p_insalata_tonno_fagioli_cipolla",
+    title: "Insalatona di tonno al naturale, fagiolini o cannellini e lattuga",
+    meal: "pranzo",
+    minutes: 8,
+    tags: ["tonno", "fagioli", "legumi", "insalata", "verdure"],
+    ingredients: "1 scatoletta di tonno al naturale (o sgombro), 100 g di fagioli cannellini sciacquati o 150 g di fagiolini lessati, insalata verde, aceto di mele o limone, 1 cucchiaio di olio EVO.",
+    steps: "Riunisci in una ciotola l'insalata, i legumi e il tonno sgocciolato; condisci con olio EVO e limone o aceto di mele.",
+    metabolicNote: "Pasto fresco, saziante e favorevole sia per la glicemia sia per il fegato."
+  },
+  {
+    id: "p_pasta_lenticchie_broccoli",
+    title: "Pasta di lenticchie rosse o integrale con broccoli",
+    meal: "pranzo",
+    minutes: 11,
+    tags: ["pasta", "lenticchie", "legumi", "broccoli", "verdure"],
+    ingredients: "65–70 g di pasta di lenticchie rosse (o pasta integrale), 150 g di cimette di broccoli, aglio, peperoncino, 1 cucchiaio raso di olio EVO.",
+    steps: "Cuoci i broccoli e la pasta, scolali e condisci con olio EVO a crudo e aglio/peperoncino.",
+    metabolicNote: "Ricco di fibre e proteine vegetali, utile per contenere i picchi glicemici."
+  },
+  {
+    id: "p_petto_pollo_peperoni_carote",
+    title: "Bocconcini di pollo o tacchino con carote e insalata mista",
+    meal: "pranzo",
+    minutes: 14,
+    tags: ["pollo", "tacchino", "carote", "verdure", "insalata"],
+    ingredients: "150 g di petto di pollo o tacchino a cubetti, 150 g di carote o verdure miste, 1 cucchiaio di olio EVO, erbe aromatiche, 1 fetta di pane integrale.",
+    steps: "Rosola i bocconcini di carne con erbe aromatiche e un filo d'olio; accompagna con le verdure e una piccola porzione di pane integrale.",
+    metabolicNote: "Proteine magre e verdure per un pranzo equilibrato senza appesantire il fegato."
+  },
+  {
+    id: "p_zuppa_legumi_finocchi",
+    title: "Zuppetta veloce di legumi misti con finocchi crudi a parte",
+    meal: "pranzo",
+    minutes: 10,
+    tags: ["legumi", "ceci", "fagioli", "lenticchie", "finocchi"],
+    ingredients: "150 g di legumi cotti pronti sciacquati, brodo vegetale leggero o acqua, alloro, 1 cucchiaio di olio EVO a crudo, 1 finocchio crudo a fettine.",
+    steps: "Mangia prima qualche fettina di finocchio crudo, poi scalda i legumi con brodo leggero e alloro e completa con olio EVO a crudo.",
+    metabolicNote: "Fibre abbondanti e indice glicemico contenuto."
+  },
+
+  // CENA (6)
+  {
+    id: "s_merluzzo_pomodorini_olive",
+    title: "Merluzzo o nasello in padella con pomodorini e capperi",
+    meal: "cena",
     minutes: 12,
-    tags: ["merluzzo", "nasello", "salmone", "pesce", "zucchine", "verdure"],
-    ingredients: "150–180 g di filetto di merluzzo o nasello (fresco o surgelato scongelato), 150 g di zucchine a rondelle, origano, limone, 1 cucchiaio di olio EVO.",
-    steps: "Rosola brevemente le zucchine con un filo d'olio e origano, aggiungi i filetti di pesce e cuoci coperto a fuoco dolce per 6–8 minuti. Completa con succo di limone a fine cottura.",
-    metabolicNote: "Proteina magra e leggera per il fegato, senza salse elaborate o grassi saturi in eccesso."
+    tags: ["merluzzo", "nasello", "pesce", "pomodori", "capperi"],
+    ingredients: "160–180 g di filetti di merluzzo o nasello, 150 g di pomodorini, 1 cucchiaino di capperi dissalati, origano, 1 cucchiaio di olio EVO.",
+    steps: "Cuoci i pomodorini con origano e capperi per 5 minuti, aggiungi i filetti di pesce e prosegui coperto a fuoco dolce per altri 6–7 minuti; chiudi con olio EVO a crudo.",
+    metabolicNote: "Cena leggera, proteica e a basso carico di carboidrati, ideale per la sera."
   },
   {
-    id: "r_bresaola_rucola_grana",
-    title: "Bresaola o fesa di tacchino con rucola, limone e scaglie",
-    slot: "meal",
-    minutes: 5,
-    tags: ["bresaola", "tacchino", "pollo", "rucola", "verdure", "cena"],
-    ingredients: "60–70 g di bresaola della Valtellina o fesa di tacchino arrosto, abbondante rucola, 1 cucchiaino di olio EVO, succo di limone, 15 g di grana/parmigiano a scaglie.",
-    steps: "Disponi la rucola sul piatto, adagia le fette di bresaola o tacchino, aggiungi limone, un filo d'olio EVO e poche scaglie di formaggio.",
-    metabolicNote: "Pronto in 5 minuti, pochissimi grassi saturi e ottima tenuta glicemica."
+    id: "s_frittata_zucchine_spinaci",
+    title: "Frittata al forno o in padella antiaderente con zucchine o spinaci",
+    meal: "cena",
+    minutes: 12,
+    tags: ["uova", "zucchine", "spinaci", "verdure"],
+    ingredients: "2 uova, 150 g di zucchine a dadini o spinaci già cotti, prezzemolo, 1 cucchiaio di olio EVO, insalata verde di contorno.",
+    steps: "Cuoci brevemente le verdure in padella, versa le uova sbattute e lascia rapprendere a fuoco dolce con coperchio.",
+    metabolicNote: "Buona sazietà serale con impatto glicemico molto contenuto."
   },
   {
-    id: "r_yogurt_avena_cannella",
-    title: "Yogurt greco bianco con fiocchi d'avena, cannella e noci",
-    slot: "snack",
-    minutes: 5,
-    tags: ["yogurt", "kefir", "avena", "noci", "mandorle", "semi", "colazione", "spuntino"],
-    ingredients: "150 g di yogurt greco bianco 0% o 2% (o kefir), 2–3 cucchiai di fiocchi d'avena integrali, 2–3 noci o 6 mandorle tritate, 1 cucchiaino di semi di chia/lino, cannella.",
-    steps: "Mescola yogurt, fiocchi d'avena e cannella; completa con noci o mandorle e semi. Se vuoi frutta fresca, aggiungi solo 50–80 g di frutti di bosco o mela a cubetti con la buccia.",
-    metabolicNote: "Beta-glucani dell'avena, proteine dello yogurt e grassi delle noci riducono il picco glicemico."
+    id: "s_salmone_broccoli_limone",
+    title: "Trancio di salmone al naturale con broccoli e limone",
+    meal: "cena",
+    minutes: 12,
+    tags: ["salmone", "pesce", "broccoli", "verdure"],
+    ingredients: "140–150 g di salmone, 200 g di broccoli lessati o al vapore, succo di limone, 1 cucchiaino di olio EVO.",
+    steps: "Cuoci il salmone in padella o al forno senza condimenti pesanti, servilo con i broccoli e condisci con limone e un filo d'olio.",
+    metabolicNote: "Grassi insaturi Omega-3 utili per il fegato, senza eccesso di carboidrati a cena."
   },
   {
-    id: "r_ricotta_cacao_fondente",
-    title: "Crema veloce di ricotta vaccina con cacao amaro e 1 quadretto 85%",
-    slot: "snack",
-    minutes: 5,
-    tags: ["ricotta", "fiocchi", "cioccolato", "fondente", "cacao", "spuntino"],
-    ingredients: "100–120 g di ricotta vaccina fresca ben sgocciolata, 1 cucchiaino di cacao amaro o cannella, 10 g di cioccolato fondente 85%–90% tritato al coltello.",
-    steps: "Lavora la ricotta con una forchetta fino a renderla cremosa, profuma con cannella o cacao amaro e unisci il cioccolato fondente tritato.",
-    metabolicNote: "SODDISFA la voglia di dolce senza zucchero aggiunto e con un carico glicemico molto contenuto."
+    id: "s_bresaola_finocchi_grana",
+    title: "Bresaola con finocchi a fettine, limone e scaglie di grana",
+    meal: "cena",
+    minutes: 6,
+    tags: ["bresaola", "finocchi", "verdure"],
+    ingredients: "60–70 g di bresaola, 1–2 finocchi affettati sottili, 1 cucchiaio di olio EVO, succo di limone, 15 g di grana o parmigiano a scaglie.",
+    steps: "Disponi i finocchi a fettine sul piatto, aggiungi la bresaola, le scaglie di formaggio, il limone e l'olio EVO.",
+    metabolicNote: "Veloce, magro e con ridotto apporto di grassi saturi."
+  },
+  {
+    id: "s_tacchino_fagiolini_senape",
+    title: "Fesa di tacchino o pollo ai ferri con fagiolini",
+    meal: "cena",
+    minutes: 10,
+    tags: ["tacchino", "pollo", "fagiolini", "verdure"],
+    ingredients: "150 g di fesa di tacchino o petto di pollo, 200 g di fagiolini lessati, 1 cucchiaio di olio EVO, limone o erbe aromatiche.",
+    steps: "Cuoci la carne su piastra o padella antiaderente e servila con i fagiolini conditi con olio EVO e limone.",
+    metabolicNote: "Pasto serale essenziale, leggero per la digestione notturna e per il fegato."
+  },
+  {
+    id: "s_vellutata_verdure_uovo_o_ricotta",
+    title: "Vellutata di verdure con 1 uovo o 1 cucchiaio di ricotta",
+    meal: "cena",
+    minutes: 10,
+    tags: ["verdure", "zucchine", "carote", "uova", "ricotta"],
+    ingredients: "250 g di verdure miste (zucchine, carote, sedano, porri) già cotte o a pezzetti, 1 uovo (in camicia/sodo) o 60 g di ricotta, 1 cucchiaio di olio EVO.",
+    steps: "Frulla le verdure con poco brodo caldo fino a ottenere una vellutata, unisci l'uovo o la ricotta e completa con un filo d'olio EVO.",
+    metabolicNote: "Calda e avvolgente la sera, con fibre e una quota proteica equilibrata."
   }
 ];
 
@@ -517,7 +632,7 @@ let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
 let pantryFilter = "all";
-let recipeFilter = "all";
+let recipeMealFilter = "all";
 let archiveSortMode = "genre";
 let manualSaveFeedback = "";
 
@@ -587,16 +702,16 @@ function ensureExtraTabsAndViews() {
     sec.className = `${viewAlt.className} hidden`.trim();
     sec.innerHTML = `
       <div style="margin-bottom:10px">
-        <h2 style="margin:0">Ricette Veloci · Diabete Tipo 2 &amp; Fegato Grasso</h2>
+        <h2 style="margin:0">Ricette · Diabete Tipo 2 &amp; Fegato Grasso</h2>
         <div class="muted" style="margin-top:3px;line-height:1.4">
-          Preparazioni rapide con fibre e proteine protettive, porzioni controllate di carboidrati, olio EVO e zero alcol o zuccheri aggiunti.
+          Suddivise per Colazione, Pranzo e Cena con ingredienti facili da trovare nei supermercati.
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-        <button type="button" class="btn secondary recipe-filter active" data-rfilter="all" style="padding:6px 10px;font-size:0.85rem">Tutte</button>
-        <button type="button" class="btn secondary recipe-filter" data-rfilter="fast" style="padding:6px 10px;font-size:0.85rem">Lampo ≤ 10 min</button>
-        <button type="button" class="btn secondary recipe-filter" data-rfilter="meal" style="padding:6px 10px;font-size:0.85rem">Pranzo / Cena</button>
-        <button type="button" class="btn secondary recipe-filter" data-rfilter="snack" style="padding:6px 10px;font-size:0.85rem">Colazione / Spuntino</button>
+        <button type="button" class="btn secondary recipe-meal-filter active" data-rmeal="all" style="padding:6px 10px;font-size:0.85rem">Colazione · Pranzo · Cena</button>
+        <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="colazione" style="padding:6px 10px;font-size:0.85rem">Colazione</button>
+        <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="pranzo" style="padding:6px 10px;font-size:0.85rem">Pranzo</button>
+        <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="cena" style="padding:6px 10px;font-size:0.85rem">Cena</button>
       </div>
       <div id="recipesList"></div>`;
     container.appendChild(sec);
@@ -624,13 +739,13 @@ function ensureExtraTabsAndViews() {
     };
   });
 
-  document.querySelectorAll(".recipe-filter").forEach(btn => {
+  document.querySelectorAll(".recipe-meal-filter").forEach(btn => {
     if (btn.dataset.bound) return;
     btn.dataset.bound = "1";
     btn.onclick = () => {
-      recipeFilter = btn.dataset.rfilter || "all";
-      document.querySelectorAll(".recipe-filter").forEach(b => {
-        b.classList.toggle("active", b.dataset.rfilter === recipeFilter);
+      recipeMealFilter = btn.dataset.rmeal || "all";
+      document.querySelectorAll(".recipe-meal-filter").forEach(b => {
+        b.classList.toggle("active", b.dataset.rmeal === recipeMealFilter);
       });
       renderRecipes();
     };
@@ -642,42 +757,29 @@ function renderRecipes() {
   const listEl = $("recipesList");
   if (!listEl) return;
 
-  const activeName = currentProduct ? (currentProduct.product_name_it || currentProduct.product_name || "").toLowerCase() : "";
-  const activeTokens = activeName.split(/[^a-zàèéìòù0-9]+/i).filter(t => t.length >= 4);
+  const sections = [
+    { key: "colazione", label: "Colazione" },
+    { key: "pranzo", label: "Pranzo" },
+    { key: "cena", label: "Cena" }
+  ].filter(s => recipeMealFilter === "all" || s.key === recipeMealFilter);
 
-  const scored = METABOLIC_RECIPES.map(r => {
-    const matchesProduct = activeTokens.length > 0 && r.tags.some(tag =>
-      activeTokens.some(tok => tag.includes(tok) || tok.includes(tag))
-    );
-    return { ...r, matchesProduct };
-  });
-
-  const filtered = scored.filter(r => {
-    if (recipeFilter === "fast") return r.minutes <= 10;
-    if (recipeFilter === "meal") return r.slot === "meal";
-    if (recipeFilter === "snack") return r.slot === "snack";
-    return true;
-  });
-
-  filtered.sort((a, b) => Number(b.matchesProduct) - Number(a.matchesProduct) || a.minutes - b.minutes);
-
-  const productBanner = currentProduct
-    ? `<div class="traffic-card" style="margin-bottom:12px;border-left:4px solid #2563eb">
-        <div class="traffic-heading">Prodotto attivo: ${esc(currentProduct.product_name_it || currentProduct.product_name || "Prodotto")}</div>
-        <div class="muted" style="margin-top:3px">Le ricette più affini compaiono per prime; se il prodotto è un alcolico, meglio evitarlo per proteggere il fegato.</div>
-      </div>`
-    : "";
-
-  listEl.innerHTML = productBanner + filtered.map(r => `
-    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid ${r.matchesProduct ? "#2563eb" : "#0d9488"}">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
-        <div class="traffic-heading">${r.matchesProduct ? "★ " : ""}${esc(r.title)}</div>
-        <span class="badge green">${r.minutes} min · ${r.slot === "snack" ? "Colazione / Spuntino" : "Pranzo / Cena"}</span>
-      </div>
-      <p style="margin:6px 0 4px"><b>Ingredienti:</b> ${esc(r.ingredients)}</p>
-      <p style="margin:4px 0"><b>Preparazione:</b> ${esc(r.steps)}</p>
-      <div class="muted" style="margin-top:4px;font-size:0.86rem">${esc(r.metabolicNote)}</div>
-    </div>`).join("");
+  listEl.innerHTML = sections.map(sec => {
+    const items = METABOLIC_RECIPES.filter(r => r.meal === sec.key);
+    return `
+      <div style="margin-bottom:16px">
+        <h3 style="margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid rgba(0,0,0,0.12)">${esc(sec.label)} (${items.length})</h3>
+        ${items.map(r => `
+          <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
+              <div class="traffic-heading">${esc(r.title)}</div>
+              <span class="badge green">${r.minutes} min</span>
+            </div>
+            <p style="margin:6px 0 4px"><b>Ingredienti:</b> ${esc(r.ingredients)}</p>
+            <p style="margin:4px 0"><b>Preparazione:</b> ${esc(r.steps)}</p>
+            <div class="muted" style="margin-top:4px;font-size:0.86rem">${esc(r.metabolicNote)}</div>
+          </div>`).join("")}
+      </div>`;
+  }).join("");
 }
 
 function deleteArchiveItemsByIds(idsToDelete) {
