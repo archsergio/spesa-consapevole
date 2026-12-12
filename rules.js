@@ -44,12 +44,11 @@ function detectProductGenre(p) {
   const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
   const alcohol100 = Number(p?.nutriments?.alcohol_100g);
 
-  // Esclusioni per evitare che "in aceto di vino", "sardine all'olio" o "muesli" finiscano in Bevande o Condimenti
-  const isPreservedInVinegarOrOil = /\b(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi-tagliati|carciofi tagliati|cipolline|cetrioli-in|melanzane-con)\b/i.test(text);
+  const isPreservedInVinegarOrOil = /\b(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni)\b/i.test(text);
   const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
-  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane)/i.test(text);
+  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio)/i.test(text);
 
-  // 12. Bevande (acqua, caffè, tè e infusi, succhi di frutta, bibite, vino, birra, alcolici)
+  // 12. Bevande
   if (
     !isPreservedInVinegarOrOil &&
     !isPlantDrink &&
@@ -62,7 +61,7 @@ function detectProductGenre(p) {
     return "Bevande";
   }
 
-  // 7. Alternative vegetali (bevande vegetali, yogurt vegetali, tofu, tempeh)
+  // 7. Alternative vegetali
   if (
     isPlantDrink ||
     /\b(tofu|tempeh|seitan|yogurt-vegetale|yogurt vegetale|dessert-di-soia|budino-di-soia|formaggio-vegetale|mozzarella-vegetale|burger-vegetale|cotoletta-vegetale)\b/i.test(text)
@@ -77,63 +76,69 @@ function detectProductGenre(p) {
     return "Pesce e prodotti ittici";
   }
 
-  // 3. Legumi (prima di Conserve così "Fagioli Borlotti lessati" resta nei Legumi)
+  // 9. Condimenti, Oli e Spezie (prima di Conserve così "Olio extra vergine di oliva" non viene catturato da "oliva")
+  if (
+    !isPreservedInVinegarOrOil &&
+    /\b(olio extra vergine|olio extravergine|olio-extravergine|olio-extra-vergine|olio di oliva|olio-di-oliva|olio di semi|olio-di-semi|olio-di-girasole|olio-di-mais|olio|olive-oils|oils|vegetable-oils|aceto|aceto-balsamico|aceto-di-mele|vinegar|sale|salt|spezie|spezia|spices|origano|rosmarino|salvia|alloro|pepe|peperoncino-in-polvere|curcuma|cannella|paprika|zafferano|dado|dadi|brodo|maionese|mayonnaise|senape|mustard|ketchup|barbecue|condimento|condimenti)\b/i.test(text)
+  ) {
+    return "Condimenti, Oli e Spezie";
+  }
+
+  // 3. Legumi
   if (
     /\b(legumi|legume|fagioli|fagiolo|borlotti|cannellini|spagna|neri|rossi|ceci|lenticchie|lenticchia|piselli|pisello|fave|fava|soia|edamame|lupini|cicerchie|beans|chickpeas|lentils|peas)\b/i.test(text)
   ) {
     return "Legumi";
   }
 
-  // 11. Dolci, Snack e Colazione (biscotti, merendine, cioccolato, miele, marmellate, zucchero, gelati, snack salati/patatine, cereali colazione/muesli/cruesli/corn flakes)
+  // 11. Dolci, Snack e Colazione
   if (
     /\b(biscuit|biscotti|frollini|wafer|merendine|merendina|brioche|croissant|torta|dolci|dolce|cioccolato|chocolate|cacao|miele|honey|marmellata|marmellate|confettura|confetture|composta|composte|jams|marmalades|zucchero|sugar|gelato|gelati|sorbetto|pancake|crema-spalmabile|creme-spalmabili|nutella|nocciolata|patatine|chips|snack-salati|salted-snacks|popcorn|nachos|tortilla-chips|salatini|corn-flakes|corn flakes|cereali-da-colazione|breakfast-cereals|muesli|musli|cruesli|cuesli|knusper|granola|porridge|fiocchi-d-avena|fiocchi d avena)\b/i.test(text)
   ) {
     return "Dolci, Snack e Colazione";
   }
 
-  // 10. Conserve e Piatti pronti (passata e pelati, sottaceti, sottoli, olive, carciofi/melanzane/cetrioli/cipolline conservati, crêpes salate, sughi pronti, zuppe, minestrone, piatti pronti)
+  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone" prima di Conserve)
+  if (/\b(minestrone|minestroni)\b/i.test(text)) {
+    return "Frutta e Verdura";
+  }
+
+  // 10. Conserve e Piatti pronti (melanzane con peperoni, carciofi tagliati, cetrioli, cipolline, olive, sughi, crêpes salate, piatti pronti)
   if (
-    /\b(passata|pelati|pomodori-pelati|polpa-di-pomodoro|sottaceti|sottoli|sott-olio|in-aceto|in aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi-tagliati|carciofi tagliati|melanzane-con|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestrone|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|pickles|olives)\b/i.test(text)
+    /\b(passata|pelati|pomodori-pelati|polpa-di-pomodoro|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|pickles)\b/i.test(text)
   ) {
     return "Conserve e Piatti pronti";
   }
 
-  // 2. Pasta, pane e derivati (prima di Carne e Latticini così Cappelletti Crudo e Ravioli Vitello restano qui)
+  // 2. Pasta, pane e derivati
   if (
     /\b(pasta|cappelletti|ravioli|tortellini|tortelloni|agnolotti|pansoti|pasta-fresca|pasta-ripiena|spaghetti|penne|fusilli|rigatoni|tagliatelle|maccheroni|gnocchi|riso|rice|basmati|venere|farro|orzo|miglio|grano-saraceno|couscous|quinoa|pane|bread|panbauletto|pancarre|fette-biscottate|cracker|crackers|grissini|taralli|gallette|piadina|focaccia|farina|farine|semola|amidi)\b/i.test(text)
   ) {
     return "Pasta, pane e derivati";
   }
 
-  // 9. Condimenti, Oli e Spezie (olio EVO e di semi, aceto, sale, spezie ed erbe essiccate, salse pronte, maionese, senape, dadi)
-  if (
-    /\b(olio-extravergine|olio extravergine|olio-di-oliva|olio di oliva|olio-di-semi|olio di semi|olio-di-girasole|olio-di-mais|olio|oils|vegetable-oils|aceto|aceto-balsamico|aceto-di-mele|vinegar|sale|salt|spezie|spezia|spices|origano|rosmarino|salvia|alloro|pepe|peperoncino-in-polvere|curcuma|cannella|paprika|zafferano|dado|dadi|brodo|maionese|mayonnaise|senape|mustard|ketchup|barbecue|condimento|condimenti)\b/i.test(text)
-  ) {
-    return "Condimenti, Oli e Spezie";
-  }
-
-  // 8. Frutta secca (noci, mandorle, nocciole, pistacchi, semi di zucca/lino/chia, creme 100% frutta secca)
+  // 8. Frutta secca
   if (
     /\b(frutta-secca|frutta secca|noci|noce|mandorle|mandorla|nocciole|nocciola|pistacchi|pistacchio|anacardi|arachidi|pinoli|semi-di-zucca|semi-di-lino|semi-di-chia|semi-di-girasole|semi-di-sesamo|burro-d-arachidi|crema-di-nocciole-100|crema-di-mandorle|nuts|seeds)\b/i.test(text)
   ) {
     return "Frutta secca";
   }
 
-  // 6. Latticini, Formaggi e uova (latte vaccino, yogurt, skyr, müller, formaggi freschi e stagionati, burro, panna, ricotta, uova)
+  // 6. Latticini, Formaggi e uova
   if (
     /\b(latte|milk|yogurt|skyr|kefir|muller|müller|formaggio|formaggi|cheese|ricotta|mozzarella|stracchino|robiola|gorgonzola|parmigiano|grana|pecorino|fontina|provola|caciotta|burro|butter|panna|cream|fiocchi-di-latte|uova|uovo|eggs|egg)\b/i.test(text)
   ) {
     return "Latticini, Formaggi e uova";
   }
 
-  // 4. Carne e Salumi (carni fresche bianche e rosse, affettati, insaccati, carni conservate)
+  // 4. Carne e Salumi
   if (
     /\b(carne|carni|meat|pollo|tacchino|manzo|vitello|maiale|agnello|coniglio|prosciutto|crudo|cotto|salame|salumi|affettati|bresaola|mortadella|wurstel|würstel|salsiccia|coppa|pancetta|speck|insaccati|hamburger-di-carne)\b/i.test(text)
   ) {
     return "Carne e Salumi";
   }
 
-  // 1. Frutta e Verdura (frutta fresca, frutti di bosco, già lavata/in busta, tuberi come patate, funghi ed erbe aromatiche fresche)
+  // 1. Frutta e Verdura
   if (
     /\b(frutta|fruit|fruits|frutti-di-bosco|frutti di bosco|mirtilli|mirtillo|lamponi|lampone|more|mora|fragole|fragola|ribes|mele|mela|pere|pera|banane|banana|arance|arancia|pesche|pesca|albicocche|albicocca|uva|kiwi|ananas|mango|avocado|verdura|verdure|ortaggi|vegetables|patate|patata|tuberi|funghi|fungo|mushrooms|erbe-aromatiche|basilico|prezzemolo|menta-fresca|coriandolo|carciofi|carciofo|finocchi|finocchio|broccoli|broccolo|spinaci|spinacino|zucchine|zucchina|pomodori|pomodoro|carote|carota|radicchio|rucola|insalata|melanzane|cavolfiore|cetrioli|cipolle|porri|sedano|peperoni|peperone)\b/i.test(text)
   ) {
@@ -248,7 +253,7 @@ function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
     !/(sciroppo|zucchero|glucosio|fruttosio|amido|farina|olio di palma|idrogenat|conservant|colorant|aroma)/i.test(cleanIng);
 
   const wholeOrSimpleCategory =
-    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|sardine|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|legumi|fagioli|ceci|lenticchie|frutti di bosco|mirtilli|lamponi|more|fragole)/i.test(txt) &&
+    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|sardine|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|minestrone|legumi|fagioli|ceci|lenticchie|frutti di bosco|mirtilli|lamponi|more|fragole)/i.test(txt) &&
     !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo|impanat|fritt|confettura|marmellata)\b/i.test(txt);
 
   const lowSugarAndSat = (sugars === null || sugars <= 5) && (sat === null || sat <= 3.5);
