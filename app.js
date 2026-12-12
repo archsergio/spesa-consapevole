@@ -722,10 +722,34 @@ function updateUnitPriceNote() {
   }
 }
 
+function createManualProductDraft(code, activeStore) {
+  return {
+    code,
+    product_name: `Clementine / Ortofrutta (${code})`,
+    product_name_it: `Clementine / Ortofrutta (${code})`,
+    brands: "",
+    quantity: "",
+    categories_tags: ["en:fruits-and-vegetables", "clementine"],
+    nutriments: {
+      "energy-kcal_100g": null,
+      fat_100g: null,
+      "saturated-fat_100g": null,
+      carbohydrates_100g: null,
+      sugars_100g: null,
+      fiber_100g: null,
+      proteins_100g: null,
+      salt_100g: null
+    },
+    ingredients_text_it: "",
+    _manualDraft: true,
+    _manualEdited: false
+  };
+}
+
 async function findProduct(code, savedMeta = null) {
   code = String(code).replace(/\s/g, "");
-  if (!/^\d{8,14}$/.test(code)) {
-    alert("Inserisci un codice a barre valido di 8-14 cifre.");
+  if (!/^\d{6,14}$/.test(code)) {
+    alert("Inserisci un codice numerico valido di 6-14 cifre.");
     return;
   }
 
@@ -733,6 +757,11 @@ async function findProduct(code, savedMeta = null) {
     $("search").disabled = true;
     $("search").textContent = "Cerco…";
   }
+
+  let lastStore = "";
+  try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
+  const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
+  const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
   try {
     const fields = "code,product_name,product_name_it,brands,quantity,product_quantity,product_quantity_unit,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
@@ -744,11 +773,6 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = data.product;
     currentProduct.code = code;
     manualSaveFeedback = "";
-
-    let lastStore = "";
-    try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
-    const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
-    const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
     if (matchingEntry?.customNutriments) {
       currentProduct.nutriments = {
@@ -776,9 +800,37 @@ async function findProduct(code, savedMeta = null) {
     switchTab("tabScan");
     renderProduct(currentProduct);
   } catch (e) {
-    alert(e.message === "Non trovato"
-      ? "Prodotto non trovato su Open Food Facts. Controlla il codice."
-      : "Connessione assente o errore nel recupero dati.");
+    if (matchingEntry?.raw) {
+      currentProduct = {
+        ...matchingEntry.raw,
+        code,
+        _manualEdited: Boolean(matchingEntry.customNutriments || matchingEntry.raw._manualEdited),
+        _customImg: matchingEntry.customImg ?? matchingEntry.raw._customImg ?? null,
+        _photoRemoved: Boolean(matchingEntry.photoRemoved || matchingEntry.raw._photoRemoved),
+        nutriments: { ...(matchingEntry.raw.nutriments || {}), ...(matchingEntry.customNutriments || {}) }
+      };
+      currentEntryId = matchingEntry.id;
+      manualSaveFeedback = "Caricato dall'Archivio locale (non presente o non raggiungibile online su Open Food Facts).";
+      if ($("portion")) $("portion").value = matchingEntry.portion || 100;
+      if ($("packWeight")) $("packWeight").value = matchingEntry.packWeight || "";
+      if ($("priceInput")) $("priceInput").value = matchingEntry.price || "";
+      if ($("storeInput")) $("storeInput").value = matchingEntry.store ?? activeStore;
+      switchTab("tabScan");
+      renderProduct(currentProduct);
+      return;
+    }
+
+    currentProduct = createManualProductDraft(code, activeStore);
+    currentEntryId = makeEntryId(code, activeStore);
+    manualSaveFeedback = e.message === "Non trovato"
+      ? `Codice ${code} non trovato su Open Food Facts: scheda pronta per "Frutta e Verdura" anche senza valori nutrizionali. Puoi rinominarla o premere subito "Salva in Archivio".`
+      : "Connessione assente o errore di rete: scheda pronta anche senza valori nutrizionali. Puoi rinominarla o premere subito 'Salva in Archivio'.";
+    if ($("portion")) $("portion").value = 100;
+    if ($("packWeight")) $("packWeight").value = "";
+    if ($("priceInput")) $("priceInput").value = "";
+    if ($("storeInput")) $("storeInput").value = activeStore;
+    switchTab("tabScan");
+    renderProduct(currentProduct);
   } finally {
     if ($("search")) {
       $("search").disabled = false;
@@ -827,7 +879,7 @@ function evaluateProduct(p, portion) {
   if (pCarbs === null && pSugars === null) {
     diabetes = simpleFood
       ? { color: "green", label: "Verde · basso carico glicemico", reason: "Alimento semplice senza zuccheri rilevanti (dati su 100g parziali nel database)." }
-      : { color: "orange", label: "Da verificare in etichetta", reason: "Carboidrati/zuccheri non completi nel database: verifica la tabella sulla confezione." };
+      : { color: "orange", label: "Da verificare in etichetta", reason: "Valori non presenti in etichetta o nel database: puoi salvarlo comunque in Archivio." };
   } else {
     let dScore = 0;
     if (pCarbs !== null) {
@@ -873,6 +925,12 @@ function evaluateProduct(p, portion) {
       color: "orange",
       label: "Giallo · attenzione",
       reason: "Valori moderati di zuccheri o grassi saturi nella porzione."
+    };
+  } else if (pCarbs === null && pSugars === null && pSat === null) {
+    liver = {
+      color: "orange",
+      label: "Valori non disponibili",
+      reason: "Nessun dato nutrizionale indicato sulla confezione: indicativo clementine fresche ~45–50 kcal/100g."
     };
   } else {
     liver = {
@@ -1016,19 +1074,28 @@ function renderManualNutrientsEditor(p) {
   const fVal = val(n, ["fiber_100g"]);
   const protVal = val(n, ["proteins_100g"]);
   const saltVal = val(n, ["salt_100g"]);
+  const titleVal = p.product_name_it || p.product_name || "";
+  const brandVal = p.brands || "";
 
   const statusNote = p._manualEdited
     ? `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto (ricordati di premere "Salva in Archivio" per conservarli).</div>`
-    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Modifica i campi che differiscono dall'etichetta sulla confezione (inserisci 0 se il valore è 0).</div>`;
+    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Opzionale: lascia pure vuoto se non hai valori nutrizionali, oppure compila solo ciò che hai.</div>`;
 
   const feedbackHtml = manualSaveFeedback
     ? `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:rgba(13,148,136,0.12);font-size:0.86rem;font-weight:600">${esc(manualSaveFeedback)}</div>`
     : "";
 
+  const metaFields = p._manualDraft ? `
+    <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+      <label style="font-size:0.82rem">Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Clementine" style="width:100%"></label>
+      <label style="font-size:0.82rem">Marca / Origine<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia" style="width:100%"></label>
+    </div>` : "";
+
   return `
     <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
-      <div class="traffic-heading">Correggi Valori Nutrizionali (per 100 g / 100 ml)</div>
+      <div class="traffic-heading">Nome / Valori Nutrizionali (opzionali · per 100 g / 100 ml)</div>
       ${statusNote}
+      ${metaFields}
       <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
         <label style="font-size:0.82rem">Energia kcal<br><input id="edKcal" type="number" step="0.1" value="${kcalVal ?? ""}" style="width:100%"></label>
         <label style="font-size:0.82rem">Grassi g<br><input id="edFat" type="number" step="0.1" value="${fatVal ?? ""}" style="width:100%"></label>
@@ -1040,7 +1107,7 @@ function renderManualNutrientsEditor(p) {
         <label style="font-size:0.82rem">Sale g<br><input id="edSalt" type="number" step="0.01" value="${saltVal ?? ""}" style="width:100%"></label>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-        <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna valutazione</button>
+        <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna scheda</button>
         <button type="button" id="resetManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Ripristina originali</button>
       </div>
       ${feedbackHtml}
@@ -1052,6 +1119,18 @@ function bindManualNutrientsEvents(p) {
   if (applyBtn) {
     applyBtn.onclick = () => {
       if (!currentProduct) return;
+
+      if ($("edTitle")) {
+        const t = $("edTitle").value.trim();
+        if (t) {
+          currentProduct.product_name_it = t;
+          currentProduct.product_name = t;
+        }
+      }
+      if ($("edBrand")) {
+        currentProduct.brands = $("edBrand").value.trim();
+      }
+
       const parseOpt = id => {
         const raw = $(id)?.value;
         if (raw === undefined || String(raw).trim() === "") return null;
@@ -1073,6 +1152,7 @@ function bindManualNutrientsEvents(p) {
       }
 
       const updatedNutriments = { ...(currentProduct.nutriments || {}) };
+      const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt].some(x => x !== null);
       if (kcal !== null) updatedNutriments["energy-kcal_100g"] = kcal;
       if (fat !== null) updatedNutriments.fat_100g = fat;
       if (sat !== null) updatedNutriments["saturated-fat_100g"] = sat;
@@ -1083,8 +1163,8 @@ function bindManualNutrientsEvents(p) {
       if (salt !== null) updatedNutriments.salt_100g = salt;
 
       currentProduct.nutriments = updatedNutriments;
-      currentProduct._manualEdited = true;
-      manualSaveFeedback = "Valori aggiornati! Se vuoi tenerli in memoria anche dopo, premi 'Salva in Archivio'.";
+      if (hasAnyNut) currentProduct._manualEdited = true;
+      manualSaveFeedback = "Scheda aggiornata! Premi 'Salva in Archivio' per conservarla.";
 
       try {
         const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
@@ -1095,7 +1175,9 @@ function bindManualNutrientsEvents(p) {
           const ev = evaluateProduct(currentProduct, portion);
           archive[idx] = {
             ...archive[idx],
-            customNutriments: {
+            name: currentProduct.product_name_it || currentProduct.product_name || archive[idx].name,
+            brand: currentProduct.brands ?? archive[idx].brand,
+            customNutriments: hasAnyNut ? {
               "energy-kcal_100g": updatedNutriments["energy-kcal_100g"],
               fat_100g: updatedNutriments.fat_100g,
               "saturated-fat_100g": updatedNutriments["saturated-fat_100g"],
@@ -1104,14 +1186,14 @@ function bindManualNutrientsEvents(p) {
               fiber_100g: updatedNutriments.fiber_100g,
               proteins_100g: updatedNutriments.proteins_100g,
               salt_100g: updatedNutriments.salt_100g
-            },
+            } : archive[idx].customNutriments,
             rankColor: ev.rankColor,
             rankText: ev.rankText,
             rankPoints: ev.rankPoints,
             raw: currentProduct
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-          manualSaveFeedback = "Valori aggiornati e salvati anche nell'Archivio!";
+          manualSaveFeedback = "Modifiche salvate anche nell'Archivio!";
         }
       } catch (e) {}
 
@@ -1127,7 +1209,7 @@ function bindManualNutrientsEvents(p) {
         currentProduct.nutriments = { ...currentProduct._origNutriments };
       }
       currentProduct._manualEdited = false;
-      manualSaveFeedback = "Ripristinati i valori originali del database.";
+      manualSaveFeedback = "Ripristinati i valori originali.";
       renderProduct(currentProduct);
     };
   }
@@ -1268,9 +1350,9 @@ function renderProduct(p) {
   updateUnitPriceNote();
   ensurePhotoControls();
 
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Conserve e Piatti pronti";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
-  if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel].filter(Boolean).join(" · ");
+  if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel, p.code ? `Cod. ${p.code}` : ""].filter(Boolean).join(" · ");
 
   const imgUrl = getEffectiveProductImage(p);
   if ($("prodImg")) {
@@ -1379,10 +1461,10 @@ function renderProduct(p) {
   const missing = [ev.kcal, ev.fat, ev.sat, ev.carbs, ev.sugars, ev.fiber, ev.protein, ev.salt].filter(x => x === null).length;
   if ($("warning")) {
     $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood);
-    $("warning").textContent = "Alcuni dati nutrizionali non sono completi su Open Food Facts: controlla l'etichetta sulla confezione o correggili qui sopra.";
+    $("warning").textContent = "Valori nutrizionali non presenti o parziali: puoi comunque salvare il prodotto in Archivio o compilare i campi opzionali qui sopra.";
   }
 
-  const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile nel database.";
+  const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile (normale per ortofrutta fresca).";
   if ($("ingredients")) $("ingredients").textContent = ingText;
 
   if ($("result")) {
@@ -1457,7 +1539,7 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Conserve e Piatti pronti";
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Frutta e Verdura";
   const archive = getArchive().filter(x => x.id !== entryId);
 
   const customNutriments = currentProduct._manualEdited ? {
@@ -1545,7 +1627,7 @@ function renderArchive() {
           product_name: prod.product_name || item.name,
           brands: prod.brands || item.brand
         })
-      : (item.genre || "Conserve e Piatti pronti");
+      : (item.genre || "Frutta e Verdura");
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
     return { item, prod, ev, genre, displayImg };
   });
