@@ -29,7 +29,7 @@ const PANTRY_ESSENTIALS = [
   {
     id: "p_legumi_vetro",
     area: "1. Dispensa a lunga conservazione",
-    name: "Legumi già cotti in barattolo di vetro (ceci, lenticchie, fagioli cannellini)",
+    name: "Legumi già cotti in barattolo di vetro (ceci, lenticchie, fagioli cannellini e legumi misti)",
     note: "Basta sciacquarli bene sotto l'acqua corrente per eliminare il sodio in eccesso; in 2 minuti trasformano un carboidrato (pasta o riso) in un piatto completo e saziante."
   },
   {
@@ -41,14 +41,14 @@ const PANTRY_ESSENTIALS = [
   {
     id: "p_cereali_intelligenti",
     area: "1. Dispensa a lunga conservazione",
-    name: "Cereali e paste \"intelligenti\": fiocchi d'avena integrali al naturale, pasta 100% integrale trafilata al bronzo, pasta di legumi, riso Basmati integrale o Venere, pane di segale integrale a fette sottili (tipo Pema)",
+    name: "Cereali e paste \"intelligenti\": fiocchi d'avena integrali al naturale, pasta 100% integrale trafilata al bronzo, pasta di legumi (lenticchie rosse o ceci), riso Basmati integrale o Venere, pane di segale integrale a fette sottili (tipo Pema)",
     note: "Fiocchi d'avena integrali al naturale (per i beta-glucani che aiutano su colesterolo LDL e glicemia), pasta 100% integrale trafilata al bronzo, pasta di legumi (lenticchie rosse o ceci), riso Basmati integrale o Venere, pane di segale integrale a fette sottili (tipo Pema)."
   },
   {
     id: "p_condimenti_spezie",
     area: "1. Dispensa a lunga conservazione",
-    name: "Condimenti e spezie funzionali: olio extravergine d'oliva di qualità, aceto di mele o limoni, cannella in polvere, curcuma, origano e capperi",
-    note: "Olio extravergine d'oliva di qualità (da usare preferibilmente a crudo), aceto di mele o limoni (l'acidità prima o durante il pasto riduce il picco glicemico), cannella in polvere (utile per la sensibilità insulinica su yogurt e colazioni), curcuma, origano e capperi."
+    name: "Condimenti e spezie funzionali: olio extravergine d'oliva di qualità, aceto di mele o limoni, cacao amaro, cannella in polvere, curcuma, origano, rosmarino, prezzemolo, alloro, peperoncino, capperi e senape senza zuccheri",
+    note: "Olio extravergine d'oliva di qualità (da usare preferibilmente a crudo), aceto di mele o limoni (l'acidità prima o durante il pasto riduce il picco glicemico), cacao amaro e cannella in polvere, curcuma, origano, rosmarino, prezzemolo, alloro, peperoncino, capperi dissalati e senape."
   },
   {
     id: "p_cioccolato_fondente",
@@ -59,20 +59,26 @@ const PANTRY_ESSENTIALS = [
   {
     id: "f_verdure_barriera",
     area: "2. Frigorifero (la spesa fresca settimanale)",
-    name: "Verdure \"barriera\" da mangiare prima del pasto: finocchi, radicchio rosso, rucola, spinacino fresco, zucchine, broccoli e cetrioli",
-    note: "Finocchi (ottimi crudi a fettine prima di pasta o riso), radicchio rosso, rucola, spinacino fresco, zucchine, broccoli e cetrioli. Creano una rete di fibre nello stomaco che rallenta l'ingresso del glucosio nel sangue."
+    name: "Verdure \"barriera\" e ortaggi da pasto: finocchi, radicchio rosso, rucola, lattuga/insalata verde, spinacino fresco, zucchine, broccoli, carote, pomodorini, sedano, porri e cetrioli",
+    note: "Finocchi (ottimi crudi a fettine prima di pasta o riso), radicchio rosso, rucola, lattuga, spinacino fresco, zucchine, broccoli, carote, pomodorini, sedano, porri e cetrioli. Creano una rete di fibre nello stomaco che rallenta l'ingresso del glucosio nel sangue."
+  },
+  {
+    id: "f_frutta_porzionata",
+    area: "2. Frigorifero (la spesa fresca settimanale)",
+    name: "Frutta fresca a porzione controllata (con buccia ben lavata): mele o frutti di bosco",
+    note: "Ideale in piccola quantità (es. 60–80 g di mela con la buccia o frutti di bosco) insieme a yogurt, kefir o frutta secca per moderare la risposta glicemica."
   },
   {
     id: "f_latticini_fermentati",
     area: "2. Frigorifero (la spesa fresca settimanale)",
-    name: "Latticini proteici e fermentati al naturale: yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, ricotta vaccina fresca e fiocchi di latte",
-    note: "Yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, ricotta vaccina fresca e fiocchi di latte."
+    name: "Latticini proteici, fermentati e formaggi: yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, latte parzialmente scremato, ricotta vaccina fresca, fiocchi di latte e grana/parmigiano a scaglie",
+    note: "Yogurt greco bianco (0% o 2% senza zuccheri aggiunti), kefir bianco al naturale, latte parzialmente scremato, ricotta vaccina fresca, fiocchi di latte e poche scaglie di grana o parmigiano."
   },
   {
     id: "f_proteine_veloci",
     area: "2. Frigorifero (la spesa fresca settimanale)",
-    name: "Proteine fresche veloci: uova, petto di pollo o tacchino a fette, bresaola della Valtellina IGP",
-    note: "Uova (si cuociono in 5 minuti), petto di pollo o tacchino a fette, bresaola della Valtellina IGP (pochissimi grassi saturi per un pasto freddo lampo)."
+    name: "Proteine fresche veloci: uova, petto di pollo o tacchino a fette, fesa di tacchino arrosto, bresaola della Valtellina IGP",
+    note: "Uova (si cuociono in 5 minuti), petto di pollo o tacchino a fette, fesa di tacchino arrosto, bresaola della Valtellina IGP (pochissimi grassi saturi per un pasto freddo lampo)."
   },
   {
     id: "z_verdure_freez",
@@ -83,8 +89,8 @@ const PANTRY_ESSENTIALS = [
   {
     id: "z_pesce_freez",
     area: "3. Freezer (il paracadute salva-cena)",
-    name: "Filetti di pesce al naturale: merluzzo, nasello o salmone selvaggio in monoporzioni",
-    note: "Merluzzo, nasello o salmone selvaggio in monoporzioni pronte da passare in padella in 10 minuti."
+    name: "Filetti di pesce al naturale: merluzzo, nasello o salmone in monoporzioni",
+    note: "Merluzzo, nasello o salmone in monoporzioni pronte da passare in padella in 10 minuti."
   },
   {
     id: "z_pane_freez",
@@ -142,7 +148,7 @@ const METABOLIC_RECIPES = [
     meal: "colazione",
     minutes: 7,
     tags: ["avena", "cannella", "cioccolato", "fondente"],
-    ingredients: "35 g di fiocchi d'avena integrali, 120 ml di acqua o bevanda/latte parzialmente scremato senza zuccheri, cannella, 10 g di cioccolato fondente 85%.",
+    ingredients: "35 g di fiocchi d'avena integrali, 120 ml di acqua o latte parzialmente scremato senza zuccheri, cannella, 10 g di cioccolato fondente 85%.",
     steps: "Sobbolli i fiocchi d'avena con il liquido e la cannella per 4–5 minuti fino a cremosità; unisci il fondente tritato fuori dal fuoco.",
     metabolicNote: "Beta-glucani utili per colesterolo e controllo glicemico, con pochissimo zucchero."
   },
@@ -184,8 +190,8 @@ const METABOLIC_RECIPES = [
     meal: "pranzo",
     minutes: 8,
     tags: ["tonno", "fagioli", "legumi", "insalata", "verdure"],
-    ingredients: "1 scatoletta di tonno al naturale (o sgombro), 100 g di fagioli cannellini sciacquati o 150 g di fagiolini lessati, insalata verde, aceto di mele o limone, 1 cucchiaio di olio EVO.",
-    steps: "Riunisci in una ciotola l'insalata, i legumi e il tonno sgocciolato; condisci con olio EVO e limone o aceto di mele.",
+    ingredients: "1 scatoletta di tonno al naturale (o sgombro), 100 g di fagioli cannellini sciacquati o 150 g di fagiolini lessati, lattuga, aceto di mele o limone, 1 cucchiaio di olio EVO.",
+    steps: "Riunisci in una ciotola la lattuga, i legumi e il tonno sgocciolato; condisci con olio EVO e limone o aceto di mele.",
     metabolicNote: "Pasto fresco, saziante e favorevole sia per la glicemia sia per il fegato."
   },
   {
@@ -214,8 +220,8 @@ const METABOLIC_RECIPES = [
     meal: "pranzo",
     minutes: 10,
     tags: ["legumi", "ceci", "fagioli", "lenticchie", "finocchi"],
-    ingredients: "150 g di legumi cotti pronti sciacquati, brodo vegetale leggero o acqua, alloro, 1 cucchiaio di olio EVO a crudo, 1 finocchio crudo a fettine.",
-    steps: "Mangia prima qualche fettina di finocchio crudo, poi scalda i legumi con brodo leggero e alloro e completa con olio EVO a crudo.",
+    ingredients: "150 g di legumi cotti pronti sciacquati, acqua o brodo vegetale leggero, alloro, 1 cucchiaio di olio EVO a crudo, 1 finocchio crudo a fettine.",
+    steps: "Mangia prima qualche fettina di finocchio crudo, poi scalda i legumi con acqua o brodo leggero e alloro e completa con olio EVO a crudo.",
     metabolicNote: "Fibre abbondanti e indice glicemico contenuto."
   },
 
@@ -266,8 +272,8 @@ const METABOLIC_RECIPES = [
     meal: "cena",
     minutes: 10,
     tags: ["tacchino", "pollo", "fagiolini", "verdure"],
-    ingredients: "150 g di fesa di tacchino o petto di pollo, 200 g di fagiolini lessati, 1 cucchiaio di olio EVO, limone o erbe aromatiche.",
-    steps: "Cuoci la carne su piastra o padella antiaderente e servila con i fagiolini conditi con olio EVO e limone.",
+    ingredients: "150 g di fesa di tacchino o petto di pollo, 200 g di fagiolini lessati, 1 cucchiaio di olio EVO, limone o senape senza zuccheri.",
+    steps: "Cuoci la carne su piastra o padella antiaderente e servila con i fagiolini conditi con olio EVO e limone o senape.",
     metabolicNote: "Pasto serale essenziale, leggero per la digestione notturna e per il fegato."
   },
   {
@@ -277,7 +283,7 @@ const METABOLIC_RECIPES = [
     minutes: 10,
     tags: ["verdure", "zucchine", "carote", "uova", "ricotta"],
     ingredients: "250 g di verdure miste (zucchine, carote, sedano, porri) già cotte o a pezzetti, 1 uovo (in camicia/sodo) o 60 g di ricotta, 1 cucchiaio di olio EVO.",
-    steps: "Frulla le verdure con poco brodo caldo fino a ottenere una vellutata, unisci l'uovo o la ricotta e completa con un filo d'olio EVO.",
+    steps: "Frulla le verdure con poco brodo caldo o acqua calda fino a ottenere una vellutata, unisci l'uovo o la ricotta e completa con un filo d'olio EVO.",
     metabolicNote: "Calda e avvolgente la sera, con fibre e una quota proteica equilibrata."
   }
 ];
@@ -632,7 +638,7 @@ let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
 let pantryFilter = "all";
-let recipeMealFilter = "all";
+let recipeMealFilter = "colazione";
 let archiveSortMode = "genre";
 let manualSaveFeedback = "";
 
@@ -704,12 +710,11 @@ function ensureExtraTabsAndViews() {
       <div style="margin-bottom:10px">
         <h2 style="margin:0">Ricette · Diabete Tipo 2 &amp; Fegato Grasso</h2>
         <div class="muted" style="margin-top:3px;line-height:1.4">
-          Suddivise per Colazione, Pranzo e Cena con ingredienti facili da trovare nei supermercati.
+          Scegli Colazione, Pranzo o Cena: ogni sezione raccoglie le ricette dedicate con ingredienti reperibili al supermercato.
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-        <button type="button" class="btn secondary recipe-meal-filter active" data-rmeal="all" style="padding:6px 10px;font-size:0.85rem">Colazione · Pranzo · Cena</button>
-        <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="colazione" style="padding:6px 10px;font-size:0.85rem">Colazione</button>
+        <button type="button" class="btn secondary recipe-meal-filter active" data-rmeal="colazione" style="padding:6px 10px;font-size:0.85rem">Colazione</button>
         <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="pranzo" style="padding:6px 10px;font-size:0.85rem">Pranzo</button>
         <button type="button" class="btn secondary recipe-meal-filter" data-rmeal="cena" style="padding:6px 10px;font-size:0.85rem">Cena</button>
       </div>
@@ -743,7 +748,7 @@ function ensureExtraTabsAndViews() {
     if (btn.dataset.bound) return;
     btn.dataset.bound = "1";
     btn.onclick = () => {
-      recipeMealFilter = btn.dataset.rmeal || "all";
+      recipeMealFilter = btn.dataset.rmeal || "colazione";
       document.querySelectorAll(".recipe-meal-filter").forEach(b => {
         b.classList.toggle("active", b.dataset.rmeal === recipeMealFilter);
       });
@@ -757,29 +762,28 @@ function renderRecipes() {
   const listEl = $("recipesList");
   if (!listEl) return;
 
-  const sections = [
-    { key: "colazione", label: "Colazione" },
-    { key: "pranzo", label: "Pranzo" },
-    { key: "cena", label: "Cena" }
-  ].filter(s => recipeMealFilter === "all" || s.key === recipeMealFilter);
+  const mealLabels = {
+    colazione: "Colazione",
+    pranzo: "Pranzo",
+    cena: "Cena"
+  };
+  const activeMeal = mealLabels[recipeMealFilter] ? recipeMealFilter : "colazione";
+  const items = METABOLIC_RECIPES.filter(r => r.meal === activeMeal);
 
-  listEl.innerHTML = sections.map(sec => {
-    const items = METABOLIC_RECIPES.filter(r => r.meal === sec.key);
-    return `
-      <div style="margin-bottom:16px">
-        <h3 style="margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid rgba(0,0,0,0.12)">${esc(sec.label)} (${items.length})</h3>
-        ${items.map(r => `
-          <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
-              <div class="traffic-heading">${esc(r.title)}</div>
-              <span class="badge green">${r.minutes} min</span>
-            </div>
-            <p style="margin:6px 0 4px"><b>Ingredienti:</b> ${esc(r.ingredients)}</p>
-            <p style="margin:4px 0"><b>Preparazione:</b> ${esc(r.steps)}</p>
-            <div class="muted" style="margin-top:4px;font-size:0.86rem">${esc(r.metabolicNote)}</div>
-          </div>`).join("")}
-      </div>`;
-  }).join("");
+  listEl.innerHTML = `
+    <div style="margin-bottom:14px">
+      <h3 style="margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid rgba(0,0,0,0.12)">${esc(mealLabels[activeMeal])} (${items.length})</h3>
+      ${items.map(r => `
+        <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #0d9488">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
+            <div class="traffic-heading">${esc(r.title)}</div>
+            <span class="badge green">${r.minutes} min</span>
+          </div>
+          <p style="margin:6px 0 4px"><b>Ingredienti:</b> ${esc(r.ingredients)}</p>
+          <p style="margin:4px 0"><b>Preparazione:</b> ${esc(r.steps)}</p>
+          <div class="muted" style="margin-top:4px;font-size:0.86rem">${esc(r.metabolicNote)}</div>
+        </div>`).join("")}
+    </div>`;
 }
 
 function deleteArchiveItemsByIds(idsToDelete) {
