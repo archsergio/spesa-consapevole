@@ -4,6 +4,21 @@ const LEGACY_STORAGE_KEYS = ["spesa_consapevole_archive_v2", "spesa_consapevole_
 const LAST_STORE_KEY = "spesa_consapevole_last_store_v1";
 const PANTRY_KEY = "spesa_consapevole_pantry_v1";
 
+const SECTION_ORDER = [
+  "Frutta e Verdura",
+  "Pasta, pane e derivati",
+  "Legumi",
+  "Carne e Salumi",
+  "Pesce e prodotti ittici",
+  "Latticini, Formaggi e uova",
+  "Alternative vegetali",
+  "Frutta secca",
+  "Condimenti, Oli e Spezie",
+  "Conserve e Piatti pronti",
+  "Dolci, Snack e Colazione",
+  "Bevande"
+];
+
 const PANTRY_ESSENTIALS = [
   {
     id: "p_pesce_azzurro",
@@ -164,32 +179,67 @@ function ensurePantryTabAndView() {
   });
 }
 
-function ensureArchiveSortControls() {
+function ensureArchiveActionButtons() {
   const archiveList = $("archiveList");
-  if (!archiveList || $("archiveSortBar")) return;
-  const bar = document.createElement("div");
-  bar.id = "archiveSortBar";
-  bar.style.display = "flex";
-  bar.style.flexWrap = "wrap";
-  bar.style.gap = "6px";
-  bar.style.marginBottom = "10px";
-  bar.innerHTML = `
-    <button type="button" id="sortByGenreBtn" class="btn secondary active" style="padding:6px 10px;font-size:0.85rem">Ordina per genere</button>
-    <button type="button" id="sortByMeritBtn" class="btn secondary" style="padding:6px 10px;font-size:0.85rem">Ordina per merito</button>`;
-  archiveList.parentElement.insertBefore(bar, archiveList);
+  if (!archiveList) return;
 
-  $("sortByGenreBtn").onclick = () => {
-    archiveSortMode = "genre";
-    $("sortByGenreBtn").classList.add("active");
-    $("sortByMeritBtn").classList.remove("active");
-    renderArchive();
-  };
-  $("sortByMeritBtn").onclick = () => {
-    archiveSortMode = "merit";
-    $("sortByMeritBtn").classList.add("active");
-    $("sortByGenreBtn").classList.remove("active");
-    renderArchive();
-  };
+  if (!$("deleteSelectedBtn")) {
+    const cmpBtn = $("compareBtn");
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.id = "deleteSelectedBtn";
+    delBtn.className = "btn secondary hidden";
+    delBtn.style.padding = "6px 10px";
+    delBtn.style.fontSize = "0.85rem";
+    delBtn.textContent = "Elimina selezionati (0)";
+
+    if (cmpBtn && cmpBtn.parentElement) {
+      cmpBtn.parentElement.insertBefore(delBtn, cmpBtn.nextSibling);
+    } else {
+      archiveList.parentElement.insertBefore(delBtn, archiveList);
+    }
+
+    delBtn.onclick = () => {
+      if (!selectedIds.size) return;
+      const count = selectedIds.size;
+      if (!confirm(`Vuoi eliminare ${count} ${count === 1 ? "prodotto selezionato" : "prodotti selezionati"} dall'archivio?`)) {
+        return;
+      }
+      const nextArchive = getArchive().filter(x => !selectedIds.has(x.id));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextArchive));
+      } catch (e) {}
+      selectedIds.clear();
+      $("compareBox")?.classList.add("hidden");
+      renderArchive();
+    };
+  }
+
+  if (!$("archiveSortBar")) {
+    const bar = document.createElement("div");
+    bar.id = "archiveSortBar";
+    bar.style.display = "flex";
+    bar.style.flexWrap = "wrap";
+    bar.style.gap = "6px";
+    bar.style.marginBottom = "10px";
+    bar.innerHTML = `
+      <button type="button" id="sortByGenreBtn" class="btn secondary active" style="padding:6px 10px;font-size:0.85rem">Ordina per sezione</button>
+      <button type="button" id="sortByMeritBtn" class="btn secondary" style="padding:6px 10px;font-size:0.85rem">Ordina per merito</button>`;
+    archiveList.parentElement.insertBefore(bar, archiveList);
+
+    $("sortByGenreBtn").onclick = () => {
+      archiveSortMode = "genre";
+      $("sortByGenreBtn").classList.add("active");
+      $("sortByMeritBtn").classList.remove("active");
+      renderArchive();
+    };
+    $("sortByMeritBtn").onclick = () => {
+      archiveSortMode = "merit";
+      $("sortByMeritBtn").classList.add("active");
+      $("sortByGenreBtn").classList.remove("active");
+      renderArchive();
+    };
+  }
 }
 
 function getPantryChecked() {
@@ -1080,7 +1130,7 @@ function renderProduct(p) {
   const ev = evaluateProduct(p, portion);
   updateUnitPriceNote();
 
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Prodotto";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Conserve e Piatti pronti";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel].filter(Boolean).join(" · ");
 
@@ -1260,7 +1310,7 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Altri prodotti";
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Conserve e Piatti pronti";
   const archive = getArchive().filter(x => x.id !== entryId);
 
   const customNutriments = currentProduct._manualEdited ? {
@@ -1304,11 +1354,15 @@ function updateCompareButtons() {
     $("compareBtn").disabled = count < 2;
     $("compareBtn").textContent = `Confronta selezionati (${count})`;
   }
+  if ($("deleteSelectedBtn")) {
+    $("deleteSelectedBtn").classList.toggle("hidden", count === 0);
+    $("deleteSelectedBtn").textContent = `Elimina selezionati (${count})`;
+  }
   if ($("resetCompareBtn")) $("resetCompareBtn").classList.toggle("hidden", count === 0);
 }
 
 function renderArchive() {
-  ensureArchiveSortControls();
+  ensureArchiveActionButtons();
   const rawList = getArchive();
   const box = $("archiveList");
   if (!box) return;
@@ -1334,7 +1388,7 @@ function renderArchive() {
           product_name: prod.product_name || item.name,
           brands: prod.brands || item.brand
         })
-      : (item.genre || "Altri prodotti");
+      : (item.genre || "Conserve e Piatti pronti");
     return { item, prod, ev, genre };
   });
 
@@ -1342,8 +1396,11 @@ function renderArchive() {
     enriched.sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
   } else {
     enriched.sort((a, b) => {
-      const gCmp = a.genre.localeCompare(b.genre, "it");
-      if (gCmp !== 0) return gCmp;
+      const idxA = SECTION_ORDER.indexOf(a.genre);
+      const idxB = SECTION_ORDER.indexOf(b.genre);
+      const posA = idxA === -1 ? SECTION_ORDER.length : idxA;
+      const posB = idxB === -1 ? SECTION_ORDER.length : idxB;
+      if (posA !== posB) return posA - posB;
       return b.ev.rankPoints - a.ev.rankPoints;
     });
   }
@@ -1357,7 +1414,7 @@ function renderArchive() {
 
     return `
       <div class="archive-item">
-        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona per confronto">
+        <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona prodotto">
         ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-id="${esc(item.id)}">
           <b>${esc(item.name || "Prodotto")}</b>
