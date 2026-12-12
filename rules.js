@@ -44,22 +44,13 @@ function detectProductGenre(p) {
   const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
   const alcohol100 = Number(p?.nutriments?.alcohol_100g);
 
-  const isPreservedInVinegarOrOil = /(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni|polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati|rodolfi|mutti|cirio|de-cecco.*pomodoro|barattoli.*pomodoro|pomodoro.*barattoli)/i.test(text);
-  const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
-  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori|passata|pelati)/i.test(text);
-
-  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone" prima di Conserve)
+  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone")
   if (/(minestrone|minestroni)/i.test(text)) {
     return "Frutta e Verdura";
   }
 
-  // 10. Conserve e Piatti pronti (polpa di pomodoro, passata, pelati, conserve, sottoli, sottaceti, piatti pronti)
-  if (
-    isPreservedInVinegarOrOil ||
-    /(polpa|passata|pelati|pomodori-pelati|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|canned-vegetables|pickles|conserve)/i.test(text)
-  ) {
-    return "Conserve e Piatti pronti";
-  }
+  const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
+  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori|passata|pelati)/i.test(text);
 
   // 12. Bevande
   if (
@@ -81,18 +72,25 @@ function detectProductGenre(p) {
     return "Alternative vegetali";
   }
 
-  // 5. Pesce e prodotti ittici (prima di Condimenti/Oli così "Sardine all'olio di semi" resta qui)
+  // 5. Pesce e prodotti ittici
   if (
     /\b(vongole|vongola|cozze|cozza|calamari|calamaro|gamberi|gambero|gamberetti|polpo|seppie|seppia|molluschi|mollusca|crostacei|scampi|astice|tonno|sgombro|sardine|sardina|alici|alice|acciughe|acciuga|salmone|merluzzo|nasello|orata|branzino|trota|baccala|baccalà|pesce|fish|seafood|ittici|conserve-di-pesce|canned-fish)\b/i.test(text)
   ) {
     return "Pesce e prodotti ittici";
   }
 
-  // 9. Condimenti, Oli e Spezie (prima di Conserve così "Olio extra vergine di oliva" non viene catturato da "oliva")
+  // 9. Condimenti, Oli e Spezie
   if (
     /\b(olio extra vergine|olio extravergine|olio-extravergine|olio-extra-vergine|olio di oliva|olio-di-oliva|olio di semi|olio-di-semi|olio-di-girasole|olio-di-mais|olio|olive-oils|oils|vegetable-oils|aceto|aceto-balsamico|aceto-di-mele|vinegar|sale|salt|spezie|spezia|spices|origano|rosmarino|salvia|alloro|pepe|peperoncino-in-polvere|curcuma|cannella|paprika|zafferano|dado|dadi|brodo|maionese|mayonnaise|senape|mustard|ketchup|barbecue|condimento|condimenti)\b/i.test(text)
   ) {
     return "Condimenti, Oli e Spezie";
+  }
+
+  // 10. Conserve e Piatti pronti (polpa, passata, pelati, conserve di pomodoro, sottaceti, sottoli, sughi, piatti pronti)
+  if (
+    /(polpa|passata|pelati|pomodoro|pomodori|fior di polpa|rodolfi|sugo|sughi|ragu|ragù|pesto|salsa|salse|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|pickles|conserve)/i.test(text)
+  ) {
+    return "Conserve e Piatti pronti";
   }
 
   // 3. Legumi
@@ -139,7 +137,7 @@ function detectProductGenre(p) {
 
   // 1. Frutta e Verdura
   if (
-    /\b(frutta|fruit|fruits|frutti-di-bosco|frutti di bosco|mirtilli|mirtillo|lamponi|lampone|more|mora|fragole|fragola|ribes|mele|mela|pere|pera|banane|banana|arance|arancia|pesche|pesca|albicocche|albicocca|uva|kiwi|ananas|mango|avocado|verdura|verdure|ortaggi|vegetables|patate|patata|tuberi|funghi|fungo|mushrooms|erbe-aromatiche|basilico|prezzemolo|menta-fresca|coriandolo|carciofi|carciofo|finocchi|finocchio|broccoli|broccolo|spinaci|spinacino|zucchine|zucchina|pomodori|pomodoro|carote|carota|radicchio|rucola|insalata|melanzane|cavolfiore|cetrioli|cipolle|porri|sedano|peperoni|peperone)\b/i.test(text)
+    /\b(frutta|fruit|fruits|frutti-di-bosco|frutti di bosco|mirtilli|mirtillo|lamponi|lampone|more|mora|fragole|fragola|ribes|mele|mela|pere|pera|banane|banana|arance|arancia|pesche|pesca|albicocche|albicocca|uva|kiwi|ananas|mango|avocado|verdura|verdure|ortaggi|vegetables|patate|patata|tuberi|funghi|fungo|mushrooms|erbe-aromatiche|basilico|prezzemolo|menta-fresca|coriandolo|carciofi|carciofo|finocchi|finocchio|broccoli|broccolo|spinaci|spinacino|zucchine|zucchina|carote|carota|radicchio|rucola|insalata|melanzane|cavolfiore|cetrioli|cipolle|porri|sedano|peperoni|peperone)\b/i.test(text)
   ) {
     return "Frutta e Verdura";
   }
