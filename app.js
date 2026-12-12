@@ -689,8 +689,10 @@ function evaluateProduct(p, portion) {
   const protein = val(n, ["proteins_100g"]);
   const salt = val(n, ["salt_100g"]);
   const added = val(n, ["added-sugars_100g"]);
-  const alcohol = val(n, ["alcohol_100g"]);
+  const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "";
+  const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0);
 
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5 && detectStrictAlcoholic(p, alcohol);
   const simpleFood = typeof isSimpleOrWholeFood === "function"
@@ -866,6 +868,7 @@ function evaluateProduct(p, portion) {
 
   return {
     ...baseEv,
+    isDrink,
     rankColor, rankText, rankPoints,
     redFlags, factors
   };
@@ -1197,7 +1200,14 @@ function renderProduct(p) {
     ["Sale g", ev.salt, "g"]
   ];
   if ($("metrics")) {
-    $("metrics").innerHTML = rows.map(([label, v, u]) => `
+    const alcoholCard = ev.isDrink ? `
+      <div class="metric" style="border-left:4px solid ${ev.hasKnownAlcohol ? "#dc2626" : "#0d9488"}">
+        <small>Gradazione alcolica</small>
+        <b>${ev.alcohol !== null ? fmt(ev.alcohol, "% vol") : "n.d."}</b>
+        <small>${ev.hasKnownAlcohol ? "Impatto su fegato e glicemia" : "Bevanda / dato non indicato"}</small>
+      </div>` : "";
+
+    $("metrics").innerHTML = alcoholCard + rows.map(([label, v, u]) => `
       <div class="metric">
         <small>${label}</small>
         <b>${fmt(per(v, portion), u)}</b>
@@ -1594,6 +1604,10 @@ function renderComparison() {
           <tr>
             <td><b>Sale / porzione</b></td>
             ${items.map(({ ev }) => `<td>${fmt(ev.pSalt)}</td>`).join("")}
+          </tr>
+          <tr>
+            <td><b>Gradazione alcolica</b></td>
+            ${items.map(({ ev }) => `<td>${ev.alcohol !== null ? fmt(ev.alcohol, "% vol") : (ev.isDrink ? "n.d." : "—")}</td>`).join("")}
           </tr>
           <tr>
             <td><b>Prezzo e negozio</b></td>
