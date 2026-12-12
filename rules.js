@@ -40,17 +40,29 @@ const DAILY_SUGAR_LIMIT_G = 25;
 
 function detectProductGenre(p) {
   const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
-  const rawTitle = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`;
+  const rawTitle = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""} ${p?.quantity || ""}`;
   const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
   const alcohol100 = Number(p?.nutriments?.alcohol_100g);
 
-  const isPreservedInVinegarOrOil = /\b(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni|polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati)\b/i.test(text);
+  const isPreservedInVinegarOrOil = /(in-aceto|in aceto|agrodolce|sottaceti|sottoli|sott-olio|denocciolat|taggiasca|sardine|tonno|sgombro|carciofi tagliati|carciofi-tagliati|cipolline|cetrioli in|cetrioli-in|melanzane con peperoni|melanzane-con-peperoni|polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati|rodolfi|mutti|cirio|de-cecco.*pomodoro|barattoli.*pomodoro|pomodoro.*barattoli)/i.test(text);
   const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
-  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori)/i.test(text);
+  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori|passata|pelati)/i.test(text);
+
+  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone" prima di Conserve)
+  if (/(minestrone|minestroni)/i.test(text)) {
+    return "Frutta e Verdura";
+  }
+
+  // 10. Conserve e Piatti pronti (polpa di pomodoro, passata, pelati, conserve, sottoli, sottaceti, piatti pronti)
+  if (
+    isPreservedInVinegarOrOil ||
+    /(polpa|passata|pelati|pomodori-pelati|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|canned-vegetables|pickles|conserve)/i.test(text)
+  ) {
+    return "Conserve e Piatti pronti";
+  }
 
   // 12. Bevande
   if (
-    !isPreservedInVinegarOrOil &&
     !isPlantDrink &&
     !isNonAlcoholFood &&
     (
@@ -78,7 +90,6 @@ function detectProductGenre(p) {
 
   // 9. Condimenti, Oli e Spezie (prima di Conserve così "Olio extra vergine di oliva" non viene catturato da "oliva")
   if (
-    !isPreservedInVinegarOrOil &&
     /\b(olio extra vergine|olio extravergine|olio-extravergine|olio-extra-vergine|olio di oliva|olio-di-oliva|olio di semi|olio-di-semi|olio-di-girasole|olio-di-mais|olio|olive-oils|oils|vegetable-oils|aceto|aceto-balsamico|aceto-di-mele|vinegar|sale|salt|spezie|spezia|spices|origano|rosmarino|salvia|alloro|pepe|peperoncino-in-polvere|curcuma|cannella|paprika|zafferano|dado|dadi|brodo|maionese|mayonnaise|senape|mustard|ketchup|barbecue|condimento|condimenti)\b/i.test(text)
   ) {
     return "Condimenti, Oli e Spezie";
@@ -96,18 +107,6 @@ function detectProductGenre(p) {
     /\b(biscuit|biscotti|frollini|wafer|merendine|merendina|brioche|croissant|torta|dolci|dolce|cioccolato|chocolate|cacao|miele|honey|marmellata|marmellate|confettura|confetture|composta|composte|jams|marmalades|zucchero|sugar|gelato|gelati|sorbetto|pancake|crema-spalmabile|creme-spalmabili|nutella|nocciolata|patatine|chips|snack-salati|salted-snacks|popcorn|nachos|tortilla-chips|salatini|corn-flakes|corn flakes|cereali-da-colazione|breakfast-cereals|muesli|musli|cruesli|cuesli|knusper|granola|porridge|fiocchi-d-avena|fiocchi d avena)\b/i.test(text)
   ) {
     return "Dolci, Snack e Colazione";
-  }
-
-  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone" prima di Conserve)
-  if (/\b(minestrone|minestroni)\b/i.test(text)) {
-    return "Frutta e Verdura";
-  }
-
-  // 10. Conserve e Piatti pronti (polpa di pomodoro, passata, pelati, melanzane con peperoni, carciofi tagliati, cetrioli, cipolline, olive, sughi, crêpes salate, piatti pronti)
-  if (
-    /\b(polpa di pomodoro|polpa-di-pomodoro|fior di polpa|passata|pelati|pomodori-pelati|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|sugo|sughi|ragu|ragù|pesto|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|canned-tomatoes|pickles)\b/i.test(text)
-  ) {
-    return "Conserve e Piatti pronti";
   }
 
   // 2. Pasta, pane e derivati
