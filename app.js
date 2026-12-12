@@ -613,6 +613,33 @@ function ensureAlcoholDefaultIfNeeded(p) {
   }
 }
 
+function sanitizeManualOverrides(p, newTitle, newBrand) {
+  const prevTitle = String(p.product_name_it || p.product_name || "").trim();
+  const titleChanged = Boolean(newTitle && newTitle !== prevTitle);
+
+  if (newTitle) {
+    p.product_name_it = newTitle;
+    p.product_name = newTitle;
+  }
+  if (newBrand !== undefined) {
+    p.brands = newBrand;
+  }
+
+  if (titleChanged) {
+    p.categories_tags = [];
+    p.ingredients_text_it = "";
+    p.ingredients_text = "";
+    p.ingredients_text_de = "";
+    p.additives_tags = [];
+    p.nova_group = null;
+    if (!p._customImg) {
+      p.image_front_small_url = "";
+      p.image_url = "";
+      p._photoRemoved = true;
+    }
+  }
+}
+
 function hydrateProductState(rawProd, savedMeta = null, code = "") {
   const isManualEdited = Boolean(
     (savedMeta && savedMeta._manualEdited) ||
@@ -620,10 +647,12 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     (savedMeta && savedMeta.customNutriments)
   );
 
-  const mergedNut = {
-    ...((rawProd && rawProd.nutriments) || {}),
-    ...((savedMeta && savedMeta.customNutriments) || {})
-  };
+  const mergedNut = isManualEdited
+    ? { ...((savedMeta && savedMeta.customNutriments) || (rawProd && rawProd.nutriments) || {}) }
+    : {
+        ...((rawProd && rawProd.nutriments) || {}),
+        ...((savedMeta && savedMeta.customNutriments) || {})
+      };
 
   const resolvedTitle =
     (savedMeta && savedMeta.name) ||
@@ -641,6 +670,13 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     product_name_it: resolvedTitle || (rawProd && rawProd.product_name_it) || "",
     product_name: resolvedTitle || (rawProd && rawProd.product_name) || "",
     brands: resolvedBrand,
+    categories_tags: isManualEdited ? [] : ((rawProd && rawProd.categories_tags) || []),
+    additives_tags: isManualEdited ? [] : ((rawProd && rawProd.additives_tags) || []),
+    nova_group: isManualEdited ? null : ((rawProd && rawProd.nova_group) ?? null),
+    ingredients_text_it: isManualEdited ? "" : ((rawProd && rawProd.ingredients_text_it) || ""),
+    ingredients_text: isManualEdited ? "" : ((rawProd && rawProd.ingredients_text) || ""),
+    image_front_small_url: isManualEdited ? "" : ((rawProd && rawProd.image_front_small_url) || ""),
+    image_url: isManualEdited ? "" : ((rawProd && rawProd.image_url) || ""),
     _manualDraft: Boolean(rawProd && rawProd._manualDraft),
     _manualEdited: isManualEdited,
     _estimatedFromTable: isManualEdited ? false : Boolean(rawProd && rawProd._estimatedFromTable),
@@ -1228,6 +1264,7 @@ function persistCurrentPhotoState() {
         img: getEffectiveProductImage(currentProduct),
         customImg,
         photoRemoved: Boolean(currentProduct._photoRemoved),
+        _manualEdited: true,
         raw: currentProduct
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
@@ -1264,7 +1301,7 @@ function ensurePhotoControls() {
         const dataUrl = await compressImageFileToDataUrl(file);
         currentProduct._customImg = dataUrl;
         currentProduct._photoRemoved = false;
-        manualSaveFeedback = "Foto aggiornata e salvata in Archivio.";
+        manualSaveFeedback = "Foto aggiornata! Premi 'Salva in Archivio' per conservarla.";
         persistCurrentPhotoState();
         renderProduct(currentProduct);
       } catch (err) {
@@ -1276,7 +1313,9 @@ function ensurePhotoControls() {
       if (!currentProduct) return;
       currentProduct._customImg = null;
       currentProduct._photoRemoved = true;
-      manualSaveFeedback = "Foto rimossa e salvata in Archivio.";
+      currentProduct.image_front_small_url = "";
+      currentProduct.image_url = "";
+      manualSaveFeedback = "Foto rimossa. Premi 'Salva in Archivio' per conservarla.";
       persistCurrentPhotoState();
       renderProduct(currentProduct);
     };
@@ -1382,11 +1421,11 @@ function createManualProductDraft(code, activeStore) {
   };
 }
 
-function openSavedArchiveEntry(item) {
+function openSavedArchiveEntry(item, feedbackMsg = "") {
   const prod = hydrateProductState(item.raw, item, item.code);
   currentProduct = prod;
   currentEntryId = item.id;
-  manualSaveFeedback = "";
+  manualSaveFeedback = feedbackMsg;
   if ($("barcode")) $("barcode").value = item.code || "";
   if ($("portion")) $("portion").value = item.portion || 100;
   if ($("packWeight")) $("packWeight").value = item.packWeight || parseQuantityGrams(prod);
@@ -1406,10 +1445,13 @@ async function findProduct(code, savedMeta = null, forceRemote = false) {
   let lastStore = "";
   try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
   const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
-  const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (!activeStore || (x.store || "") === activeStore)) || getArchive().find(x => x.code === code) || null;
+  const matchingEntry = savedMeta
+    || getArchive().find(x => x.code === code && (!activeStore || (x.store || "") === activeStore))
+    || getArchive().find(x => x.code === code)
+    || null;
 
-  if (matchingEntry && !forceRemote && matchingEntry._manualEdited) {
-    openSavedArchiveEntry(matchingEntry);
+  if (matchingEntry && !forceRemote) {
+    openSavedArchiveEntry(matchingEntry, "Caricato dal tuo Archivio locale.");
     return;
   }
 
@@ -1445,15 +1487,7 @@ async function findProduct(code, savedMeta = null, forceRemote = false) {
     renderProduct(currentProduct);
   } catch (e) {
     if (matchingEntry?.raw) {
-      currentProduct = hydrateProductState({ ...matchingEntry.raw, _manualDraft: true }, matchingEntry, code);
-      currentEntryId = matchingEntry.id;
-      manualSaveFeedback = "Caricato dall'Archivio locale.";
-      if ($("portion")) $("portion").value = matchingEntry.portion || 100;
-      if ($("packWeight")) $("packWeight").value = matchingEntry.packWeight || parseQuantityGrams(currentProduct);
-      if ($("priceInput")) $("priceInput").value = matchingEntry.price || "";
-      if ($("storeInput")) $("storeInput").value = matchingEntry.store ?? activeStore;
-      switchTab("tabScan");
-      renderProduct(currentProduct);
+      openSavedArchiveEntry(matchingEntry, "Caricato dall'Archivio locale.");
       return;
     }
 
@@ -1750,9 +1784,9 @@ function renderManualNutrientsEditor(p) {
   const titleVal = p.product_name_it || p.product_name || "";
   const brandVal = p.brands || "";
 
-  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/nome, marca/provenienza, valori per 100 g e premi "Aggiorna scheda" o "Salva in Archivio".</div>`;
+  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Se il database online associa un prodotto sbagliato, correggi nome, marca e valori per 100 g qui sotto e premi "Aggiorna e salva scheda" oppure "Salva in Archivio".</div>`;
   if (p._manualEdited) {
-    statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Dati personalizzati salvati (non sovrascritti).</div>`;
+    statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Dati personalizzati attivi (il database online non li sovrascriverà).</div>`;
   } else if (p._estimatedFromTable) {
     const presetLabel = p._estimatedPresetKey && p._estimatedPresetKey !== "generico_frutta"
       ? ` (${p._estimatedPresetKey})`
@@ -1787,8 +1821,8 @@ function renderManualNutrientsEditor(p) {
         <label style="font-size:0.82rem">Gradazione alcolica % vol<br><input id="edAlcohol" type="number" step="0.1" min="0" max="100" value="${alcVal ?? ""}" placeholder="Es. 13.5" style="width:100%"></label>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-        <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna scheda</button>
-        <button type="button" id="resetManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Ripristina originali</button>
+        <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna e salva scheda</button>
+        <button type="button" id="reloadRemoteBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Ricarica dati online</button>
       </div>
       ${feedbackHtml}
     </div>`;
@@ -1817,17 +1851,9 @@ function bindManualNutrientsEvents(p) {
     applyBtn.onclick = () => {
       if (!currentProduct) return;
 
-      const prevTitle = currentProduct.product_name_it || currentProduct.product_name || "";
-      if ($("edTitle")) {
-        const t = $("edTitle").value.trim();
-        if (t) {
-          currentProduct.product_name_it = t;
-          currentProduct.product_name = t;
-        }
-      }
-      if ($("edBrand")) {
-        currentProduct.brands = $("edBrand").value.trim();
-      }
+      const newTitle = $("edTitle") ? $("edTitle").value.trim() : "";
+      const newBrand = $("edBrand") ? $("edBrand").value.trim() : undefined;
+      sanitizeManualOverrides(currentProduct, newTitle, newBrand);
 
       const parseOpt = id => {
         const raw = $(id)?.value;
@@ -1846,44 +1872,25 @@ function bindManualNutrientsEvents(p) {
       const salt = parseOpt("edSalt");
       const alc = parseOpt("edAlcohol");
 
-      if (!currentProduct._origNutriments) {
-        currentProduct._origNutriments = { ...(currentProduct.nutriments || {}) };
-      }
-
-      const newTitle = currentProduct.product_name_it || currentProduct.product_name || "";
-      const titleChanged = newTitle !== prevTitle;
-
-      const updatedNutriments = { ...(currentProduct.nutriments || {}) };
-      const fieldsMap = [
-        ["energy-kcal_100g", kcal],
-        ["fat_100g", fat],
-        ["saturated-fat_100g", sat],
-        ["carbohydrates_100g", c],
-        ["sugars_100g", s],
-        ["fiber_100g", f],
-        ["proteins_100g", prot],
-        ["salt_100g", salt],
-        ["alcohol_100g", alc]
-      ];
-      for (const [k, v] of fieldsMap) {
-        updatedNutriments[k] = v;
-      }
-
-      const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt, alc].some(x => x !== null);
-      currentProduct.nutriments = updatedNutriments;
+      currentProduct.nutriments = {
+        "energy-kcal_100g": kcal,
+        fat_100g: fat,
+        "saturated-fat_100g": sat,
+        carbohydrates_100g: c,
+        sugars_100g: s,
+        fiber_100g: f,
+        proteins_100g: prot,
+        salt_100g: salt,
+        alcohol_100g: alc
+      };
       currentProduct._manualEdited = true;
       currentProduct._estimatedFromTable = false;
-
-      if (titleChanged && !hasAnyNut && isSeasonalProduceItem(currentProduct)) {
-        applyProduceReferenceIfMissing(currentProduct, true);
-        ensureAlcoholDefaultIfNeeded(currentProduct);
-      }
 
       try {
         const storeVal = $("storeInput")?.value.trim() || "";
         const entryId = currentEntryId || makeEntryId(currentProduct.code, storeVal);
         currentEntryId = entryId;
-        const archive = getArchive();
+        const archive = getArchive().filter(x => x.code !== currentProduct.code || String(x.id) === String(entryId));
         const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
         const packWeight = parseFloat($("packWeight")?.value) || null;
         const price = parseFloat($("priceInput")?.value) || null;
@@ -1911,14 +1918,14 @@ function bindManualNutrientsEvents(p) {
           raw: currentProduct
         };
 
-        const idx = archive.findIndex(x => String(x.id) === String(entryId) || x.code === currentProduct.code);
+        const idx = archive.findIndex(x => String(x.id) === String(entryId));
         if (idx !== -1) {
-          archive[idx] = { ...archive[idx], ...updatedEntry };
+          archive[idx] = updatedEntry;
         } else {
           archive.unshift(updatedEntry);
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-        manualSaveFeedback = "Scheda aggiornata e salvata in Archivio!";
+        manualSaveFeedback = "Scheda corretta e salvata in Archivio!";
       } catch (e) {
         manualSaveFeedback = "Scheda aggiornata in memoria; premi 'Salva in Archivio'.";
       }
@@ -1927,21 +1934,13 @@ function bindManualNutrientsEvents(p) {
     };
   }
 
-  const resetBtn = $("resetManualNutrientsBtn");
-  if (resetBtn) {
-    resetBtn.onclick = () => {
-      if (!currentProduct) return;
-      if (currentProduct._origNutriments) {
-        currentProduct.nutriments = { ...currentProduct._origNutriments };
+  const reloadBtn = $("reloadRemoteBtn");
+  if (reloadBtn) {
+    reloadBtn.onclick = () => {
+      if (!currentProduct?.code) return;
+      if (confirm("Vuoi scaricare di nuovo i dati originali da Open Food Facts per questo codice?")) {
+        findProduct(currentProduct.code, null, true);
       }
-      currentProduct._manualEdited = false;
-      currentProduct._estimatedFromTable = false;
-      if (!hasAnyNutrientValue(currentProduct.nutriments)) {
-        applyProduceReferenceIfMissing(currentProduct, true);
-      }
-      ensureAlcoholDefaultIfNeeded(currentProduct);
-      manualSaveFeedback = "Ripristinati i valori.";
-      renderProduct(currentProduct);
     };
   }
 }
@@ -2195,7 +2194,7 @@ function renderProduct(p) {
     $("warning").textContent = "Valori nutrizionali non presenti o parziali: puoi comunque salvare il prodotto in Archivio o compilare i campi opzionali qui sopra.";
   }
 
-  const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile (normale per ortofrutta fresca).";
+  const ingText = p.ingredients_text_it || p.ingredients_text || "Elenco ingredienti non disponibile.";
   if ($("ingredients")) $("ingredients").textContent = ingText;
 
   if ($("result")) {
@@ -2257,16 +2256,9 @@ function getArchive() {
 function saveCurrentToArchive() {
   if (!currentProduct) return;
 
-  if ($("edTitle")) {
-    const t = $("edTitle").value.trim();
-    if (t) {
-      currentProduct.product_name_it = t;
-      currentProduct.product_name = t;
-    }
-  }
-  if ($("edBrand")) {
-    currentProduct.brands = $("edBrand").value.trim();
-  }
+  const newTitle = $("edTitle") ? $("edTitle").value.trim() : "";
+  const newBrand = $("edBrand") ? $("edBrand").value.trim() : undefined;
+  sanitizeManualOverrides(currentProduct, newTitle, newBrand);
 
   const parseOpt = id => {
     const el = $(id);
@@ -2291,7 +2283,6 @@ function saveCurrentToArchive() {
     currentProduct._manualEdited = true;
     currentProduct._estimatedFromTable = false;
     currentProduct.nutriments = {
-      ...(currentProduct.nutriments || {}),
       "energy-kcal_100g": edKcal,
       fat_100g: edFat ?? null,
       "saturated-fat_100g": edSat ?? null,
@@ -2318,7 +2309,7 @@ function saveCurrentToArchive() {
 
   const ev = evaluateProduct(currentProduct, portion);
   const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Latticini, Formaggi e uova";
-  const archive = getArchive().filter(x => String(x.id) !== String(entryId));
+  const archive = getArchive().filter(x => String(x.id) !== String(entryId) && x.code !== currentProduct.code);
 
   const customNutriments = buildCustomNutrientsSnapshot(currentProduct);
   const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
@@ -2337,7 +2328,7 @@ function saveCurrentToArchive() {
     packWeight,
     price,
     store,
-    _manualEdited: Boolean(currentProduct._manualEdited || customNutriments),
+    _manualEdited: true,
     rankColor: ev.rankColor,
     rankText: ev.rankText,
     rankPoints: ev.rankPoints,
