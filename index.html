@@ -23,7 +23,7 @@ header h1{margin:0 0 4px;font-size:1.35rem}
 header p{margin:0;font-size:.88rem;opacity:.92}
 nav.tabs{
  display:grid;
- grid-template-columns:repeat(4,1fr);
+ grid-template-columns:repeat(3,minmax(0,1fr));
  gap:6px;
  background:#115342;
  padding:8px 12px;
@@ -36,7 +36,7 @@ nav.tabs button{
  color:#fff;
  border:0;
  border-radius:9px;
- padding:9px 4px;
+ padding:9px 6px;
  font-size:.84rem;
  font-weight:650;
 }
@@ -284,10 +284,11 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 <button id="tabArchive">Archivio</button>
 <button id="tabRank">Classifica</button>
 <button id="tabAlt">Alternative</button>
+<button id="tabPantry">Dispensa</button>
+<button id="tabRecipes">Ricette</button>
 </nav>
 
 <main>
-<!-- SCHEDA 1: SCANSIONE -->
 <section id="viewScan">
 <div class="card">
 <h2>Inquadra o digita il codice a barre</h2>
@@ -303,7 +304,7 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 
 <label for="barcode">Codice a barre manuale (EAN)</label>
 <div class="row">
-<input id="barcode" inputmode="numeric" placeholder="Es. 8000500037560">
+<input id="barcode" inputmode="numeric" placeholder="Es. 8030582022871">
 <button id="search">Cerca prodotto</button>
 </div>
 </div>
@@ -327,13 +328,13 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 <div>
 <label for="packWeight">Peso confezione (g/ml)</label>
-<input id="packWeight" type="number" min="1" max="20000" placeholder="Es. 250">
+<input id="packWeight" type="number" min="1" max="20000" placeholder="Es. 125">
 </div>
 </div>
 <div class="row">
 <div>
 <label for="priceInput">Prezzo confezione (€)</label>
-<input id="priceInput" type="number" step="0.01" min="0" placeholder="Es. 2.49">
+<input id="priceInput" type="number" step="0.01" min="0" placeholder="Es. 1.29">
 </div>
 <div>
 <label for="storeInput">Supermercato</label>
@@ -379,7 +380,6 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 </section>
 
-<!-- SCHEDA 2: ARCHIVIO E CONFRONTO -->
 <section id="viewArchive" class="hidden">
 <div class="card">
 <div class="row" style="align-items:center">
@@ -398,7 +398,6 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 </section>
 
-<!-- SCHEDA 3: CLASSIFICA -->
 <section id="viewRank" class="hidden">
 <div class="card">
 <h2>Classifica dei prodotti salvati</h2>
@@ -407,7 +406,6 @@ footer{font-size:.8rem;color:#64736c;padding:4px 4px 24px}
 </div>
 </section>
 
-<!-- SCHEDA 4: ALTERNATIVE -->
 <section id="viewAlt" class="hidden">
 <div class="card">
 <h2>Prodotti alternativi sul mercato</h2>
