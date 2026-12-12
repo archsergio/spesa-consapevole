@@ -94,6 +94,79 @@ const PANTRY_ESSENTIALS = [
   }
 ];
 
+const METABOLIC_RECIPES = [
+  {
+    id: "r_sgombro_finocchi",
+    title: "Insalata tiepida di sgombro, finocchi e ceci",
+    slot: "meal",
+    minutes: 8,
+    tags: ["sgombro", "tonno", "pesce", "finocchi", "ceci", "legumi", "insalata"],
+    ingredients: "1 scatoletta di sgombro al naturale o in olio EVO scolato, 100 g di ceci già cotti sciacquati, 1 finocchio a fettine sottili, rucola, succo di limone, 1 cucchiaino di olio EVO a crudo.",
+    steps: "Inizia con qualche fettina di finocchio crudo; unisci sgombro, ceci e rucola, condisci con limone e olio EVO a crudo. Piatto completo ad alto potere saziante e basso impatto glicemico.",
+    metabolicNote: "Omega-3 del pesce e fibre di finocchi e ceci proteggono il fegato e riducono la risposta glicemica."
+  },
+  {
+    id: "r_uova_spinaci_segale",
+    title: "Uova strapazzate con spinaci e 1 fetta di segale",
+    slot: "meal",
+    minutes: 7,
+    tags: ["uova", "spinaci", "verdure", "segale", "pane", "colazione", "cena"],
+    ingredients: "2 uova, una manciata di spinacino fresco o surgelato, 1 fetta sottile di pane di segale integrale, 1 cucchiaino di olio EVO, pepe o curcuma.",
+    steps: "Appassisci gli spinaci in padella antiaderente con un filo d'olio, aggiungi le uova sbattute e strapazzale dolcemente senza farle seccare. Accompagna con una sola fetta di segale tostata.",
+    metabolicNote: "Proteine e grassi equilibrati rallentano l'assorbimento dell'amido del pane."
+  },
+  {
+    id: "r_pasta_legumi_broccoli",
+    title: "Pasta di legumi o integrale con cimette di broccoli e olio EVO",
+    slot: "meal",
+    minutes: 12,
+    tags: ["pasta", "legumi", "broccoli", "verdure", "integrale", "riso"],
+    ingredients: "60–70 g di pasta 100% integrale o di lenticchie rosse/ceci, 150 g di cimette di broccoli (anche surgelate), aglio, peperoncino, 1 cucchiaio raso di olio EVO a crudo.",
+    steps: "Cuoci i broccoli con la pasta negli ultimi minuti (oppure mangia una porzione di verdura prima). Scola al dente e condisci a crudo con olio EVO e una spolverata di parmigiano o lievito alimentare.",
+    metabolicNote: "Porzione misurata di carboidrati complessi unita a fibre e proteine vegetali."
+  },
+  {
+    id: "r_merluzzo_zucchine_limone",
+    title: "Filetto di merluzzo o nasello in padella con zucchine",
+    slot: "meal",
+    minutes: 12,
+    tags: ["merluzzo", "nasello", "salmone", "pesce", "zucchine", "verdure"],
+    ingredients: "150–180 g di filetto di merluzzo o nasello (fresco o surgelato scongelato), 150 g di zucchine a rondelle, origano, limone, 1 cucchiaio di olio EVO.",
+    steps: "Rosola brevemente le zucchine con un filo d'olio e origano, aggiungi i filetti di pesce e cuoci coperto a fuoco dolce per 6–8 minuti. Completa con succo di limone a fine cottura.",
+    metabolicNote: "Proteina magra e leggera per il fegato, senza salse elaborate o grassi saturi in eccesso."
+  },
+  {
+    id: "r_bresaola_rucola_grana",
+    title: "Bresaola o fesa di tacchino con rucola, limone e scaglie",
+    slot: "meal",
+    minutes: 5,
+    tags: ["bresaola", "tacchino", "pollo", "rucola", "verdure", "cena"],
+    ingredients: "60–70 g di bresaola della Valtellina o fesa di tacchino arrosto, abbondante rucola, 1 cucchiaino di olio EVO, succo di limone, 15 g di grana/parmigiano a scaglie.",
+    steps: "Disponi la rucola sul piatto, adagia le fette di bresaola o tacchino, aggiungi limone, un filo d'olio EVO e poche scaglie di formaggio.",
+    metabolicNote: "Pronto in 5 minuti, pochissimi grassi saturi e ottima tenuta glicemica."
+  },
+  {
+    id: "r_yogurt_avena_cannella",
+    title: "Yogurt greco bianco con fiocchi d'avena, cannella e noci",
+    slot: "snack",
+    minutes: 5,
+    tags: ["yogurt", "kefir", "avena", "noci", "mandorle", "semi", "colazione", "spuntino"],
+    ingredients: "150 g di yogurt greco bianco 0% o 2% (o kefir), 2–3 cucchiai di fiocchi d'avena integrali, 2–3 noci o 6 mandorle tritate, 1 cucchiaino di semi di chia/lino, cannella.",
+    steps: "Mescola yogurt, fiocchi d'avena e cannella; completa con noci o mandorle e semi. Se vuoi frutta fresca, aggiungi solo 50–80 g di frutti di bosco o mela a cubetti con la buccia.",
+    metabolicNote: "Beta-glucani dell'avena, proteine dello yogurt e grassi delle noci riducono il picco glicemico."
+  },
+  {
+    id: "r_ricotta_cacao_fondente",
+    title: "Crema veloce di ricotta vaccina con cacao amaro e 1 quadretto 85%",
+    slot: "snack",
+    minutes: 5,
+    tags: ["ricotta", "fiocchi", "cioccolato", "fondente", "cacao", "spuntino"],
+    ingredients: "100–120 g di ricotta vaccina fresca ben sgocciolata, 1 cucchiaino di cacao amaro o cannella, 10 g di cioccolato fondente 85%–90% tritato al coltello.",
+    steps: "Lavora la ricotta con una forchetta fino a renderla cremosa, profuma con cannella o cacao amaro e unisci il cioccolato fondente tritato.",
+    metabolicNote: "SODDISFA la voglia di dolce senza zucchero aggiunto e con un carico glicemico molto contenuto."
+  }
+];
+
 const FRESH_PRODUCE_REFERENCE_100G = {
   funghi: {
     match: /\b(fungh[oi]|champignon|pleurotus|porcin[oi]|chiodin[oi]|finferl[oi]|gallinacc[ei]|poker\s+di\s+fungh[oi])\b/i,
@@ -337,7 +410,9 @@ function hasAnyNutrientValue(nutriments) {
     "carbohydrates_100g",
     "sugars_100g",
     "fiber_100g",
-    "proteins_100g"
+    "proteins_100g",
+    "salt_100g",
+    "alcohol_100g"
   ];
   return coreKeys.some(k => {
     const v = nutriments[k];
@@ -389,12 +464,60 @@ function applyProduceReferenceIfMissing(p, forceByTitle = false) {
   return p;
 }
 
+function ensureAlcoholDefaultIfNeeded(p) {
+  if (!p || p._manualEdited) return;
+  const currentAlc = val(p.nutriments, ["alcohol_100g", "alcohol_value", "alcohol"]);
+  if (currentAlc !== null) return;
+  const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
+  const title = `${p?.product_name_it || ""} ${p?.product_name || ""}`;
+  const hay = `${cats} ${title}`.toLowerCase().replace(/_/g, "-");
+  if (/(olive|olives|taggiasca|tonno|tuna|sardine|sgombro|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|the-verde|green-tea|acqua|water|in-aceto|cipolline|cetrioli)/i.test(hay)) {
+    return;
+  }
+  if (/\b(barbera|vino|wines|nebbiolo|chianti|prosecco|spumante|alcoholic-beverages)\b/i.test(hay)) {
+    p.nutriments = {
+      ...(p.nutriments || {}),
+      alcohol_100g: 13.5
+    };
+  } else if (/\b(birra|beer)\b/i.test(hay)) {
+    p.nutriments = {
+      ...(p.nutriments || {}),
+      alcohol_100g: 5.0
+    };
+  }
+}
+
+function hydrateProductState(rawProd, savedMeta = null, code = "") {
+  const mergedNut = {
+    ...((rawProd && rawProd.nutriments) || {}),
+    ...((savedMeta && savedMeta.customNutriments) || {})
+  };
+  const prod = {
+    ...(rawProd || {}),
+    code: String(code || (rawProd && rawProd.code) || (savedMeta && savedMeta.code) || "").trim(),
+    _manualDraft: Boolean(rawProd && rawProd._manualDraft),
+    _manualEdited: Boolean(rawProd && rawProd._manualEdited),
+    _estimatedFromTable: Boolean(rawProd && rawProd._estimatedFromTable),
+    _estimatedPresetKey: rawProd && rawProd._estimatedPresetKey ? rawProd._estimatedPresetKey : null,
+    _customImg: (savedMeta && "customImg" in savedMeta) ? savedMeta.customImg : (rawProd && rawProd._customImg) || null,
+    _photoRemoved: Boolean((savedMeta && savedMeta.photoRemoved) || (rawProd && rawProd._photoRemoved)),
+    nutriments: mergedNut
+  };
+
+  if (!prod._manualEdited) {
+    applyProduceReferenceIfMissing(prod, false);
+    ensureAlcoholDefaultIfNeeded(prod);
+  }
+  return prod;
+}
+
 let stream = null, timer = null, detector = null;
 let currentProduct = null;
 let currentEntryId = null;
 let selectedIds = new Set();
 let isStartingScan = false;
 let pantryFilter = "all";
+let recipeFilter = "all";
 let archiveSortMode = "genre";
 let manualSaveFeedback = "";
 
@@ -409,46 +532,74 @@ const TABS = [
   ["tabArchive", "viewArchive"],
   ["tabRank", "viewRank"],
   ["tabAlt", "viewAlt"],
-  ["tabPantry", "viewPantry"]
+  ["tabPantry", "viewPantry"],
+  ["tabRecipes", "viewRecipes"]
 ];
 
-function ensurePantryTabAndView() {
-  if (!$("tabPantry")) {
-    const tabAlt = $("tabAlt");
-    const tabBar = tabAlt?.parentElement;
-    if (tabBar) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = "tabPantry";
-      btn.className = tabAlt.className.replace(/\bactive\b/g, "").trim();
-      btn.textContent = "Dispensa";
-      tabBar.appendChild(btn);
-    }
+function ensureExtraTabsAndViews() {
+  const tabAlt = $("tabAlt");
+  const tabBar = tabAlt?.parentElement;
+  const viewAlt = $("viewAlt");
+  const container = viewAlt?.parentElement;
+
+  if (tabBar && !$("tabPantry")) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "tabPantry";
+    btn.className = tabAlt.className.replace(/\bactive\b/g, "").trim();
+    btn.textContent = "Dispensa";
+    tabBar.appendChild(btn);
   }
 
-  if (!$("viewPantry")) {
-    const viewAlt = $("viewAlt");
-    const container = viewAlt?.parentElement;
-    if (container) {
-      const sec = document.createElement("section");
-      sec.id = "viewPantry";
-      sec.className = `${viewAlt.className} hidden`.trim();
-      sec.innerHTML = `
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <div>
-            <h2 style="margin:0">Dispensa Base</h2>
-            <div id="pantrySummary" class="muted" style="margin-top:2px"></div>
-          </div>
-          <button type="button" id="resetPantryBtn" class="btn secondary" style="padding:6px 10px;font-size:0.85rem">Azzera spunte</button>
+  if (tabBar && !$("tabRecipes")) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "tabRecipes";
+    btn.className = tabAlt.className.replace(/\bactive\b/g, "").trim();
+    btn.textContent = "Ricette";
+    tabBar.appendChild(btn);
+  }
+
+  if (container && !$("viewPantry")) {
+    const sec = document.createElement("section");
+    sec.id = "viewPantry";
+    sec.className = `${viewAlt.className} hidden`.trim();
+    sec.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">Dispensa Base</h2>
+          <div id="pantrySummary" class="muted" style="margin-top:2px"></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-          <button type="button" class="btn secondary pantry-filter active" data-pfilter="all" style="padding:6px 10px;font-size:0.85rem">Tutti</button>
-          <button type="button" class="btn secondary pantry-filter" data-pfilter="missing" style="padding:6px 10px;font-size:0.85rem">Da comprare</button>
-          <button type="button" class="btn secondary pantry-filter" data-pfilter="stocked" style="padding:6px 10px;font-size:0.85rem">In casa</button>
+        <button type="button" id="resetPantryBtn" class="btn secondary" style="padding:6px 10px;font-size:0.85rem">Azzera spunte</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+        <button type="button" class="btn secondary pantry-filter active" data-pfilter="all" style="padding:6px 10px;font-size:0.85rem">Tutti</button>
+        <button type="button" class="btn secondary pantry-filter" data-pfilter="missing" style="padding:6px 10px;font-size:0.85rem">Da comprare</button>
+        <button type="button" class="btn secondary pantry-filter" data-pfilter="stocked" style="padding:6px 10px;font-size:0.85rem">In casa</button>
+      </div>
+      <div id="pantryList"></div>`;
+    container.appendChild(sec);
+  }
+
+  if (container && !$("viewRecipes")) {
+    const sec = document.createElement("section");
+    sec.id = "viewRecipes";
+    sec.className = `${viewAlt.className} hidden`.trim();
+    sec.innerHTML = `
+      <div style="margin-bottom:10px">
+        <h2 style="margin:0">Ricette Veloci · Diabete Tipo 2 &amp; Fegato Grasso</h2>
+        <div class="muted" style="margin-top:3px;line-height:1.4">
+          Preparazioni rapide con fibre e proteine protettive, porzioni controllate di carboidrati, olio EVO e zero alcol o zuccheri aggiunti.
         </div>
-        <div id="pantryList"></div>`;
-      container.appendChild(sec);
-    }
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+        <button type="button" class="btn secondary recipe-filter active" data-rfilter="all" style="padding:6px 10px;font-size:0.85rem">Tutte</button>
+        <button type="button" class="btn secondary recipe-filter" data-rfilter="fast" style="padding:6px 10px;font-size:0.85rem">Lampo ≤ 10 min</button>
+        <button type="button" class="btn secondary recipe-filter" data-rfilter="meal" style="padding:6px 10px;font-size:0.85rem">Pranzo / Cena</button>
+        <button type="button" class="btn secondary recipe-filter" data-rfilter="snack" style="padding:6px 10px;font-size:0.85rem">Colazione / Spuntino</button>
+      </div>
+      <div id="recipesList"></div>`;
+    container.appendChild(sec);
   }
 
   if ($("resetPantryBtn") && !$("resetPantryBtn").dataset.bound) {
@@ -472,6 +623,61 @@ function ensurePantryTabAndView() {
       renderPantry();
     };
   });
+
+  document.querySelectorAll(".recipe-filter").forEach(btn => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.onclick = () => {
+      recipeFilter = btn.dataset.rfilter || "all";
+      document.querySelectorAll(".recipe-filter").forEach(b => {
+        b.classList.toggle("active", b.dataset.rfilter === recipeFilter);
+      });
+      renderRecipes();
+    };
+  });
+}
+
+function renderRecipes() {
+  ensureExtraTabsAndViews();
+  const listEl = $("recipesList");
+  if (!listEl) return;
+
+  const activeName = currentProduct ? (currentProduct.product_name_it || currentProduct.product_name || "").toLowerCase() : "";
+  const activeTokens = activeName.split(/[^a-zàèéìòù0-9]+/i).filter(t => t.length >= 4);
+
+  const scored = METABOLIC_RECIPES.map(r => {
+    const matchesProduct = activeTokens.length > 0 && r.tags.some(tag =>
+      activeTokens.some(tok => tag.includes(tok) || tok.includes(tag))
+    );
+    return { ...r, matchesProduct };
+  });
+
+  const filtered = scored.filter(r => {
+    if (recipeFilter === "fast") return r.minutes <= 10;
+    if (recipeFilter === "meal") return r.slot === "meal";
+    if (recipeFilter === "snack") return r.slot === "snack";
+    return true;
+  });
+
+  filtered.sort((a, b) => Number(b.matchesProduct) - Number(a.matchesProduct) || a.minutes - b.minutes);
+
+  const productBanner = currentProduct
+    ? `<div class="traffic-card" style="margin-bottom:12px;border-left:4px solid #2563eb">
+        <div class="traffic-heading">Prodotto attivo: ${esc(currentProduct.product_name_it || currentProduct.product_name || "Prodotto")}</div>
+        <div class="muted" style="margin-top:3px">Le ricette più affini compaiono per prime; se il prodotto è un alcolico, meglio evitarlo per proteggere il fegato.</div>
+      </div>`
+    : "";
+
+  listEl.innerHTML = productBanner + filtered.map(r => `
+    <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid ${r.matchesProduct ? "#2563eb" : "#0d9488"}">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
+        <div class="traffic-heading">${r.matchesProduct ? "★ " : ""}${esc(r.title)}</div>
+        <span class="badge green">${r.minutes} min · ${r.slot === "snack" ? "Colazione / Spuntino" : "Pranzo / Cena"}</span>
+      </div>
+      <p style="margin:6px 0 4px"><b>Ingredienti:</b> ${esc(r.ingredients)}</p>
+      <p style="margin:4px 0"><b>Preparazione:</b> ${esc(r.steps)}</p>
+      <div class="muted" style="margin-top:4px;font-size:0.86rem">${esc(r.metabolicNote)}</div>
+    </div>`).join("");
 }
 
 function deleteArchiveItemsByIds(idsToDelete) {
@@ -573,7 +779,7 @@ function savePantryChecked(setObj) {
 }
 
 function renderPantry() {
-  ensurePantryTabAndView();
+  ensureExtraTabsAndViews();
   const listEl = $("pantryList");
   const summaryEl = $("pantrySummary");
   if (!listEl) return;
@@ -645,7 +851,7 @@ function renderPantry() {
 }
 
 function switchTab(activeTabId) {
-  ensurePantryTabAndView();
+  ensureExtraTabsAndViews();
   stopScan();
   TABS.forEach(([tabId, viewId]) => {
     const active = tabId === activeTabId;
@@ -656,10 +862,11 @@ function switchTab(activeTabId) {
   if (activeTabId === "tabRank") renderRanking();
   if (activeTabId === "tabAlt") loadAlternatives();
   if (activeTabId === "tabPantry") renderPantry();
+  if (activeTabId === "tabRecipes") renderRecipes();
 }
 
 function bindTabs() {
-  ensurePantryTabAndView();
+  ensureExtraTabsAndViews();
   TABS.forEach(([tabId]) => {
     const el = $(tabId);
     if (el && !el.dataset.tabBound) {
@@ -978,7 +1185,7 @@ function parseQuantityGrams(p) {
     return Math.round(rawQty);
   }
 
-  const alcohol = val(p?.nutriments, ["alcohol_100g"]);
+  const alcohol = val(p?.nutriments, ["alcohol_100g", "alcohol_value", "alcohol"]);
   if (alcohol !== null && alcohol > 0) {
     return 750;
   }
@@ -1033,7 +1240,8 @@ function createManualProductDraft(code, activeStore) {
       sugars_100g: null,
       fiber_100g: null,
       proteins_100g: null,
-      salt_100g: null
+      salt_100g: null,
+      alcohol_100g: null
     },
     ingredients_text_it: "",
     _manualDraft: true,
@@ -1073,31 +1281,7 @@ async function findProduct(code, savedMeta = null) {
     const data = await r.json();
     if (data.status !== 1 || !data.product) throw Error("Non trovato");
 
-    currentProduct = {
-      ...data.product,
-      code,
-      _manualDraft: false
-    };
-
-    if (matchingEntry?.customNutriments && hasAnyNutrientValue(matchingEntry.customNutriments)) {
-      currentProduct.nutriments = {
-        ...(currentProduct.nutriments || {}),
-        ...matchingEntry.customNutriments
-      };
-      currentProduct._manualEdited = Boolean(matchingEntry.raw?._manualEdited);
-      currentProduct._estimatedFromTable = Boolean(matchingEntry.raw?._estimatedFromTable);
-    } else {
-      applyProduceReferenceIfMissing(currentProduct, false);
-    }
-
-    if (matchingEntry?.photoRemoved) {
-      currentProduct._photoRemoved = true;
-      currentProduct._customImg = null;
-    } else if (matchingEntry?.customImg) {
-      currentProduct._customImg = matchingEntry.customImg;
-      currentProduct._photoRemoved = false;
-    }
-
+    currentProduct = hydrateProductState({ ...data.product, _manualDraft: false }, matchingEntry, code);
     currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
 
     if ($("portion")) $("portion").value = matchingEntry?.portion || 100;
@@ -1109,24 +1293,11 @@ async function findProduct(code, savedMeta = null) {
     renderProduct(currentProduct);
   } catch (e) {
     if (matchingEntry?.raw) {
-      const mergedNut = { ...(matchingEntry.raw.nutriments || {}), ...(matchingEntry.customNutriments || {}) };
-      currentProduct = {
-        ...matchingEntry.raw,
-        code,
-        _manualDraft: true,
-        _manualEdited: Boolean(matchingEntry.raw._manualEdited && hasAnyNutrientValue(mergedNut)),
-        _estimatedFromTable: Boolean(matchingEntry.raw._estimatedFromTable),
-        _customImg: matchingEntry.customImg ?? matchingEntry.raw._customImg ?? null,
-        _photoRemoved: Boolean(matchingEntry.photoRemoved || matchingEntry.raw._photoRemoved),
-        nutriments: mergedNut
-      };
-      if (!hasAnyNutrientValue(currentProduct.nutriments)) {
-        applyProduceReferenceIfMissing(currentProduct, true);
-      }
+      currentProduct = hydrateProductState({ ...matchingEntry.raw, _manualDraft: true }, matchingEntry, code);
       currentEntryId = matchingEntry.id;
       manualSaveFeedback = "Caricato dall'Archivio locale.";
       if ($("portion")) $("portion").value = matchingEntry.portion || 100;
-      if ($("packWeight")) $("packWeight").value = matchingEntry.packWeight || "";
+      if ($("packWeight")) $("packWeight").value = matchingEntry.packWeight || parseQuantityGrams(currentProduct);
       if ($("priceInput")) $("priceInput").value = matchingEntry.price || "";
       if ($("storeInput")) $("storeInput").value = matchingEntry.store ?? activeStore;
       switchTab("tabScan");
@@ -1134,10 +1305,10 @@ async function findProduct(code, savedMeta = null) {
       return;
     }
 
-    currentProduct = createManualProductDraft(code, activeStore);
+    currentProduct = hydrateProductState(createManualProductDraft(code, activeStore), null, code);
     applyProduceReferenceIfMissing(currentProduct, true);
     currentEntryId = makeEntryId(code, activeStore);
-    manualSaveFeedback = "Scheda ortofrutta pronta: indica tipo/varietà (es. Funghi misti, Castagne, Mele, Patate), quantità e supermercato.";
+    manualSaveFeedback = "Scheda pronta: indica tipo/varietà (es. Funghi misti, Castagne, Barbera), quantità e supermercato.";
     if ($("portion")) $("portion").value = 100;
     if ($("packWeight")) $("packWeight").value = "";
     if ($("priceInput")) $("priceInput").value = "";
@@ -1171,7 +1342,7 @@ function evaluateProduct(p, portion) {
   const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
   const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
-  const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0);
+  const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0) || detectStrictAlcoholic(p, alcohol);
   const isFreshProduce = isSeasonalProduceItem(p);
 
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5 && detectStrictAlcoholic(p, alcohol);
@@ -1423,10 +1594,11 @@ function renderManualNutrientsEditor(p) {
   const fVal = val(n, ["fiber_100g"]);
   const protVal = val(n, ["proteins_100g"]);
   const saltVal = val(n, ["salt_100g"]);
+  const alcVal = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const titleVal = p.product_name_it || p.product_name || "";
   const brandVal = p.brands || "";
 
-  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/varietà (es. Funghi misti, Castagne, Mele, Patate), quantità e supermercato; i valori restano sempre modificabili.</div>`;
+  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Indica tipo/varietà (es. Funghi misti, Castagne, Barbera), quantità e supermercato; i valori restano sempre modificabili.</div>`;
   if (p._manualEdited) {
     statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto.</div>`;
   } else if (p._estimatedFromTable) {
@@ -1442,8 +1614,8 @@ function renderManualNutrientsEditor(p) {
 
   const metaFields = `
     <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Funghi misti, Castagne, Mele" style="width:100%"></label>
-      <label style="font-size:0.82rem">Provenienza / Nota<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia / Stagionale" style="width:100%"></label>
+      <label style="font-size:0.82rem">Tipo / Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Funghi misti, Castagne, Barbera" style="width:100%"></label>
+      <label style="font-size:0.82rem">Provenienza / Nota<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia / Cantina" style="width:100%"></label>
     </div>`;
 
   return `
@@ -1460,6 +1632,7 @@ function renderManualNutrientsEditor(p) {
         <label style="font-size:0.82rem">Fibre g<br><input id="edFiber" type="number" step="0.1" value="${fVal ?? ""}" style="width:100%"></label>
         <label style="font-size:0.82rem">Proteine g<br><input id="edProtein" type="number" step="0.1" value="${protVal ?? ""}" style="width:100%"></label>
         <label style="font-size:0.82rem">Sale g<br><input id="edSalt" type="number" step="0.01" value="${saltVal ?? ""}" style="width:100%"></label>
+        <label style="font-size:0.82rem">Gradazione alcolica % vol<br><input id="edAlcohol" type="number" step="0.1" min="0" max="100" value="${alcVal ?? ""}" placeholder="Es. 13.5" style="width:100%"></label>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
         <button type="button" id="applyManualNutrientsBtn" class="btn secondary" style="padding:6px 12px;font-size:0.85rem">Aggiorna scheda</button>
@@ -1467,6 +1640,23 @@ function renderManualNutrientsEditor(p) {
       </div>
       ${feedbackHtml}
     </div>`;
+}
+
+function buildCustomNutrientsSnapshot(p) {
+  const n = p.nutriments || {};
+  const alc = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
+  if (!p._manualEdited && !p._estimatedFromTable && alc === null) return null;
+  return {
+    "energy-kcal_100g": n["energy-kcal_100g"] ?? null,
+    fat_100g: n.fat_100g ?? null,
+    "saturated-fat_100g": n["saturated-fat_100g"] ?? null,
+    carbohydrates_100g: n.carbohydrates_100g ?? null,
+    sugars_100g: n.sugars_100g ?? null,
+    fiber_100g: n.fiber_100g ?? null,
+    proteins_100g: n.proteins_100g ?? null,
+    salt_100g: n.salt_100g ?? null,
+    alcohol_100g: alc
+  };
 }
 
 function bindManualNutrientsEvents(p) {
@@ -1502,6 +1692,7 @@ function bindManualNutrientsEvents(p) {
       const f = parseOpt("edFiber");
       const prot = parseOpt("edProtein");
       const salt = parseOpt("edSalt");
+      const alc = parseOpt("edAlcohol");
 
       if (!currentProduct._origNutriments) {
         currentProduct._origNutriments = { ...(currentProduct.nutriments || {}) };
@@ -1523,20 +1714,27 @@ function bindManualNutrientsEvents(p) {
       ].every(([v, pv]) => v === null || Math.abs(v - pv) < 0.05);
 
       const updatedNutriments = { ...(currentProduct.nutriments || {}) };
-      const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt].some(x => x !== null);
-      if (kcal !== null) updatedNutriments["energy-kcal_100g"] = kcal;
-      if (fat !== null) updatedNutriments.fat_100g = fat;
-      if (sat !== null) updatedNutriments["saturated-fat_100g"] = sat;
-      if (c !== null) updatedNutriments.carbohydrates_100g = c;
-      if (s !== null) updatedNutriments.sugars_100g = s;
-      if (f !== null) updatedNutriments.fiber_100g = f;
-      if (prot !== null) updatedNutriments.proteins_100g = prot;
-      if (salt !== null) updatedNutriments.salt_100g = salt;
+      const fieldsMap = [
+        ["energy-kcal_100g", kcal],
+        ["fat_100g", fat],
+        ["saturated-fat_100g", sat],
+        ["carbohydrates_100g", c],
+        ["sugars_100g", s],
+        ["fiber_100g", f],
+        ["proteins_100g", prot],
+        ["salt_100g", salt],
+        ["alcohol_100g", alc]
+      ];
+      for (const [k, v] of fieldsMap) {
+        updatedNutriments[k] = v;
+      }
 
+      const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt, alc].some(x => x !== null);
       currentProduct.nutriments = updatedNutriments;
 
       if (titleChanged && isSeasonalProduceItem(currentProduct) && (!hasAnyNut || stillMatchesPrevPreset)) {
         applyProduceReferenceIfMissing(currentProduct, true);
+        ensureAlcoholDefaultIfNeeded(currentProduct);
         currentProduct._manualEdited = false;
       } else if (hasAnyNut) {
         currentProduct._manualEdited = true;
@@ -1561,16 +1759,7 @@ function bindManualNutrientsEvents(p) {
             ...archive[idx],
             name: currentProduct.product_name_it || currentProduct.product_name || archive[idx].name,
             brand: currentProduct.brands ?? archive[idx].brand,
-            customNutriments: (currentProduct._manualEdited || currentProduct._estimatedFromTable) ? {
-              "energy-kcal_100g": currentProduct.nutriments["energy-kcal_100g"],
-              fat_100g: currentProduct.nutriments.fat_100g,
-              "saturated-fat_100g": currentProduct.nutriments["saturated-fat_100g"],
-              carbohydrates_100g: currentProduct.nutriments.carbohydrates_100g,
-              sugars_100g: currentProduct.nutriments.sugars_100g,
-              fiber_100g: currentProduct.nutriments.fiber_100g,
-              proteins_100g: currentProduct.nutriments.proteins_100g,
-              salt_100g: currentProduct.nutriments.salt_100g
-            } : archive[idx].customNutriments,
+            customNutriments: buildCustomNutrientsSnapshot(currentProduct),
             rankColor: ev.rankColor,
             rankText: ev.rankText,
             rankPoints: ev.rankPoints,
@@ -1597,6 +1786,7 @@ function bindManualNutrientsEvents(p) {
       if (!hasAnyNutrientValue(currentProduct.nutriments)) {
         applyProduceReferenceIfMissing(currentProduct, true);
       }
+      ensureAlcoholDefaultIfNeeded(currentProduct);
       manualSaveFeedback = "Ripristinati i valori.";
       renderProduct(currentProduct);
     };
@@ -1923,6 +2113,7 @@ function saveCurrentToArchive() {
       currentProduct.product_name = t;
       if (t !== prevTitle && isSeasonalProduceItem(currentProduct) && !currentProduct._manualEdited) {
         applyProduceReferenceIfMissing(currentProduct, true);
+        ensureAlcoholDefaultIfNeeded(currentProduct);
       }
     }
   }
@@ -1946,17 +2137,7 @@ function saveCurrentToArchive() {
   const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Frutta e Verdura";
   const archive = getArchive().filter(x => x.id !== entryId);
 
-  const customNutriments = (currentProduct._manualEdited || currentProduct._estimatedFromTable) ? {
-    "energy-kcal_100g": currentProduct.nutriments?.["energy-kcal_100g"],
-    fat_100g: currentProduct.nutriments?.fat_100g,
-    "saturated-fat_100g": currentProduct.nutriments?.["saturated-fat_100g"],
-    carbohydrates_100g: currentProduct.nutriments?.carbohydrates_100g,
-    sugars_100g: currentProduct.nutriments?.sugars_100g,
-    fiber_100g: currentProduct.nutriments?.fiber_100g,
-    proteins_100g: currentProduct.nutriments?.proteins_100g,
-    salt_100g: currentProduct.nutriments?.salt_100g
-  } : null;
-
+  const customNutriments = buildCustomNutrientsSnapshot(currentProduct);
   const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
   const effectiveImg = getEffectiveProductImage(currentProduct);
 
@@ -2014,18 +2195,7 @@ function renderArchive() {
   }
 
   const enriched = rawList.map(item => {
-    const prod = item.raw ? {
-      ...item.raw,
-      _manualDraft: Boolean(item.raw._manualDraft),
-      _manualEdited: Boolean(item.raw._manualEdited),
-      _estimatedFromTable: Boolean(item.raw._estimatedFromTable),
-      _customImg: item.customImg ?? item.raw._customImg ?? null,
-      _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
-      nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-    } : {
-      _customImg: item.customImg || null,
-      _photoRemoved: Boolean(item.photoRemoved)
-    };
+    const prod = hydrateProductState(item.raw, item, item.code);
     const ev = evaluateProduct(prod, item.portion || 100);
     const genre = typeof detectProductGenre === "function"
       ? detectProductGenre({
@@ -2116,11 +2286,7 @@ function renderArchive() {
       manualSaveFeedback = "";
       if (item.raw) {
         currentProduct = prod;
-        currentProduct.code = item.code;
         currentEntryId = item.id;
-        if (!hasAnyNutrientValue(currentProduct.nutriments)) {
-          applyProduceReferenceIfMissing(currentProduct, true);
-        }
         if ($("barcode")) $("barcode").value = item.code;
         if ($("portion")) $("portion").value = item.portion || 100;
         if ($("packWeight")) $("packWeight").value = item.packWeight || "";
@@ -2140,10 +2306,7 @@ function renderComparison() {
   const items = archive
     .filter(x => selectedIds.has(String(x.id)))
     .map(item => {
-      const prod = item.raw ? {
-        ...item.raw,
-        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-      } : {};
+      const prod = hydrateProductState(item.raw, item, item.code);
       const ev = evaluateProduct(prod, item.portion || 100);
       const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
       return { item, ev, pricePerKg };
@@ -2245,15 +2408,7 @@ function renderComparison() {
 function renderRanking() {
   const list = [...getArchive()]
     .map(item => {
-      const prod = item.raw ? {
-        ...item.raw,
-        _customImg: item.customImg ?? item.raw._customImg ?? null,
-        _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
-        nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-      } : {
-        _customImg: item.customImg || null,
-        _photoRemoved: Boolean(item.photoRemoved)
-      };
+      const prod = hydrateProductState(item.raw, item, item.code);
       const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
       return { item, prod, ev: evaluateProduct(prod, item.portion || 100), displayImg };
     })
