@@ -1,495 +1,221 @@
-const ADDITIVE_DB = {
-  E102: { name: "Tartrazina", risk: "high", label: "Sconsigliato" },
-  E110: { name: "Giallo tramonto", risk: "high", label: "Sconsigliato" },
-  E122: { name: "Azorubina", risk: "high", label: "Sconsigliato" },
-  E124: { name: "Ponceau 4R", risk: "high", label: "Sconsigliato" },
-  E129: { name: "Rosso Allura", risk: "high", label: "Sconsigliato" },
-  E150C: { name: "Caramello ammoniacale", risk: "limited", label: "Moderato" },
-  E150D: { name: "Caramello solfito-ammoniacale", risk: "high", label: "Sconsigliato" },
-  E171: { name: "Biossido di titanio", risk: "high", label: "Evitare" },
-  E211: { name: "Benzoato di sodio", risk: "limited", label: "Moderato" },
-  E220: { name: "Anidride solforosa", risk: "limited", label: "Moderato" },
-  E249: { name: "Nitrito di potassio", risk: "high", label: "Sconsigliato" },
-  E250: { name: "Nitrito di sodio", risk: "high", label: "Sconsigliato" },
-  E251: { name: "Nitrato di sodio", risk: "limited", label: "Moderato" },
-  E252: { name: "Nitrato di potassio", risk: "limited", label: "Moderato" },
-  E320: { name: "BHA (antiossidante)", risk: "high", label: "Sconsigliato" },
-  E321: { name: "BHT (antiossidante)", risk: "high", label: "Sconsigliato" },
-  E330: { name: "Acido citrico", risk: "none", label: "Sicuro" },
-  E300: { name: "Acido ascorbico (Vit. C)", risk: "none", label: "Sicuro" },
-  E322: { name: "Lecitine", risk: "none", label: "Sicuro" },
-  E407: { name: "Carragenina", risk: "limited", label: "Moderato" },
-  E412: { name: "Gomma di guar", risk: "none", label: "Sicuro" },
-  E415: { name: "Gomma di xantano", risk: "none", label: "Sicuro" },
-  E471: { name: "Mono- e digliceridi degli acidi grassi", risk: "limited", label: "Ultra-processato" },
-  E621: { name: "Glutammato monosodico", risk: "limited", label: "Moderato" },
-  E950: { name: "Acesulfame K", risk: "limited", label: "Moderato" },
-  E951: { name: "Aspartame", risk: "limited", label: "Moderato" },
-  E955: { name: "Sucralosio", risk: "limited", label: "Moderato" }
+const ADDITIVE_MAP = {
+  E100: { name: "Curcumina", risk: "none", label: "Naturale" },
+  E150A: { name: "Caramello semplice", risk: "limited", label: "Moderato" },
+  E150C: { name: "Caramello all'ammonio", risk: "high", label: "Da limitare" },
+  E150D: { name: "Caramello solfito-ammoniacale", risk: "high", label: "Da limitare" },
+  E160A: { name: "Caroteni", risk: "none", label: "Naturale" },
+  E200: { name: "Acido sorbico", risk: "limited", label: "Conservante" },
+  E202: { name: "Sorbato di potassio", risk: "limited", label: "Conservante" },
+  E250: { name: "Nitrito di sodio", risk: "high", label: "Da limitare" },
+  E252: { name: "Nitrato di potassio", risk: "high", label: "Da limitare" },
+  E300: { name: "Acido ascorbico (vitamina C)", risk: "none", label: "Antiossidante" },
+  E306: { name: "Tocoferoli (vitamina E)", risk: "none", label: "Antiossidante" },
+  E322: { name: "Lecitine", risk: "limited", label: "Emulsionante" },
+  E330: { name: "Acido citrico", risk: "none", label: "Correttore acidità" },
+  E407: { name: "Carragenina", risk: "limited", label: "Addensante" },
+  E412: { name: "Farina di semi di guar", risk: "none", label: "Fibra addensante" },
+  E415: { name: "Gomma di xantano", risk: "limited", label: "Addensante" },
+  E440: { name: "Pectine", risk: "none", label: "Fibra naturale" },
+  E450: { name: "Difosfati", risk: "high", label: "Fosfati" },
+  E451: { name: "Trifosfati", risk: "high", label: "Fosfati" },
+  E452: { name: "Polifosfati", risk: "high", label: "Fosfati" },
+  E471: { name: "Mono- e digliceridi degli acidi grassi", risk: "limited", label: "Emulsionante" },
+  E500: { name: "Carbonati di sodio", risk: "none", label: "Lievito/regolatore" },
+  E950: { name: "Acesulfame K", risk: "limited", label: "Edulcorante" },
+  E951: { name: "Aspartame", risk: "limited", label: "Edulcorante" },
+  E955: { name: "Sucralosio", risk: "limited", label: "Edulcorante" },
+  E960: { name: "Glicosidi steviolici", risk: "limited", label: "Edulcorante" }
 };
 
-function classifyAdditive(tag) {
-  const code = String(tag || "").replace(/^en:/i, "").toUpperCase().trim();
-  if (ADDITIVE_DB[code]) {
-    return { code, ...ADDITIVE_DB[code] };
-  }
-  return { code, name: "Additivo alimentare", risk: "limited", label: "Da valutare" };
-}
-
-const DAILY_SUGAR_LIMIT_G = 25;
-
-function detectProductGenre(p) {
-  const cats = Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : "";
-  const rawTitle = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""} ${p?.quantity || ""}`;
-  const text = `${cats} ${rawTitle}`.toLowerCase().replace(/_/g, "-");
-  const alcohol100 = Number(p?.nutriments?.alcohol_100g);
-
-  // 1. Frutta e Verdura (intercetta esplicitamente "minestrone")
-  if (/(minestrone|minestroni)/i.test(text)) {
-    return "Frutta e Verdura";
-  }
-
-  const isPlantDrink = /(bevanda-di-soia|bevanda di soia|latte-di-soia|latte di soia|bevanda-di-avena|bevanda di avena|latte-d-avena|latte d avena|bevanda-di-mandorla|bevanda di mandorla|latte-di-mandorla|latte di mandorla|bevanda-di-riso|latte-di-riso|soya-milks|oat-milks|almond-milks|rice-milks)/i.test(text);
-  const isNonAlcoholFood = /(olive|olives|taggiasca|tonno|sgombro|sardine|vongol|cozz|calamar|gamber|polpo|carciofi|peperoncino|cioccolato|chocolate|cacao|muesli|musli|cruesli|cuesli|knusper|corn-flakes|yogurt|skyr|muller|müller|cipolline|cetrioli|melanzane|olio|polpa|pomodoro|pomodori|passata|pelati)/i.test(text);
-
-  // 12. Bevande
-  if (
-    !isPlantDrink &&
-    !isNonAlcoholFood &&
-    (
-      (Number.isFinite(alcohol100) && alcohol100 > 0.5) ||
-      /\b(alcoholic-beverages|wines|beers|spirits|liqueurs|waters|coffees|teas|fruit-juices|sodas|vino|vini|birra|birre|prosecco|spumante|franciacorta|champagne|barbera|nebbiolo|chianti|amarone|lambrusco|vermentino|chardonnay|merlot|cabernet|sangiovese|whisky|whiskey|rum|gin|vodka|grappa|amaro|amari|liquore|liquori|sidro|cider|aperitivo|vermuth|cognac|brandy|tequila|acqua|caffe|caffè|espresso|moka|the|tè|infuso|infusi|tisana|tisane|succo|succhi|spremuta|nettare|bibita|bibite|cola|aranciata|chinotto|limonata|te-freddo|tè-freddo)\b/i.test(text)
-    )
-  ) {
-    return "Bevande";
-  }
-
-  // 7. Alternative vegetali
-  if (
-    isPlantDrink ||
-    /\b(tofu|tempeh|seitan|yogurt-vegetale|yogurt vegetale|dessert-di-soia|budino-di-soia|formaggio-vegetale|mozzarella-vegetale|burger-vegetale|cotoletta-vegetale)\b/i.test(text)
-  ) {
-    return "Alternative vegetali";
-  }
-
-  // 5. Pesce e prodotti ittici
-  if (
-    /\b(vongole|vongola|cozze|cozza|calamari|calamaro|gamberi|gambero|gamberetti|polpo|seppie|seppia|molluschi|mollusca|crostacei|scampi|astice|tonno|sgombro|sardine|sardina|alici|alice|acciughe|acciuga|salmone|merluzzo|nasello|orata|branzino|trota|baccala|baccalà|pesce|fish|seafood|ittici|conserve-di-pesce|canned-fish)\b/i.test(text)
-  ) {
-    return "Pesce e prodotti ittici";
-  }
-
-  // 9. Condimenti, Oli e Spezie
-  if (
-    /\b(olio extra vergine|olio extravergine|olio-extravergine|olio-extra-vergine|olio di oliva|olio-di-oliva|olio di semi|olio-di-semi|olio-di-girasole|olio-di-mais|olio|olive-oils|oils|vegetable-oils|aceto|aceto-balsamico|aceto-di-mele|vinegar|sale|salt|spezie|spezia|spices|origano|rosmarino|salvia|alloro|pepe|peperoncino-in-polvere|curcuma|cannella|paprika|zafferano|dado|dadi|brodo|maionese|mayonnaise|senape|mustard|ketchup|barbecue|condimento|condimenti)\b/i.test(text)
-  ) {
-    return "Condimenti, Oli e Spezie";
-  }
-
-  // 10. Conserve e Piatti pronti (polpa, passata, pelati, conserve di pomodoro, sottaceti, sottoli, sughi, piatti pronti)
-  if (
-    /(polpa|passata|pelati|pomodoro|pomodori|fior di polpa|rodolfi|sugo|sughi|ragu|ragù|pesto|salsa|salse|sottaceti|sottoli|sott-olio|in aceto|in-aceto|agrodolce|giardiniera|olive|olives|taggiasca|denocciolat|carciofi tagliati|carciofi-tagliati|melanzane con peperoni|melanzane-con-peperoni|melanzane grigliate|peperoni arrostiti|cetrioli in|cetrioli-in|cipolline|zuppa|zuppe|minestre|vellutata|vellutate|piatto-pronto|piatti-pronti|crepes|crêpes|lasagne|cannelloni|gnocchi-alla-sorrentina|cotto-a-vapore|ready-meals|soups|pickles|conserve)/i.test(text)
-  ) {
-    return "Conserve e Piatti pronti";
-  }
-
-  // 3. Legumi
-  if (
-    /\b(legumi|legume|fagioli|fagiolo|borlotti|cannellini|spagna|neri|rossi|ceci|lenticchie|lenticchia|piselli|pisello|fave|fava|soia|edamame|lupini|cicerchie|beans|chickpeas|lentils|peas)\b/i.test(text)
-  ) {
-    return "Legumi";
-  }
-
-  // 11. Dolci, Snack e Colazione
-  if (
-    /\b(biscuit|biscotti|frollini|wafer|merendine|merendina|brioche|croissant|torta|dolci|dolce|cioccolato|chocolate|cacao|miele|honey|marmellata|marmellate|confettura|confetture|composta|composte|jams|marmalades|zucchero|sugar|gelato|gelati|sorbetto|pancake|crema-spalmabile|creme-spalmabili|nutella|nocciolata|patatine|chips|snack-salati|salted-snacks|popcorn|nachos|tortilla-chips|salatini|corn-flakes|corn flakes|cereali-da-colazione|breakfast-cereals|muesli|musli|cruesli|cuesli|knusper|granola|porridge|fiocchi-d-avena|fiocchi d avena)\b/i.test(text)
-  ) {
-    return "Dolci, Snack e Colazione";
-  }
-
-  // 2. Pasta, pane e derivati
-  if (
-    /\b(pasta|cappelletti|ravioli|tortellini|tortelloni|agnolotti|pansoti|pasta-fresca|pasta-ripiena|spaghetti|penne|fusilli|rigatoni|tagliatelle|maccheroni|gnocchi|riso|rice|basmati|venere|farro|orzo|miglio|grano-saraceno|couscous|quinoa|pane|bread|panbauletto|pancarre|fette-biscottate|cracker|crackers|grissini|taralli|gallette|piadina|focaccia|farina|farine|semola|amidi)\b/i.test(text)
-  ) {
-    return "Pasta, pane e derivati";
-  }
-
-  // 8. Frutta secca
-  if (
-    /\b(frutta-secca|frutta secca|noci|noce|mandorle|mandorla|nocciole|nocciola|pistacchi|pistacchio|anacardi|arachidi|pinoli|semi-di-zucca|semi-di-lino|semi-di-chia|semi-di-girasole|semi-di-sesamo|burro-d-arachidi|crema-di-nocciole-100|crema-di-mandorle|nuts|seeds)\b/i.test(text)
-  ) {
-    return "Frutta secca";
-  }
-
-  // 6. Latticini, Formaggi e uova
-  if (
-    /\b(latte|milk|yogurt|skyr|kefir|muller|müller|formaggio|formaggi|cheese|ricotta|mozzarella|stracchino|robiola|gorgonzola|parmigiano|grana|pecorino|fontina|provola|caciotta|burro|butter|panna|cream|fiocchi-di-latte|uova|uovo|eggs|egg)\b/i.test(text)
-  ) {
-    return "Latticini, Formaggi e uova";
-  }
-
-  // 4. Carne e Salumi
-  if (
-    /\b(carne|carni|meat|pollo|tacchino|manzo|vitello|maiale|agnello|coniglio|prosciutto|crudo|cotto|salame|salumi|affettati|bresaola|mortadella|wurstel|würstel|salsiccia|coppa|pancetta|speck|insaccati|hamburger-di-carne)\b/i.test(text)
-  ) {
-    return "Carne e Salumi";
-  }
-
-  // 1. Frutta e Verdura
-  if (
-    /\b(frutta|fruit|fruits|frutti-di-bosco|frutti di bosco|mirtilli|mirtillo|lamponi|lampone|more|mora|fragole|fragola|ribes|mele|mela|pere|pera|banane|banana|arance|arancia|pesche|pesca|albicocche|albicocca|uva|kiwi|ananas|mango|avocado|verdura|verdure|ortaggi|vegetables|patate|patata|tuberi|funghi|fungo|mushrooms|erbe-aromatiche|basilico|prezzemolo|menta-fresca|coriandolo|carciofi|carciofo|finocchi|finocchio|broccoli|broccolo|spinaci|spinacino|zucchine|zucchina|carote|carota|radicchio|rucola|insalata|melanzane|cavolfiore|cetrioli|cipolle|porri|sedano|peperoni|peperone)\b/i.test(text)
-  ) {
-    return "Frutta e Verdura";
-  }
-
-  return "Conserve e Piatti pronti";
-}
-
-function detectProductCategoryKey(p) {
-  const g = detectProductGenre(p);
-  const text = `${Array.isArray(p?.categories_tags) ? p.categories_tags.join(" ") : ""} ${p?.product_name_it || ""} ${p?.product_name || ""}`.toLowerCase().replace(/_/g, "-");
-
-  if (g === "Bevande") {
-    const alcohol100 = Number(p?.nutriments?.alcohol_100g);
-    if ((Number.isFinite(alcohol100) && alcohol100 > 0.5) || /\b(vino|vini|birra|birre|prosecco|spumante|whisky|rum|gin|vodka|grappa|amaro|liquore|sidro|cider|aperitivo)\b/i.test(text)) {
-      return "alcohol";
-    }
-    return "drinks";
-  }
-  if (g === "Pasta, pane e derivati") {
-    if (/(cracker|grissini|taralli|gallette|fette-biscottate)/i.test(text)) return "crackers";
-    if (/(riso|rice|basmati|venere|orzo|farro)/i.test(text)) return "rice";
-    if (/(pasta|cappelletti|ravioli|tortellini|spaghetti|penne|fusilli|rigatoni)/i.test(text)) return "pasta";
-    return "bread";
-  }
-  if (g === "Dolci, Snack e Colazione") {
-    if (/(corn-flakes|cereali|muesli|musli|cruesli|cuesli|knusper|granola|porridge|fiocchi-d-avena)/i.test(text)) return "cereals";
-    return /(cioccolato|chocolate|cacao)/i.test(text) ? "chocolate" : "biscuits";
-  }
-  if (g === "Pesce e prodotti ittici") return "fish";
-  if (g === "Latticini, Formaggi e uova") return "yogurt";
-  if (g === "Carne e Salumi") return "cured_meats";
-  if (g === "Legumi") return "legumes";
-  if (g === "Frutta secca") return "nuts";
-  if (g === "Condimenti, Oli e Spezie") return "condiments";
-  if (g === "Frutta e Verdura") return "produce";
-  if (g === "Alternative vegetali") return "plant_alt";
-  return "general";
-}
-
 const ITALIAN_SUPERMARKET_ALTERNATIVES = {
-  alcohol: [
-    { name: "Acqua frizzante con limone fresco, zenzero o cetriolo", benefit: "Nessun apporto di alcol né zuccheri liberi a carico del fegato." },
-    { name: "Tè verde freddo o infuso non zuccherato", benefit: "Alternativa serale o conviviale senza impatto epatico o glicemico." }
+  yogurt_dairy: [
+    { name: "Yogurt greco bianco 0% o 2% senza zuccheri aggiunti (es. Total Fage, Milbona, linea supermercato)", benefit: "Alto contenuto proteico e zuccheri naturalmente bassi (~3–4 g/100 g), ottimo su glicemia e sazietà." },
+    { name: "Yogurt bianco naturale o kefir bianco senza zuccheri", benefit: "Senza aromi o zuccheri aggiunti; puoi aggiungere cannella o caffè/cacao amaro a casa." },
+    { name: "Fiocchi di latte magri o ricotta vaccina fresca", benefit: "Alternativa proteica a basso impatto glicemico per colazione o spuntino." }
   ],
-  crackers: [
-    { name: "Cracker integrali ai semi di lino e girasole (es. Misura Fibrextra / Wasa Integrali)", benefit: "Più fibre e minor carico glicemico rispetto ai cracker raffinati." },
-    { name: "Gallette di lenticchie rosse o ceci 100% legumi", benefit: "Proteine vegetali e niente farina 00." },
-    { name: "Pane di segale integrale a fette sottili (tipo Pema)", benefit: "Rilascio lento dei carboidrati." }
+  cereals_bakery: [
+    { name: "Pane di segale integrale a fette sottili (es. Pema) o pane 100% integrale", benefit: "Più fibre e maggiore sazietà rispetto a pane bianco o prodotti da forno zuccherati." },
+    { name: "Fiocchi d'avena integrali al naturale", benefit: "I beta-glucani aiutano a moderare la risposta glicemica e il colesterolo LDL." },
+    { name: "Pasta 100% integrale o pasta di legumi (lenticchie rosse o ceci)", benefit: "Maggiore quota di fibre e proteine per ridurre il picco glicemico." }
   ],
-  biscuits: [
-    { name: "Biscotti ai fiocchi d'avena senza zuccheri aggiunti", benefit: "Meno zuccheri semplici e presenza di beta-glucani." },
-    { name: "Frollini integrali con olio extravergine d'oliva e zuccheri contenuti", benefit: "Evita grassi tropicali o idrogenati." },
-    { name: "Yogurt greco bianco + 10g cioccolato fondente 85% e 3 noci", benefit: "Dolce bilanciato con proteine e grassi buoni." }
-  ],
-  pasta: [
-    { name: "Pasta 100% integrale trafilata al bronzo", benefit: "Più fibre per modulare la risposta glicemica." },
-    { name: "Pasta di legumi 100% (ceci, lenticchie rosse o piselli)", benefit: "Meno carboidrati e più proteine vegetali." },
-    { name: "Pasta di farro integrale o grano saraceno", benefit: "Ottima alternativa ai cereali raffinati." }
-  ],
-  rice: [
-    { name: "Riso Basmati integrale o Riso Venere / Rosso integrale", benefit: "Indice glicemico più contenuto rispetto al riso bianco." },
-    { name: "Orzo o Farro integrale in chicchi", benefit: "Buon apporto di fibre solubili." },
-    { name: "Mix cereali e legumi pronti al vapore senza salse", benefit: "Già abbinato a fonte proteica vegetale." }
-  ],
-  bread: [
-    { name: "Pane 100% integrale a lievitazione naturale", benefit: "Migliore gestione glicemica rispetto al pancarré raffinato." },
-    { name: "Pane di segale integrale o ai semi", benefit: "Fibre elevate e fette sazianti." },
-    { name: "Piadina integrale con olio extravergine d'oliva", benefit: "Senza grassi animali o raffinati." }
-  ],
-  cereals: [
-    { name: "Fiocchi d'avena integrali al naturale (senza zuccheri aggiunti)", benefit: "Beta-glucani utili per glicemia e colesterolo LDL." },
-    { name: "Muesli senza zuccheri aggiunti con frutta secca", benefit: "Evita zuccheri liberi aggiunti e sciroppi." },
-    { name: "Crusca d'avena o fiocchi integrali ricchi di fibre", benefit: "Rallenta l'assorbimento del glucosio." }
-  ],
-  yogurt: [
-    { name: "Yogurt greco bianco intero o 2% senza zuccheri aggiunti", benefit: "Proteine sazianti e pochi zuccheri." },
-    { name: "Kefir bianco al naturale senza zuccheri aggiunti", benefit: "Fermenti senza zuccheri aggiunti." },
-    { name: "Skyr bianco naturale + cannella e frutti di bosco", benefit: "Alto tenore proteico e basso impatto glicemico." }
-  ],
-  drinks: [
-    { name: "Acqua, tè verde o infusi non zuccherati", benefit: "Zero zuccheri aggiunti e zero fruttosio liquido." },
-    { name: "Acqua frizzante con limone fresco o zenzero", benefit: "Idratazione senza carico glicemico." }
-  ],
-  cured_meats: [
-    { name: "Bresaola o fesa di tacchino/pollo al naturale", benefit: "Pochi grassi saturi e buone proteine." },
-    { name: "Sgombro o tonno al naturale / in olio EVO", benefit: "Fonte proteica con Omega-3." }
-  ],
-  fish: [
-    { name: "Sgombro, sardine o filetti di tonno in vetro/lattina con olio EVO", benefit: "Ottima fonte proteica e di Omega-3." },
-    { name: "Filetti di merluzzo, nasello o salmone al naturale", benefit: "Pratici e versatili per il pasto." }
-  ],
-  chocolate: [
-    { name: "Cioccolato fondente extra 85%–90% cacao", benefit: "Meno zuccheri e più cacao." },
-    { name: "Cacao amaro in polvere nello yogurt greco", benefit: "Gusto intenso senza zuccheri aggiunti." }
+  sweets_snacks: [
+    { name: "Cioccolato fondente extra 85%–90%", benefit: "Pochi zuccheri semplici e polifenoli al posto di merendine o biscotti." },
+    { name: "Frutta secca al naturale non salata (mandorle, noci)", benefit: "Grassi insaturi e fibre senza zuccheri aggiunti." }
   ],
   general: [
-    { name: "Versione integrale o senza zuccheri aggiunti della stessa categoria", benefit: "Riduce zuccheri liberi e picco glicemico." },
+    { name: "Versione integrale o senza zuccheri aggiunti della stessa categoria", benefit: "Riduce zuccheri liberi e carico glicemico." },
     { name: "Alimento semplice con lista ingredienti essenziale", benefit: "Evita lavorazioni superflue e zuccheri nascosti." }
   ]
 };
 
+function classifyAdditive(tag) {
+  const clean = String(tag || "").replace(/^en:/i, "").trim().toUpperCase();
+  if (ADDITIVE_MAP[clean]) {
+    return { code: clean, ...ADDITIVE_MAP[clean] };
+  }
+  if (/^E(450|451|452|250|251|252|150C|150D)$/.test(clean)) {
+    return { code: clean, name: "Additivo da valutare", risk: "high", label: "Da limitare" };
+  }
+  return { code: clean || "ADD", name: "Additivo alimentare", risk: "limited", label: "Da valutare" };
+}
+
+function detectProductGenre(p) {
+  if (!p) return "Latticini, Formaggi e uova";
+  const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
+  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase() : "";
+  const hay = `${title} ${cats}`;
+
+  if (/\b(yogurt|yaourt|kefir|latte|formagg|ricotta|mozzarella|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
+    return "Latticini, Formaggi e uova";
+  }
+  if (/\b(pasta|riso|pane|segale|avena|farro|orzo|cracker|fette\s+biscottate)\b/i.test(hay)) {
+    return "Pasta, pane e derivati";
+  }
+  if (/\b(ceci|lenticchi|fagiol|pisell|legum)\b/i.test(hay)) {
+    return "Legumi";
+  }
+  if (/\b(pollo|tacchino|manzo|maiale|prosciutto|bresaola|salame|carne)\b/i.test(hay)) {
+    return "Carne e Salumi";
+  }
+  if (/\b(tonno|sgombro|salmone|merluzzo|nasello|sardine|alici|pesce)\b/i.test(hay)) {
+    return "Pesce e prodotti ittici";
+  }
+  if (/\b(mandorl|noc[ei]|nocciole|pistacchi|anacardi|semi\s+di)\b/i.test(hay)) {
+    return "Frutta secca";
+  }
+  if (/\b(olio|aceto|senape|spezie|cannella|curcuma|origano)\b/i.test(hay)) {
+    return "Condimenti, Oli e Spezie";
+  }
+  if (/\b(biscott|merend|cioccolat|torta|dolc|gelat|snack)\b/i.test(hay)) {
+    return "Dolci, Snack e Colazione";
+  }
+  if (/\b(acqua|succo|bibita|vino|birra|tè|caffe|caffè|bevanda)\b/i.test(hay)) {
+    return "Bevande";
+  }
+  if (/\b(frutta|verdura|finocchi|zucchin|broccol|carot|pomodor|mel[ae]|per[ae]|banan)\b/i.test(hay)) {
+    return "Frutta e Verdura";
+  }
+  return "Conserve e Piatti pronti";
+}
+
+function detectProductCategoryKey(p) {
+  const genre = detectProductGenre(p);
+  if (genre === "Latticini, Formaggi e uova") return "yogurt_dairy";
+  if (genre === "Pasta, pane e derivati") return "cereals_bakery";
+  if (genre === "Dolci, Snack e Colazione") return "sweets_snacks";
+  return "general";
+}
+
 function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
-  const txt = `${ingText} ${p?.product_name_it || ""} ${p?.product_name || ""} ${(p?.categories_tags || []).join(" ")}`.toLowerCase();
-  const cleanIng = ingText.trim().toLowerCase();
-
-  const singleIngredientLike =
-    cleanIng.length > 0 &&
-    cleanIng.length <= 75 &&
-    !cleanIng.includes(",") &&
-    !/(sciroppo|zucchero|glucosio|fruttosio|amido|farina|olio di palma|idrogenat|conservant|colorant|aroma)/i.test(cleanIng);
-
-  const wholeOrSimpleCategory =
-    /(tè verde|the verde|green tea|infuso|tisana|tonno al naturale|filetti di tonno|sardine|vongole|cozze|calamari|gamberi|polpo|molluschi|carciofi|peperoncino|olive|olives|finocchi|broccoli|spinaci|zucchine|minestrone|legumi|fagioli|ceci|lenticchie|frutti di bosco|mirtilli|lamponi|more|fragole)/i.test(txt) &&
-    !/\b(merendina|biscotto|biscotti|brioche|dolce|torta|wafer|gelato|bibita|cola|succo|impanat|fritt|confettura|marmellata)\b/i.test(txt);
-
-  const lowSugarAndSat = (sugars === null || sugars <= 5) && (sat === null || sat <= 3.5);
-  return (singleIngredientLike || wholeOrSimpleCategory) && lowSugarAndSat;
+  const txt = String(ingText || "").trim();
+  const addCount = Array.isArray(p?.additives_tags) ? p.additives_tags.length : 0;
+  if (addCount === 0 && (sugars === null || sugars <= 6) && (sat === null || sat <= 4) && (!txt || txt.split(/[,;]/).length <= 3)) {
+    return true;
+  }
+  return false;
 }
 
 function analyzeIngredientRedFlags(p, ev) {
-  const rawIng = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""}`.toLowerCase();
   const flags = [];
+  const ing = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""}`.toLowerCase();
 
-  const fructoseMatch = rawIng.match(/\b(sciroppo di glucosio[- ]fruttosio|sciroppo di fruttosio|fruttosio|sciroppo d['’]agave|succo d['’]uva concentrato|succo di mela concentrato|sciroppo di mais|zucchero invertito|destrosio|maltosio)\b/i);
-  if (fructoseMatch) {
+  if (/\b(sciroppo di glucosio|sciroppo di fruttosio|glucosio-fruttosio|destrosio|maltodestrine|zucchero invertito)\b/.test(ing)) {
     flags.push({
       level: "red",
-      title: "Fruttosio libero / Sciroppi",
-      detail: `Rilevato "${fructoseMatch[0]}": gli zuccheri liberi e gli sciroppi concentrati gravano sul fegato e favoriscono i picchi glicemici.`
+      title: "Zuccheri raffinati / sciroppi in etichetta",
+      detail: "Favoriscono picchi glicemici rapidi e sovraccarico epatico se consumati in quantità."
     });
   }
-
-  const fatMatch = rawIng.match(/\b(olio di palma|olio di palmisto|grassi idrogenati|parzialmente idrogenati|margarina)\b/i);
-  if (fatMatch || (ev.pSat !== null && ev.pSat > 4.0)) {
-    const why = fatMatch
-      ? `Rilevato "${fatMatch[0]}"`
-      : `Grassi saturi elevati (${ev.pSat.toFixed(1)} g nella porzione)`;
-    flags.push({
-      level: "red",
-      title: "Grassi saturi / Oli critici",
-      detail: `${why}: da contenere per fegato e controllo lipidico.`
-    });
-  }
-
-  const refinedFlourMatch = rawIng.match(/\b(farina di frumento tipo 00|farina di grano tenero tipo 00|farina 00|farina raffinata)\b/i);
-  const lowFiber = ev.fiber === null || ev.fiber < 3.5;
-  if (refinedFlourMatch && lowFiber) {
+  if (/\b(olio di palma|grassi idrogenati|grassi parzialmente idrogenati)\b/.test(ing)) {
     flags.push({
       level: "orange",
-      title: "Farina raffinata con poche fibre",
-      detail: `Contiene "${refinedFlourMatch[0]}" e poche fibre (${ev.fiber !== null ? ev.fiber.toFixed(1) + " g/100g" : "n.d."}).`
+      title: "Grassi da verificare (palma / idrogenati)",
+      detail: "Controlla la quota di grassi saturi sulla porzione e sul totale giornaliero."
     });
   }
-
-  if (ev.pSalt !== null && ev.pSalt >= 0.9) {
+  if (/\b(aspartame|acesulfame|sucralosio|saccarina)\b/.test(ing) || (ev.additives || []).some(a => /E950|E951|E955|E954/.test(a.code))) {
     flags.push({
-      level: ev.pSalt >= 1.5 ? "red" : "orange",
-      title: "Sale nella porzione",
-      detail: `${ev.pSalt.toFixed(2)} g di sale nella porzione (se è pesce o mollusco al naturale, non aggiungere altro sale in cottura).`
+      level: "orange",
+      title: "Presenza di edulcoranti",
+      detail: "Riducono gli zuccheri diretti, ma restano prodotti trasformati da usare con criterio."
     });
   }
-
+  if (ev.pSugars !== null && ev.pSugars > 10) {
+    flags.push({
+      level: "red",
+      title: `Zuccheri elevati nella porzione (${ev.pSugars.toFixed(1).replace(".", ",")} g)`,
+      detail: "Una porzione così apporta una quota significativa di zuccheri semplici."
+    });
+  }
   return flags;
 }
 
-function buildPortionAndTherapyAdvice(p, ev, currentPortion) {
-  const pSugars = ev.pSugars ?? 0;
-  const sugarPct = Math.round((pSugars / DAILY_SUGAR_LIMIT_G) * 100);
+function computeMeritScore(m) {
+  let score = 75;
+  if (m.pSugars !== null) {
+    if (m.pSugars > 12) score -= 25;
+    else if (m.pSugars > 7) score -= 14;
+    else if (m.pSugars <= 3) score += 8;
+  }
+  if (m.pCarbs !== null) {
+    if (m.pCarbs > 25) score -= 18;
+    else if (m.pCarbs > 14) score -= 8;
+  }
+  if (m.pFiber !== null && m.pFiber >= 3) {
+    score += 7;
+  }
+  if (m.pSat !== null) {
+    if (m.pSat > 4) score -= 16;
+    else if (m.pSat > 2) score -= 7;
+    else if (m.pSat <= 1) score += 5;
+  }
+  if (m.pSalt !== null && m.pSalt > 1) {
+    score -= 8;
+  }
+  if (m.highRiskAdd > 0) score -= 18 * m.highRiskAdd;
+  if (m.hasKnownAlcohol) score -= 35;
+  if (m.isSimpleFood) score += 6;
 
-  let recommendedPortion = currentPortion;
-  if (ev.carbs !== null && ev.carbs > 0) {
-    const maxPortionByCarbs = Math.floor((15 / ev.carbs) * 100);
-    const maxPortionBySugars = (ev.sugars !== null && ev.sugars > 0)
-      ? Math.floor((5 / ev.sugars) * 100)
-      : maxPortionByCarbs;
-    const target = Math.max(15, Math.min(250, Math.min(maxPortionByCarbs, maxPortionBySugars)));
-    if (target < currentPortion) {
-      recommendedPortion = Math.round(target / 5) * 5 || target;
-    }
+  return Math.max(0, Math.min(100, Math.round(score)));
+}
+
+function buildPortionAndTherapyAdvice(p, ev, portion) {
+  const sugarLimit = 25;
+  const sugarSentence = ev.pSugars !== null
+    ? `Una porzione da ${portion} g/ml apporta <b>${ev.pSugars.toLocaleString("it-IT", { maximumFractionDigits: 1 })} g</b> di zuccheri (circa il <b>${Math.round((ev.pSugars / sugarLimit) * 100)}%</b> di un riferimento indicativo di ${sugarLimit} g/giorno).`
+    : `Controlla i grammi di zuccheri sull'etichetta fisica per la porzione da ${portion} g/ml.`;
+
+  let suggested = portion;
+  if (ev.pSugars !== null && ev.pSugars > 8 && portion > 50) {
+    suggested = Math.max(30, Math.round((portion * 6) / ev.pSugars / 10) * 10);
+  } else if (ev.pCarbs !== null && ev.pCarbs > 20 && portion > 60) {
+    suggested = Math.max(40, Math.round((portion * 15) / ev.pCarbs / 10) * 10);
   }
 
-  const sugarSentence = ev.sugars !== null
-    ? `Una porzione da ${currentPortion} g/ml copre il <b>${sugarPct}%</b> del limite giornaliero di zuccheri (${DAILY_SUGAR_LIMIT_G} g).`
-    : "Zuccheri non indicati in tabella: verifica l'etichetta sulla confezione.";
+  const portionSentence = suggested < portion
+    ? `Per moderare il carico glicemico, valuta una porzione indicativa intorno a <b>${suggested} g/ml</b> (invece di ${portion} g/ml) e osserverai come risponde la glicemia.`
+    : `La porzione impostata (<b>${portion} g/ml</b>) è già contenuta: abbinala sempre al resto del pasto con criterio.`;
 
-  const portionSentence = recommendedPortion < currentPortion
-    ? `Porzione suggerita per moderare il carico glicemico: <b>${recommendedPortion} g/ml</b> (invece di ${currentPortion} g/ml).`
-    : `La porzione attuale da <b>${currentPortion} g/ml</b> ha un carico glicemico gestibile.`;
+  const therapyNote = "Nota pratica: privilegia fibre, proteine e olio extravergine d'oliva a crudo, riducendo zuccheri liberi e grassi saturi; confronta sempre con il medico eventuali variazioni nella dieta o nella terapia.";
 
-  const therapyNote = "In presenza di terapia con Metformina e Rosuvastatina, privilegia alimenti con fibre, grassi monoinsaturi (olio EVO) e pochi zuccheri semplici, confrontando sempre con il medico eventuali variazioni cliniche o alimentari.";
-
-  return {
-    sugarPct,
-    recommendedPortion,
-    sugarSentence,
-    portionSentence,
-    therapyNote
-  };
+  return { sugarSentence, portionSentence, therapyNote };
 }
 
 function buildTailoredProductPlan(p, ev, portion) {
-  const cat = detectProductCategoryKey(p);
-  const rawName = (p?.product_name_it || p?.product_name || "questo prodotto").trim();
-  const shortName = rawName.length > 42 ? rawName.slice(0, 40) + "…" : rawName;
+  const title = p.product_name_it || p.product_name || "questo prodotto";
+  const bestTiming = ev.diabetes.color === "red"
+    ? "Preferibilmente a colazione o a pranzo (non a tarda sera), preceduto da verdure ricche di fibre."
+    : "Adatto a colazione, spuntino o fine pasto, inserendolo dentro un pasto bilanciato.";
 
-  const isHighCarb = ev.pCarbs !== null && ev.pCarbs > 15;
-  const isHighSugar = ev.pSugars !== null && ev.pSugars > 6;
-  const isLowProtein = ev.pProtein === null || ev.pProtein < 7;
-  const isLowFiber = ev.pFiber === null || ev.pFiber < 3;
-  const isHighSatFat = ev.pSat !== null && ev.pSat > 2.5;
+  const pairingSteps = [
+    "Aggiungi una quota di fibre (verdure, semi o frutta a porzione controllata) o una fonte proteica per rallentare l'assorbimento.",
+    "Evita di sommare altri dolci, bevande zuccherate o eccessi di grassi saturi nello stesso pasto."
+  ];
 
-  let bestTiming = "";
-  if (cat === "alcohol") {
-    bestTiming = "Da evitare o limitare fortemente: l'alcol ostacola il metabolismo epatico dei grassi e può alterare la glicemia.";
-  } else if (cat === "yogurt") {
-    bestTiming = isHighSugar
-      ? "Colazione (con fibre e frutta secca) o a fine pasto: meglio evitare zuccheri aggiunti isolati fuori pasto."
-      : "Colazione o spuntino: proteine e fermenti aiutano la sazietà senza picchi glicemici.";
-  } else if (cat === "cereals" || cat === "biscuits") {
-    bestTiming = "Colazione, accompagnato da una base proteica (yogurt greco bianco o ricotta) e fibre: meglio evitarlo la sera.";
-  } else if (cat === "pasta" || cat === "rice") {
-    bestTiming = "Preferibilmente a pranzo, abbinato a verdure e fonte proteica; a cena meglio porzioni contenute e più verdure.";
-  } else if (cat === "bread" || cat === "crackers") {
-    bestTiming = "Ai pasti principali in porzione controllata, mai da solo come spuntino ad alto carico di carboidrati.";
-  } else if (cat === "cheese" || cat === "cured_meats" || cat === "fish") {
-    bestTiming = "Pranzo o cena come secondo piatto o componente proteico del pasto.";
-  } else if (cat === "drinks") {
-    bestTiming = "In qualsiasi momento della giornata se senza zuccheri; se zuccherato, solo in piccola quantità durante un pasto.";
-  } else {
-    bestTiming = (isHighCarb || isHighSugar)
-      ? "Preferibilmente a pranzo o a fine pasto dopo verdure e proteine."
-      : "Adatto a pranzo o cena all'interno di un pasto bilanciato.";
-  }
-
-  const pairingSteps = [];
-  if (cat === "alcohol") {
-    pairingSteps.push("Se consumato occasionalmente, non farlo mai a stomaco vuoto e accompagna con acqua e verdure.");
-  } else if (cat === "yogurt") {
-    pairingSteps.push("Aggiungi semi di chia o lino macinati e 3 noci o mandorle al naturale per fibre e grassi buoni.");
-    pairingSteps.push(isHighSugar ? "Evita miele o marmellata aggiuntiva." : "Puoi aggiungere cannella o frutti di bosco freschi.");
-  } else if (cat === "pasta" || cat === "rice" || cat === "bread" || cat === "crackers") {
-    pairingSteps.push("Inizia il pasto con verdure ricche di fibre (finocchi, insalata, zucchine o broccoli).");
-    if (isLowProtein) {
-      pairingSteps.push("Affianca una quota proteica (pesce, uova, legumi o carni magre) e un filo d'olio extravergine d'oliva.");
-    }
-  } else if (cat === "cheese" || cat === "cured_meats") {
-    pairingSteps.push("Abbina verdure fresche o amare (finocchi, radicchio, rucola) senza aggiungere altri grassi o sale.");
-  } else if (cat === "fish") {
-    pairingSteps.push("Abbina verdure di stagione, limone o aceto e olio extravergine d'oliva senza aggiungere altro sale.");
-  } else {
-    if (isHighCarb || isHighSugar) pairingSteps.push("Abbina verdure fibrose e una fonte proteica per rallentare l'assorbimento.");
-    if (isLowFiber) pairingSteps.push("Aggiungi fibre tramite verdure o semi oleosi.");
-    if (isHighSatFat) pairingSteps.push("Limita altri grassi saturi nello stesso pasto.");
-    if (!pairingSteps.length) pairingSteps.push("Abbina verdure fresche e olio extravergine d'oliva.");
-  }
-
-  const recipesByCat = {
-    alcohol: {
-      title: `Alternativa leggera a "${shortName}" (2 min)`,
-      steps: `Prepara acqua frizzante ben fredda con succo di limone, foglie di menta o fettine di cetriolo e zenzero.`
-    },
-    yogurt: {
-      title: `Coppa bilanciata con "${shortName}" (5 min)`,
-      steps: `Versa ${portion} g di "${shortName}" con 1 cucchiaino di semi di chia o lino, 3 noci tritate e cannella.`
-    },
-    pasta: {
-      title: `Piatto unico con "${shortName}" (14 min)`,
-      steps: `Inizia con verdura fresca, cuoci "${shortName}" al dente e unisci tonno o sgombro al naturale, verdure e 1 cucchiaio di olio EVO.`
-    },
-    rice: {
-      title: `Padellata con "${shortName}" e verdure (15 min)`,
-      steps: `Salta zucchine e una fonte proteica (gamberetti, pollo o legumi) con olio EVO, poi unisci "${shortName}" e verdure a foglia.`
-    },
-    bread: {
-      title: `Piatto con "${shortName}" (8 min)`,
-      steps: `Tosta "${shortName}", abbina ricotta o hummus e accompagna con verdure fresche e 1 cucchiaino di olio EVO.`
-    },
-    crackers: {
-      title: `Spuntino o piatto leggero con "${shortName}" (6 min)`,
-      steps: `Abbina "${shortName}" a fiocchi di latte o bresaola e verdure croccanti condite con limone e olio EVO.`
-    },
-    biscuits: {
-      title: `Colazione bilanciata con "${shortName}" (4 min)`,
-      steps: `Sbriciola 1–2 pezzi di "${shortName}" su yogurt greco bianco al naturale con mandorle e cannella.`
-    },
-    fish: {
-      title: `Piatto rapido con "${shortName}" (12 min)`,
-      steps: `Unisci "${shortName}" a ceci o fagiolini, pomodorini, prezzemolo, limone e olio EVO a crudo.`
-    },
-    general: {
-      title: `Piatto bilanciato con "${shortName}" (15 min)`,
-      steps: `Abbina "${shortName}" a verdure cotte o crude, una fonte proteica magra o legumi e olio extravergine d'oliva.`
-    }
+  const recipe = {
+    title: `Idea rapida con "${title}"`,
+    steps: `Usa "${title}" nella porzione scelta (${portion} g/ml) insieme a yogurt bianco/greco naturale, frutta secca al naturale o verdure fresche senza zuccheri aggiunti.`
   };
 
-  return {
-    bestTiming,
-    pairingSteps,
-    recipe: recipesByCat[cat] || recipesByCat.general
-  };
-}
-
-function computeMeritScore({ carbs, sugars, fiber, sat, salt, pCarbs, pSugars, pFiber, pSat, pSalt, highRiskAdd, additivesCount, isSimpleFood, hasKnownAlcohol }) {
-  let score = 75;
-
-  if (hasKnownAlcohol) score -= 35;
-
-  if (pSugars !== null) {
-    if (pSugars > 12) score -= 24;
-    else if (pSugars > 7) score -= 15;
-    else if (pSugars > 4) score -= 7;
-    else if (pSugars <= 1.5) score += 6;
-  } else if (sugars !== null && sugars > 12) {
-    score -= 15;
-  }
-
-  if (pCarbs !== null) {
-    if (pCarbs > 25) score -= 18;
-    else if (pCarbs > 15) score -= 11;
-    else if (pCarbs > 8) score -= 5;
-    else if (pCarbs <= 4) score += 5;
-  }
-
-  if (pSat !== null) {
-    if (pSat > 5) score -= 20;
-    else if (pSat > 2.5) score -= 11;
-    else if (pSat > 1.2) score -= 4;
-    else if (pSat <= 0.6) score += 4;
-  } else if (sat !== null && sat > 6) {
-    score -= 12;
-  }
-
-  if (pFiber !== null && pFiber >= 3) {
-    score += Math.min(12, Math.round(pFiber * 2));
-  } else if (fiber !== null && fiber >= 5) {
-    score += 5;
-  }
-
-  if (pSalt !== null) {
-    if (pSalt > 1.5) score -= 14;
-    else if (pSalt > 0.7) score -= 7;
-    else if (pSalt <= 0.2) score += 3;
-  } else if (salt !== null && salt > 2.0) {
-    score -= 8;
-  }
-
-  if (highRiskAdd > 0) score -= highRiskAdd * 15;
-  if (additivesCount >= 4) score -= 6;
-
-  if (isSimpleFood && !hasKnownAlcohol && score < 70) {
-    score = 74;
-  }
-
-  return Math.max(0, Math.min(100, Math.round(score)));
+  return { bestTiming, pairingSteps, recipe };
 }
