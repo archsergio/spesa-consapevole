@@ -542,6 +542,112 @@ function esc(s) {
   }[c]));
 }
 
+function getEffectiveProductImage(p) {
+  if (!p) return "";
+  if (p._photoRemoved) return "";
+  if (p._customImg) return p._customImg;
+  return p.image_front_small_url || p.image_url || "";
+}
+
+function compressImageFileToDataUrl(file, maxSide = 480, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Lettura file fallita"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Immagine non valida"));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          if (width >= height) {
+            height = Math.round((height * maxSide) / width);
+            width = maxSide;
+          } else {
+            width = Math.round((width * maxSide) / height);
+            height = maxSide;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function persistCurrentPhotoState() {
+  if (!currentProduct) return;
+  try {
+    const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
+    const archive = getArchive();
+    const idx = archive.findIndex(x => x.id === entryId || x.code === currentProduct.code);
+    if (idx !== -1) {
+      const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
+      archive[idx] = {
+        ...archive[idx],
+        img: getEffectiveProductImage(currentProduct),
+        customImg,
+        photoRemoved: Boolean(currentProduct._photoRemoved),
+        raw: currentProduct
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+    }
+  } catch (e) {}
+}
+
+function ensurePhotoControls() {
+  const imgEl = $("prodImg");
+  if (!imgEl || !imgEl.parentElement) return;
+
+  if (!$("photoControlsWrap")) {
+    const wrap = document.createElement("div");
+    wrap.id = "photoControlsWrap";
+    wrap.style.display = "flex";
+    wrap.style.flexWrap = "wrap";
+    wrap.style.gap = "6px";
+    wrap.style.marginTop = "6px";
+    wrap.innerHTML = `
+      <input type="file" id="customPhotoInput" accept="image/*" style="display:none">
+      <button type="button" id="changePhotoBtn" class="btn secondary" style="padding:5px 10px;font-size:0.82rem">Cambia / Aggiungi foto</button>
+      <button type="button" id="removePhotoBtn" class="btn secondary" style="padding:5px 10px;font-size:0.82rem">Rimuovi foto</button>`;
+    imgEl.parentElement.insertBefore(wrap, imgEl.nextSibling);
+
+    $("changePhotoBtn").onclick = () => {
+      $("customPhotoInput")?.click();
+    };
+
+    $("customPhotoInput").onchange = async e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || !currentProduct) return;
+      try {
+        const dataUrl = await compressImageFileToDataUrl(file);
+        currentProduct._customImg = dataUrl;
+        currentProduct._photoRemoved = false;
+        manualSaveFeedback = "Foto aggiornata! Se vuoi conservarla anche dopo, premi 'Salva in Archivio'.";
+        persistCurrentPhotoState();
+        renderProduct(currentProduct);
+      } catch (err) {
+        alert("Impossibile caricare l'immagine selezionata.");
+      }
+    };
+
+    $("removePhotoBtn").onclick = () => {
+      if (!currentProduct) return;
+      currentProduct._customImg = null;
+      currentProduct._photoRemoved = true;
+      manualSaveFeedback = "Foto rimossa. Puoi aggiungerne un'altra o premere 'Salva in Archivio'.";
+      persistCurrentPhotoState();
+      renderProduct(currentProduct);
+    };
+  }
+}
+
 function safeClassifyAdditive(tag) {
   if (typeof classifyAdditive === "function") {
     return classifyAdditive(tag);
@@ -650,6 +756,14 @@ async function findProduct(code, savedMeta = null) {
         ...matchingEntry.customNutriments
       };
       currentProduct._manualEdited = true;
+    }
+
+    if (matchingEntry?.photoRemoved) {
+      currentProduct._photoRemoved = true;
+      currentProduct._customImg = null;
+    } else if (matchingEntry?.customImg) {
+      currentProduct._customImg = matchingEntry.customImg;
+      currentProduct._photoRemoved = false;
     }
 
     currentEntryId = matchingEntry?.id || makeEntryId(code, activeStore);
@@ -1152,17 +1266,19 @@ function renderProduct(p) {
   const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
   const ev = evaluateProduct(p, portion);
   updateUnitPriceNote();
+  ensurePhotoControls();
 
   const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Conserve e Piatti pronti";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel].filter(Boolean).join(" · ");
 
-  const imgUrl = p.image_front_small_url || p.image_url;
+  const imgUrl = getEffectiveProductImage(p);
   if ($("prodImg")) {
     if (imgUrl) {
       $("prodImg").src = imgUrl;
       $("prodImg").classList.remove("hidden");
     } else {
+      $("prodImg").removeAttribute("src");
       $("prodImg").classList.add("hidden");
     }
   }
@@ -1355,13 +1471,18 @@ function saveCurrentToArchive() {
     salt_100g: currentProduct.nutriments?.salt_100g
   } : null;
 
+  const customImg = currentProduct._photoRemoved ? "" : (currentProduct._customImg || null);
+  const effectiveImg = getEffectiveProductImage(currentProduct);
+
   archive.unshift({
     id: entryId,
     code: currentProduct.code,
     name: currentProduct.product_name_it || currentProduct.product_name || "Prodotto",
     brand: currentProduct.brands || "",
     genre,
-    img: currentProduct.image_front_small_url || currentProduct.image_url || "",
+    img: effectiveImg,
+    customImg,
+    photoRemoved: Boolean(currentProduct._photoRemoved),
     portion,
     packWeight,
     price,
@@ -1409,8 +1530,13 @@ function renderArchive() {
     const prod = item.raw ? {
       ...item.raw,
       _manualEdited: Boolean(item.customNutriments || item.raw._manualEdited),
+      _customImg: item.customImg ?? item.raw._customImg ?? null,
+      _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
       nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-    } : {};
+    } : {
+      _customImg: item.customImg || null,
+      _photoRemoved: Boolean(item.photoRemoved)
+    };
     const ev = evaluateProduct(prod, item.portion || 100);
     const genre = typeof detectProductGenre === "function"
       ? detectProductGenre({
@@ -1420,7 +1546,8 @@ function renderArchive() {
           brands: prod.brands || item.brand
         })
       : (item.genre || "Conserve e Piatti pronti");
-    return { item, prod, ev, genre };
+    const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
+    return { item, prod, ev, genre, displayImg };
   });
 
   if (archiveSortMode === "merit") {
@@ -1436,7 +1563,7 @@ function renderArchive() {
     });
   }
 
-  const renderRow = ({ item, ev, genre }) => {
+  const renderRow = ({ item, ev, genre, displayImg }) => {
     const checked = selectedIds.has(String(item.id)) ? "checked" : "";
     const priceInfo = item.price
       ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/l-kg)` : ""}`
@@ -1446,7 +1573,7 @@ function renderArchive() {
     return `
       <div class="archive-item">
         <input type="checkbox" class="cmp-check" data-id="${esc(item.id)}" ${checked} aria-label="Seleziona prodotto">
-        ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+        ${displayImg ? `<img src="${esc(displayImg)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-id="${esc(item.id)}">
           <b>${esc(item.name || "Prodotto")}</b>
           <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · ${item.portion || 100} g/ml${esc(priceInfo)}</div>
@@ -1628,9 +1755,15 @@ function renderRanking() {
     .map(item => {
       const prod = item.raw ? {
         ...item.raw,
+        _customImg: item.customImg ?? item.raw._customImg ?? null,
+        _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
         nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
-      } : {};
-      return { item, ev: evaluateProduct(prod, item.portion || 100) };
+      } : {
+        _customImg: item.customImg || null,
+        _photoRemoved: Boolean(item.photoRemoved)
+      };
+      const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
+      return { item, prod, ev: evaluateProduct(prod, item.portion || 100), displayImg };
     })
     .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
 
@@ -1640,10 +1773,10 @@ function renderRanking() {
     box.innerHTML = `<p class="muted">Salva almeno un prodotto in Archivio per vedere la classifica.</p>`;
     return;
   }
-  box.innerHTML = list.map(({ item, ev }, idx) => `
+  box.innerHTML = list.map(({ item, ev, displayImg }, idx) => `
     <div class="archive-item">
       <b style="font-size:1.1rem;width:28px">#${idx + 1}</b>
-      ${item.img ? `<img src="${esc(item.img)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
+      ${displayImg ? `<img src="${esc(displayImg)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
       <div class="archive-body" data-id="${esc(item.id)}">
         <b>${esc(item.name)}</b>
         <div class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}${item.price ? ` · ${fmtEuro(item.price)}` : ""}</div>
