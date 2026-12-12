@@ -725,11 +725,11 @@ function updateUnitPriceNote() {
 function createManualProductDraft(code, activeStore) {
   return {
     code,
-    product_name: `Clementine / Ortofrutta (${code})`,
-    product_name_it: `Clementine / Ortofrutta (${code})`,
+    product_name: `Ortofrutta (${code})`,
+    product_name_it: `Ortofrutta (${code})`,
     brands: "",
     quantity: "",
-    categories_tags: ["en:fruits-and-vegetables", "clementine"],
+    categories_tags: ["en:fruits-and-vegetables"],
     nutriments: {
       "energy-kcal_100g": null,
       fat_100g: null,
@@ -753,15 +753,24 @@ async function findProduct(code, savedMeta = null) {
     return;
   }
 
-  if ($("search")) {
-    $("search").disabled = true;
-    $("search").textContent = "Cerco…";
-  }
-
   let lastStore = "";
   try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
   const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
   const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
+
+  // Azzera subito lo stato della scheda precedente prima di cercare il nuovo codice
+  currentProduct = null;
+  currentEntryId = null;
+  manualSaveFeedback = "";
+  if (!matchingEntry) {
+    if ($("packWeight")) $("packWeight").value = "";
+    if ($("priceInput")) $("priceInput").value = "";
+  }
+
+  if ($("search")) {
+    $("search").disabled = true;
+    $("search").textContent = "Cerco…";
+  }
 
   try {
     const fields = "code,product_name,product_name_it,brands,quantity,product_quantity,product_quantity_unit,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
@@ -770,9 +779,11 @@ async function findProduct(code, savedMeta = null) {
     const data = await r.json();
     if (data.status !== 1 || !data.product) throw Error("Non trovato");
 
-    currentProduct = data.product;
-    currentProduct.code = code;
-    manualSaveFeedback = "";
+    currentProduct = {
+      ...data.product,
+      code,
+      _manualDraft: false
+    };
 
     if (matchingEntry?.customNutriments) {
       currentProduct.nutriments = {
@@ -804,6 +815,7 @@ async function findProduct(code, savedMeta = null) {
       currentProduct = {
         ...matchingEntry.raw,
         code,
+        _manualDraft: true,
         _manualEdited: Boolean(matchingEntry.customNutriments || matchingEntry.raw._manualEdited),
         _customImg: matchingEntry.customImg ?? matchingEntry.raw._customImg ?? null,
         _photoRemoved: Boolean(matchingEntry.photoRemoved || matchingEntry.raw._photoRemoved),
@@ -823,8 +835,8 @@ async function findProduct(code, savedMeta = null) {
     currentProduct = createManualProductDraft(code, activeStore);
     currentEntryId = makeEntryId(code, activeStore);
     manualSaveFeedback = e.message === "Non trovato"
-      ? `Codice ${code} non trovato su Open Food Facts: scheda pronta per "Frutta e Verdura" anche senza valori nutrizionali. Puoi rinominarla o premere subito "Salva in Archivio".`
-      : "Connessione assente o errore di rete: scheda pronta anche senza valori nutrizionali. Puoi rinominarla o premere subito 'Salva in Archivio'.";
+      ? `Codice ${code} non trovato su Open Food Facts: puoi scrivere il nome qui sotto (es. "Mele") e premere "Salva in Archivio" anche senza valori nutrizionali.`
+      : "Connessione assente o errore di rete: puoi scrivere il nome qui sotto e premere 'Salva in Archivio' anche senza valori nutrizionali.";
     if ($("portion")) $("portion").value = 100;
     if ($("packWeight")) $("packWeight").value = "";
     if ($("priceInput")) $("priceInput").value = "";
@@ -1079,21 +1091,21 @@ function renderManualNutrientsEditor(p) {
 
   const statusNote = p._manualEdited
     ? `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto (ricordati di premere "Salva in Archivio" per conservarli).</div>`
-    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Opzionale: lascia pure vuoto se non hai valori nutrizionali, oppure compila solo ciò che hai.</div>`;
+    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Modifica liberamente nome, marca/origine o valori nutrizionali (anche lasciandoli vuoti).</div>`;
 
   const feedbackHtml = manualSaveFeedback
     ? `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:rgba(13,148,136,0.12);font-size:0.86rem;font-weight:600">${esc(manualSaveFeedback)}</div>`
     : "";
 
-  const metaFields = p._manualDraft ? `
+  const metaFields = `
     <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <label style="font-size:0.82rem">Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Clementine" style="width:100%"></label>
+      <label style="font-size:0.82rem">Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Mele" style="width:100%"></label>
       <label style="font-size:0.82rem">Marca / Origine<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia" style="width:100%"></label>
-    </div>` : "";
+    </div>`;
 
   return `
     <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
-      <div class="traffic-heading">Nome / Valori Nutrizionali (opzionali · per 100 g / 100 ml)</div>
+      <div class="traffic-heading">Nome / Valori Nutrizionali (per 100 g / 100 ml)</div>
       ${statusNote}
       ${metaFields}
       <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
@@ -1169,7 +1181,7 @@ function bindManualNutrientsEvents(p) {
       try {
         const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
         const archive = getArchive();
-        const idx = archive.findIndex(x => x.id === entryId || x.code === currentProduct.code);
+        const idx = archive.findIndex(x => x.id === entryId);
         if (idx !== -1) {
           const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || archive[idx].portion || 100));
           const ev = evaluateProduct(currentProduct, portion);
@@ -1526,6 +1538,18 @@ function getArchive() {
 
 function saveCurrentToArchive() {
   if (!currentProduct) return;
+
+  if ($("edTitle")) {
+    const t = $("edTitle").value.trim();
+    if (t) {
+      currentProduct.product_name_it = t;
+      currentProduct.product_name = t;
+    }
+  }
+  if ($("edBrand")) {
+    currentProduct.brands = $("edBrand").value.trim();
+  }
+
   const portion = Math.max(1, Math.min(2000, Number($("portion")?.value) || 100));
   const packWeight = parseFloat($("packWeight")?.value) || null;
   const price = parseFloat($("priceInput")?.value) || null;
@@ -1611,6 +1635,7 @@ function renderArchive() {
   const enriched = rawList.map(item => {
     const prod = item.raw ? {
       ...item.raw,
+      _manualDraft: Boolean(item.raw._manualDraft),
       _manualEdited: Boolean(item.customNutriments || item.raw._manualEdited),
       _customImg: item.customImg ?? item.raw._customImg ?? null,
       _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
