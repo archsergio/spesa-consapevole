@@ -94,6 +94,178 @@ const PANTRY_ESSENTIALS = [
   }
 ];
 
+const FRESH_PRODUCE_REFERENCE_100G = {
+  clementine: {
+    match: /\b(clementin[ae]|mandaranc[ie])\b/i,
+    "energy-kcal_100g": 47,
+    fat_100g: 0.2,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 9.5,
+    sugars_100g: 9.5,
+    fiber_100g: 1.7,
+    proteins_100g: 0.9,
+    salt_100g: 0.0
+  },
+  mele: {
+    match: /\b(mel[ae])\b/i,
+    "energy-kcal_100g": 48,
+    fat_100g: 0.1,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 11.4,
+    sugars_100g: 10.1,
+    fiber_100g: 1.8,
+    proteins_100g: 0.3,
+    salt_100g: 0.0
+  },
+  pere: {
+    match: /\b(per[ae])\b/i,
+    "energy-kcal_100g": 41,
+    fat_100g: 0.1,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 9.8,
+    sugars_100g: 8.8,
+    fiber_100g: 3.1,
+    proteins_100g: 0.4,
+    salt_100g: 0.0
+  },
+  arance: {
+    match: /\b(aranc[ie])\b/i,
+    "energy-kcal_100g": 40,
+    fat_100g: 0.2,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 8.5,
+    sugars_100g: 7.8,
+    fiber_100g: 1.6,
+    proteins_100g: 0.7,
+    salt_100g: 0.0
+  },
+  banane: {
+    match: /\b(banan[ae])\b/i,
+    "energy-kcal_100g": 76,
+    fat_100g: 0.3,
+    "saturated-fat_100g": 0.1,
+    carbohydrates_100g: 17.5,
+    sugars_100g: 12.7,
+    fiber_100g: 1.8,
+    proteins_100g: 1.2,
+    salt_100g: 0.0
+  },
+  patate: {
+    match: /\b(patat[ae])\b/i,
+    "energy-kcal_100g": 85,
+    fat_100g: 1.0,
+    "saturated-fat_100g": 0.2,
+    carbohydrates_100g: 17.9,
+    sugars_100g: 0.4,
+    fiber_100g: 1.6,
+    proteins_100g: 2.1,
+    salt_100g: 0.0
+  },
+  finocchi: {
+    match: /\b(finocchi[o i]?)\b/i,
+    "energy-kcal_100g": 11,
+    fat_100g: 0.0,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 1.0,
+    sugars_100g: 1.0,
+    fiber_100g: 2.2,
+    proteins_100g: 1.2,
+    salt_100g: 0.1
+  },
+  zucchine: {
+    match: /\b(zucchin[aei])\b/i,
+    "energy-kcal_100g": 14,
+    fat_100g: 0.1,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 1.4,
+    sugars_100g: 1.4,
+    fiber_100g: 1.2,
+    proteins_100g: 1.3,
+    salt_100g: 0.0
+  },
+  pomodori: {
+    match: /\b(pomodor[oi]|datterin[oi]|ciliegino)\b/i,
+    "energy-kcal_100g": 19,
+    fat_100g: 0.2,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 2.8,
+    sugars_100g: 2.8,
+    fiber_100g: 2.0,
+    proteins_100g: 1.2,
+    salt_100g: 0.0
+  },
+  generico_frutta: {
+    match: null,
+    "energy-kcal_100g": 45,
+    fat_100g: 0.2,
+    "saturated-fat_100g": 0.0,
+    carbohydrates_100g: 10.0,
+    sugars_100g: 8.5,
+    fiber_100g: 2.0,
+    proteins_100g: 0.7,
+    salt_100g: 0.0
+  }
+};
+
+function hasAnyNutrientValue(nutriments) {
+  if (!nutriments || typeof nutriments !== "object") return false;
+  const keys = [
+    "energy-kcal_100g",
+    "energy-kj_100g",
+    "fat_100g",
+    "saturated-fat_100g",
+    "carbohydrates_100g",
+    "sugars_100g",
+    "fiber_100g",
+    "proteins_100g",
+    "salt_100g"
+  ];
+  return keys.some(k => {
+    const v = nutriments[k];
+    return v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v));
+  });
+}
+
+function getProducePresetByName(title) {
+  const txt = String(title || "");
+  for (const [key, preset] of Object.entries(FRESH_PRODUCE_REFERENCE_100G)) {
+    if (key === "generico_frutta") continue;
+    if (preset.match && preset.match.test(txt)) {
+      return { key, preset };
+    }
+  }
+  return { key: "generico_frutta", preset: FRESH_PRODUCE_REFERENCE_100G.generico_frutta };
+}
+
+function applyProduceReferenceIfMissing(p, forceByTitle = false) {
+  if (!p) return p;
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
+  const isProduce = genre === "Frutta e Verdura" || Boolean(p._manualDraft);
+  if (!isProduce) return p;
+  if (!forceByTitle && hasAnyNutrientValue(p.nutriments)) return p;
+
+  const title = p.product_name_it || p.product_name || "";
+  const { key, preset } = getProducePresetByName(title);
+
+  if (!p._origNutriments) {
+    p._origNutriments = { ...(p.nutriments || {}) };
+  }
+  p.nutriments = {
+    ...(p.nutriments || {}),
+    "energy-kcal_100g": preset["energy-kcal_100g"],
+    fat_100g: preset.fat_100g,
+    "saturated-fat_100g": preset["saturated-fat_100g"],
+    carbohydrates_100g: preset.carbohydrates_100g,
+    sugars_100g: preset.sugars_100g,
+    fiber_100g: preset.fiber_100g,
+    proteins_100g: preset.proteins_100g,
+    salt_100g: preset.salt_100g
+  };
+  p._estimatedFromTable = true;
+  p._estimatedPresetKey = key;
+  return p;
+}
+
 let stream = null, timer = null, detector = null;
 let currentProduct = null;
 let currentEntryId = null;
@@ -758,7 +930,6 @@ async function findProduct(code, savedMeta = null) {
   const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
   const matchingEntry = savedMeta || getArchive().find(x => x.code === code && (x.store || "") === activeStore) || null;
 
-  // Azzera subito lo stato della scheda precedente prima di cercare il nuovo codice
   currentProduct = null;
   currentEntryId = null;
   manualSaveFeedback = "";
@@ -791,6 +962,8 @@ async function findProduct(code, savedMeta = null) {
         ...matchingEntry.customNutriments
       };
       currentProduct._manualEdited = true;
+    } else {
+      applyProduceReferenceIfMissing(currentProduct, false);
     }
 
     if (matchingEntry?.photoRemoved) {
@@ -821,6 +994,9 @@ async function findProduct(code, savedMeta = null) {
         _photoRemoved: Boolean(matchingEntry.photoRemoved || matchingEntry.raw._photoRemoved),
         nutriments: { ...(matchingEntry.raw.nutriments || {}), ...(matchingEntry.customNutriments || {}) }
       };
+      if (!matchingEntry.customNutriments && !currentProduct._manualEdited) {
+        applyProduceReferenceIfMissing(currentProduct, false);
+      }
       currentEntryId = matchingEntry.id;
       manualSaveFeedback = "Caricato dall'Archivio locale (non presente o non raggiungibile online su Open Food Facts).";
       if ($("portion")) $("portion").value = matchingEntry.portion || 100;
@@ -833,10 +1009,11 @@ async function findProduct(code, savedMeta = null) {
     }
 
     currentProduct = createManualProductDraft(code, activeStore);
+    applyProduceReferenceIfMissing(currentProduct, true);
     currentEntryId = makeEntryId(code, activeStore);
     manualSaveFeedback = e.message === "Non trovato"
-      ? `Codice ${code} non trovato su Open Food Facts: puoi scrivere il nome qui sotto (es. "Mele") e premere "Salva in Archivio" anche senza valori nutrizionali.`
-      : "Connessione assente o errore di rete: puoi scrivere il nome qui sotto e premere 'Salva in Archivio' anche senza valori nutrizionali.";
+      ? `Codice ${code} non trovato su Open Food Facts: precompilata una stima media per 100 g. Scrivi il nome qui sotto (es. "Mele", "Clementine", "Patate") e premi "Salva in Archivio".`
+      : "Connessione assente o errore di rete: precompilata una stima media per 100 g. Scrivi il nome qui sotto e premi 'Salva in Archivio'.";
     if ($("portion")) $("portion").value = 100;
     if ($("packWeight")) $("packWeight").value = "";
     if ($("priceInput")) $("priceInput").value = "";
@@ -869,13 +1046,16 @@ function evaluateProduct(p, portion) {
   const added = val(n, ["added-sugars_100g"]);
   const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Frutta e Verdura";
   const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0);
 
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5 && detectStrictAlcoholic(p, alcohol);
   const simpleFood = typeof isSimpleOrWholeFood === "function"
     ? isSimpleOrWholeFood(p, ingText, carbs, sugars, sat)
     : false;
+
+  const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(safeClassifyAdditive);
+  const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
   const pKcal = per(kcal, portion);
   const pFat = per(fat, portion);
@@ -887,8 +1067,21 @@ function evaluateProduct(p, portion) {
   const pSalt = per(salt, portion);
   const pAdded = per(added, portion);
 
+  const noNutrientsEntered = pCarbs === null && pSugars === null && pSat === null && pKcal === null;
+  const isFruitOrProduceWithoutLabel =
+    noNutrientsEntered &&
+    !hasKnownAlcohol &&
+    highRiskAdd === 0 &&
+    (genreLabel === "Frutta e Verdura" || Boolean(p._manualDraft));
+
   let diabetes;
-  if (pCarbs === null && pSugars === null) {
+  if (isFruitOrProduceWithoutLabel) {
+    diabetes = {
+      color: "green",
+      label: "Verde · Frutta/Ortofrutta (stima senza etichetta)",
+      reason: "Nessuna tabella nutrizionale sull'etichetta: stima orientativa per porzioni moderate."
+    };
+  } else if (pCarbs === null && pSugars === null) {
     diabetes = simpleFood
       ? { color: "green", label: "Verde · basso carico glicemico", reason: "Alimento semplice senza zuccheri rilevanti (dati su 100g parziali nel database)." }
       : { color: "orange", label: "Da verificare in etichetta", reason: "Valori non presenti in etichetta o nel database: puoi salvarlo comunque in Archivio." };
@@ -926,6 +1119,12 @@ function evaluateProduct(p, portion) {
       label: "Rosso · da limitare",
       reason: "Elevato apporto di zuccheri aggiunti o grassi saturi nella porzione."
     };
+  } else if (isFruitOrProduceWithoutLabel) {
+    liver = {
+      color: "green",
+      label: "Verde · Frutta/Ortofrutta (stima senza etichetta)",
+      reason: "Valori nutrizionali non riportati sull'etichetta; stima orientativa favorevole se inserita in una porzione equilibrata."
+    };
   } else if (simpleFood && (pSat === null || pSat <= 2.5)) {
     liver = {
       color: "green",
@@ -942,7 +1141,7 @@ function evaluateProduct(p, portion) {
     liver = {
       color: "orange",
       label: "Valori non disponibili",
-      reason: "Nessun dato nutrizionale indicato sulla confezione: indicativo clementine fresche ~45–50 kcal/100g."
+      reason: "Nessun dato nutrizionale indicato sulla confezione."
     };
   } else {
     liver = {
@@ -951,9 +1150,6 @@ function evaluateProduct(p, portion) {
       reason: "Nessuna criticità rilevante su zuccheri o grassi saturi."
     };
   }
-
-  const additives = (Array.isArray(p.additives_tags) ? p.additives_tags : []).map(safeClassifyAdditive);
-  const highRiskAdd = additives.filter(a => a.risk === "high").length;
 
   const baseEv = {
     kcal, fat, sat, carbs, sugars, fiber, protein, salt, alcohol,
@@ -966,7 +1162,7 @@ function evaluateProduct(p, portion) {
     ? analyzeIngredientRedFlags(p, baseEv)
     : [];
 
-  const rankPoints = typeof computeMeritScore === "function"
+  let rankPoints = typeof computeMeritScore === "function"
     ? computeMeritScore({
         carbs, sugars, fiber, sat, salt,
         pCarbs, pSugars, pFiber, pSat, pSalt,
@@ -977,13 +1173,19 @@ function evaluateProduct(p, portion) {
       })
     : 50;
 
+  if (isFruitOrProduceWithoutLabel) {
+    rankPoints = 78;
+  }
+
   let rankColor = "green";
-  let rankText = `Verde · Favorevole (${rankPoints}/100)`;
+  let rankText = isFruitOrProduceWithoutLabel
+    ? `Verde · Stima frutta/ortofrutta (${rankPoints}/100)`
+    : `Verde · Favorevole (${rankPoints}/100)`;
 
   if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol) {
     rankColor = "red";
     rankText = `Rosso · Da limitare (${rankPoints}/100)`;
-  } else if (diabetes.color === "orange" || liver.color === "orange") {
+  } else if (!isFruitOrProduceWithoutLabel && (diabetes.color === "orange" || liver.color === "orange")) {
     rankColor = "orange";
     rankText = `Giallo · Con moderazione (${rankPoints}/100)`;
   }
@@ -1053,6 +1255,7 @@ function evaluateProduct(p, portion) {
   return {
     ...baseEv,
     isDrink,
+    isFruitOrProduceWithoutLabel,
     rankColor, rankText, rankPoints,
     redFlags, factors
   };
@@ -1089,9 +1292,12 @@ function renderManualNutrientsEditor(p) {
   const titleVal = p.product_name_it || p.product_name || "";
   const brandVal = p.brands || "";
 
-  const statusNote = p._manualEdited
-    ? `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto (ricordati di premere "Salva in Archivio" per conservarli).</div>`
-    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Modifica liberamente nome, marca/origine o valori nutrizionali (anche lasciandoli vuoti).</div>`;
+  let statusNote = `<div class="muted" style="margin-top:6px;font-size:0.84rem">Modifica liberamente nome, marca/origine o valori nutrizionali (anche lasciandoli vuoti).</div>`;
+  if (p._manualEdited) {
+    statusNote = `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Valori personalizzati attivi su questo prodotto (ricordati di premere "Salva in Archivio" per conservarli).</div>`;
+  } else if (p._estimatedFromTable) {
+    statusNote = `<div style="margin-top:6px;font-size:0.84rem;font-weight:600;color:#2563eb">Stima media indicativa per 100 g di parte edibile (non da etichetta): puoi modificarla o ripristinarla in qualsiasi momento.</div>`;
+  }
 
   const feedbackHtml = manualSaveFeedback
     ? `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:rgba(13,148,136,0.12);font-size:0.86rem;font-weight:600">${esc(manualSaveFeedback)}</div>`
@@ -1099,7 +1305,7 @@ function renderManualNutrientsEditor(p) {
 
   const metaFields = `
     <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <label style="font-size:0.82rem">Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Mele" style="width:100%"></label>
+      <label style="font-size:0.82rem">Nome prodotto<br><input id="edTitle" type="text" value="${esc(titleVal)}" placeholder="Es. Mele, Clementine, Patate" style="width:100%"></label>
       <label style="font-size:0.82rem">Marca / Origine<br><input id="edBrand" type="text" value="${esc(brandVal)}" placeholder="Es. Italia" style="width:100%"></label>
     </div>`;
 
@@ -1132,6 +1338,7 @@ function bindManualNutrientsEvents(p) {
     applyBtn.onclick = () => {
       if (!currentProduct) return;
 
+      const prevTitle = currentProduct.product_name_it || currentProduct.product_name || "";
       if ($("edTitle")) {
         const t = $("edTitle").value.trim();
         if (t) {
@@ -1163,6 +1370,20 @@ function bindManualNutrientsEvents(p) {
         currentProduct._origNutriments = { ...(currentProduct.nutriments || {}) };
       }
 
+      const newTitle = currentProduct.product_name_it || currentProduct.product_name || "";
+      const titleChanged = newTitle !== prevTitle;
+      const presetForNewTitle = getProducePresetByName(newTitle).preset;
+      const matchesCurrentEstimate = currentProduct._estimatedFromTable && [
+        [kcal, presetForNewTitle["energy-kcal_100g"]],
+        [fat, presetForNewTitle.fat_100g],
+        [sat, presetForNewTitle["saturated-fat_100g"]],
+        [c, presetForNewTitle.carbohydrates_100g],
+        [s, presetForNewTitle.sugars_100g],
+        [f, presetForNewTitle.fiber_100g],
+        [prot, presetForNewTitle.proteins_100g],
+        [salt, presetForNewTitle.salt_100g]
+      ].every(([v, pv]) => v === null || Math.abs(v - pv) < 0.05);
+
       const updatedNutriments = { ...(currentProduct.nutriments || {}) };
       const hasAnyNut = [kcal, fat, sat, c, s, f, prot, salt].some(x => x !== null);
       if (kcal !== null) updatedNutriments["energy-kcal_100g"] = kcal;
@@ -1175,7 +1396,15 @@ function bindManualNutrientsEvents(p) {
       if (salt !== null) updatedNutriments.salt_100g = salt;
 
       currentProduct.nutriments = updatedNutriments;
-      if (hasAnyNut) currentProduct._manualEdited = true;
+
+      if (titleChanged && currentProduct._estimatedFromTable && matchesCurrentEstimate) {
+        applyProduceReferenceIfMissing(currentProduct, true);
+        currentProduct._manualEdited = false;
+      } else if (hasAnyNut) {
+        currentProduct._manualEdited = true;
+        currentProduct._estimatedFromTable = false;
+      }
+
       manualSaveFeedback = "Scheda aggiornata! Premi 'Salva in Archivio' per conservarla.";
 
       try {
@@ -1189,15 +1418,15 @@ function bindManualNutrientsEvents(p) {
             ...archive[idx],
             name: currentProduct.product_name_it || currentProduct.product_name || archive[idx].name,
             brand: currentProduct.brands ?? archive[idx].brand,
-            customNutriments: hasAnyNut ? {
-              "energy-kcal_100g": updatedNutriments["energy-kcal_100g"],
-              fat_100g: updatedNutriments.fat_100g,
-              "saturated-fat_100g": updatedNutriments["saturated-fat_100g"],
-              carbohydrates_100g: updatedNutriments.carbohydrates_100g,
-              sugars_100g: updatedNutriments.sugars_100g,
-              fiber_100g: updatedNutriments.fiber_100g,
-              proteins_100g: updatedNutriments.proteins_100g,
-              salt_100g: updatedNutriments.salt_100g
+            customNutriments: (currentProduct._manualEdited || currentProduct._estimatedFromTable) ? {
+              "energy-kcal_100g": currentProduct.nutriments["energy-kcal_100g"],
+              fat_100g: currentProduct.nutriments.fat_100g,
+              "saturated-fat_100g": currentProduct.nutriments["saturated-fat_100g"],
+              carbohydrates_100g: currentProduct.nutriments.carbohydrates_100g,
+              sugars_100g: currentProduct.nutriments.sugars_100g,
+              fiber_100g: currentProduct.nutriments.fiber_100g,
+              proteins_100g: currentProduct.nutriments.proteins_100g,
+              salt_100g: currentProduct.nutriments.salt_100g
             } : archive[idx].customNutriments,
             rankColor: ev.rankColor,
             rankText: ev.rankText,
@@ -1221,6 +1450,7 @@ function bindManualNutrientsEvents(p) {
         currentProduct.nutriments = { ...currentProduct._origNutriments };
       }
       currentProduct._manualEdited = false;
+      currentProduct._estimatedFromTable = false;
       manualSaveFeedback = "Ripristinati i valori originali.";
       renderProduct(currentProduct);
     };
@@ -1283,7 +1513,7 @@ function renderSmartCoachPanels(p, ev, portion) {
         </div>
       </div>` : "";
 
-    const showImmediateAlts = ev.rankColor === "red" || ev.rankColor === "orange";
+    const showImmediateAlts = !ev.isFruitOrProduceWithoutLabel && (ev.rankColor === "red" || ev.rankColor === "orange");
     const immediateAltsHtml = showImmediateAlts ? `
       <div class="traffic-card" style="margin-bottom:10px;border-left:4px solid #16a34a">
         <div class="traffic-heading">Alternative nei Supermercati Italiani</div>
@@ -1472,7 +1702,7 @@ function renderProduct(p) {
 
   const missing = [ev.kcal, ev.fat, ev.sat, ev.carbs, ev.sugars, ev.fiber, ev.protein, ev.salt].filter(x => x === null).length;
   if ($("warning")) {
-    $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood);
+    $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood || ev.isFruitOrProduceWithoutLabel);
     $("warning").textContent = "Valori nutrizionali non presenti o parziali: puoi comunque salvare il prodotto in Archivio o compilare i campi opzionali qui sopra.";
   }
 
@@ -1566,7 +1796,7 @@ function saveCurrentToArchive() {
   const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Frutta e Verdura";
   const archive = getArchive().filter(x => x.id !== entryId);
 
-  const customNutriments = currentProduct._manualEdited ? {
+  const customNutriments = (currentProduct._manualEdited || currentProduct._estimatedFromTable) ? {
     "energy-kcal_100g": currentProduct.nutriments?.["energy-kcal_100g"],
     fat_100g: currentProduct.nutriments?.fat_100g,
     "saturated-fat_100g": currentProduct.nutriments?.["saturated-fat_100g"],
@@ -1637,6 +1867,7 @@ function renderArchive() {
       ...item.raw,
       _manualDraft: Boolean(item.raw._manualDraft),
       _manualEdited: Boolean(item.customNutriments || item.raw._manualEdited),
+      _estimatedFromTable: Boolean(item.raw._estimatedFromTable),
       _customImg: item.customImg ?? item.raw._customImg ?? null,
       _photoRemoved: Boolean(item.photoRemoved || item.raw._photoRemoved),
       nutriments: { ...(item.raw.nutriments || {}), ...(item.customNutriments || {}) }
