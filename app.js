@@ -42,7 +42,7 @@ const PANTRY_ESSENTIALS = [
   {
     id: "p_cereali_integrali",
     area: "1. Dispensa a lunga conservazione",
-    name: "Pasta (inclusa pasta integrale o di legumi), riso Basmati/Venere, pane o pane di segale, farina integrale/avena, fiocchi d'avena",
+    name: "Pasta (inclusa pasta integrale o di legumi), pasta fresca/surgelata, riso Basmati/Venere, pane o pane di segale, farina integrale/avena, fiocchi d'avena",
     note: "Porzioni misurate e preferenza per integrali e legumi."
   },
   {
@@ -122,10 +122,10 @@ const METABOLIC_RECIPES = [
   },
   {
     id: "p_pasta_pomodoro_basilico_evo",
-    title: "Pasta o conchiglie rigate con passata di pomodoro, origano/erbe e olio EVO",
+    title: "Pasta, ditaloni o conchiglie rigate con passata di pomodoro e olio EVO",
     meal: "pranzo",
     minutes: 12,
-    ingredients: "70 g di pasta o conchiglie rigate (meglio integrale), 120 g di passata di pomodoro, 1 cucchiaio di olio EVO, origano o erbe aromatiche.",
+    ingredients: "70 g di pasta (conchiglie o ditaloni rigati, meglio integrale), 120 g di passata di pomodoro, 1 cucchiaio di olio EVO, origano o erbe aromatiche.",
     steps: "Scalda la passata con le erbe aromatiche, unisci la pasta cotta al dente e completa con olio EVO a crudo.",
     metabolicNote: "Porzione misurata di pasta abbinata a pomodoro e olio EVO."
   },
@@ -136,7 +136,7 @@ const METABOLIC_RECIPES = [
     minutes: 15,
     ingredients: "65 g di riso Basmati o Venere, 90 g di ceci, 150 g di zucchine, 1 cucchiaio di olio EVO, curcuma o pepe.",
     steps: "Cuoci il riso e nel frattempo rosola le zucchine con i ceci; unisci tutto con olio EVO a crudo.",
-    metabolicNote: "Abbonamento cereale + legumi + verdure ricco di fibre."
+    metabolicNote: "Abbinamento cereale + legumi + verdure ricco di fibre."
   },
   {
     id: "p_insalata_verdure_fagioli_olive",
