@@ -987,7 +987,7 @@ function evaluateProduct(p, portion) {
     if (dScore >= 3) {
       diabetes = { color: "red", label: "Rosso · carico elevato", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
     } else if (dScore >= 1) {
-      diabetes = { color: "orange", label: "Giallo · moderato", reason: `${fmt(pCarbs)} carboidrati, ${fmt(pSugars)} zuccheri nella porzione.` };
+      diabetes = { color: "orange", label: "Giallo · attenzione", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione: quota già da considerare nel pasto.` };
     } else {
       diabetes = { color: "green", label: "Verde · favorevole", reason: `${fmt(pCarbs)} carboidrati e ${fmt(pSugars)} zuccheri nella porzione.` };
     }
@@ -999,7 +999,11 @@ function evaluateProduct(p, portion) {
   } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || (!simpleFood && nova === 4 && (pSugars ?? 0) > 8)) {
     liver = { color: "red", label: "Rosso · da limitare", reason: "Elevato apporto di zuccheri aggiunti o grassi saturi nella porzione." };
   } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 2.2) || (pSugars !== null && pSugars > 7)) {
-    liver = { color: "orange", label: "Giallo · attenzione", reason: "Valori moderati di zuccheri o grassi saturi nella porzione." };
+    liver = {
+      color: "orange",
+      label: "Giallo · attenzione",
+      reason: "Zuccheri o grassi saturi già presenti in quota apprezzabile: meglio non sommarli ad altri extra nello stesso pasto."
+    };
   } else if (pCarbs === null && pSugars === null && pSat === null) {
     liver = { color: "orange", label: "Valori non disponibili", reason: "Nessun dato nutrizionale indicato sulla confezione." };
   } else {
@@ -1033,7 +1037,7 @@ function evaluateProduct(p, portion) {
     rankText = `Rosso · Da limitare (${rankPoints}/100)`;
   } else if (diabetes.color === "orange" || liver.color === "orange") {
     rankColor = "orange";
-    rankText = `Giallo · Con moderazione (${rankPoints}/100)`;
+    rankText = `Giallo · Attenzione (${rankPoints}/100)`;
   }
 
   const factors = [];
