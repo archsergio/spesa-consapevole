@@ -14,9 +14,10 @@ const SECTION_ORDER = [
   "Alternative vegetali",
   "Frutta secca",
   "Condimenti, Oli e Spezie",
-  "Conserve e Piatti pronti",
   "Dolci, Snack e Colazione",
-  "Bevande"
+  "Bevande",
+  "Conserve e Piatti pronti",
+  "Altro"
 ];
 
 const PANTRY_ESSENTIALS = [
@@ -948,7 +949,7 @@ function evaluateProduct(p, portion) {
   const added = val(n, ["added-sugars_100g"]);
   const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Latticini, Formaggi e uova";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Altro";
   const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0);
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5;
   const simpleFood = typeof isSimpleOrWholeFood === "function" ? isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) : false;
@@ -1203,7 +1204,7 @@ function bindManualNutrientsEvents() {
         const packWeight = parseFloat($("packWeight")?.value) || null;
         const price = parseFloat($("priceInput")?.value) || null;
         const ev = evaluateProduct(currentProduct, portion);
-        const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Latticini, Formaggi e uova";
+        const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Altro";
 
         const updatedEntry = {
           id: entryId,
@@ -1332,7 +1333,7 @@ function renderProduct(p) {
   updateUnitPriceNote();
   ensurePhotoControls();
 
-  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Latticini, Formaggi e uova";
+  const genreLabel = typeof detectProductGenre === "function" ? detectProductGenre(p) : "Altro";
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel, p.code ? `Cod. ${p.code}` : ""].filter(Boolean).join(" · ");
 
@@ -1552,7 +1553,7 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
-  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Latticini, Formaggi e uova";
+  const genre = typeof detectProductGenre === "function" ? detectProductGenre(currentProduct) : "Altro";
   const archive = getArchive().filter(x => String(x.id) !== String(entryId) && x.code !== currentProduct.code);
 
   archive.unshift({
@@ -1613,14 +1614,14 @@ function renderArchive() {
   const enriched = rawList.map(item => {
     const prod = hydrateProductState(item.raw, item, item.code);
     const ev = evaluateProduct(prod, item.portion || 100);
-    const genre = typeof detectProductGenre === "function"
-      ? detectProductGenre({
-          ...prod,
-          product_name_it: item.name || prod.product_name_it,
-          product_name: item.name || prod.product_name,
-          brands: item.brand || prod.brands
-        })
-      : (item.genre || "Latticini, Formaggi e uova");
+    const candidateForGenre = {
+      ...prod,
+      product_name_it: item.name || prod.product_name_it,
+      product_name: item.name || prod.product_name,
+      brands: item.brand || prod.brands
+    };
+    const detected = typeof detectProductGenre === "function" ? detectProductGenre(candidateForGenre) : (item.genre || "Altro");
+    const genre = detected !== "Altro" ? detected : (item.genre || "Altro");
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
     return { item, prod, ev, genre, displayImg };
   });
