@@ -66,23 +66,23 @@ function detectProductGenre(p) {
   const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
   const hay = `${title} ${brand} ${cats}`;
 
-  // 1. Conserve e Piatti pronti (polpa/passata/pelati di pomodoro, sughi, piatti pronti)
-  if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|lasagn[ae]|rag[uù]|sugo|pesto|conserv[ae])\b/i.test(hay)) {
+  // 1. Conserve e Piatti pronti (polpa/passata/pelati, sottaceti/agrodolci, contorni in vaso, piatti pronti)
+  if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|cipollin[ei]\s+in\s+aceto|cetriol[oi]\s+in\s+agrodolce|agrodolce|sottacet[oi]|melanzan[ae](\s+con\s+peperon[oi])?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|lasagn[ae]|rag[uù]|sugo|pesto|conserv[ae])\b/i.test(hay)) {
     return "Conserve e Piatti pronti";
   }
 
-  // 2. Bevande (vini, birre, tè, caffè, succhi, acque)
-  if (/\b(barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnsa|moretti|peroni|dreher|beer|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
+  // 2. Bevande (vini, birre, tè, caffè, orzo solubile, succhi, acque)
+  if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnsa|moretti|peroni|dreher|beer|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
 
-  // 3. Dolci, Snack e Colazione (inclusi Quaker, corn flakes, cereali colazione, cioccolato)
-  if (/\b(quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|muesli|granola|porridge|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
+  // 3. Dolci, Snack e Colazione (confetture/marmellate, musli/muesli, quaker, corn flakes, cioccolato)
+  if (/\b(confettur[ae]|marmellat[ae]|m[uü]sli|traube|granola|quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
     return "Dolci, Snack e Colazione";
   }
 
-  // 4. Latticini, Formaggi e uova
-  if (/\b(yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|ricotta|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
+  // 4. Latticini, Formaggi e uova (inclusi skyr e yogurt zero/magri)
+  if (/\b(skyr|yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|ricotta|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
 
@@ -117,7 +117,7 @@ function detectProductGenre(p) {
   }
 
   // 11. Condimenti, Oli e Spezie
-  if (/\b(olio\s+extravergine|olio\s+d'oliva|olio\s+di\s+semi|aceto|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
+  if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi)?|oliv[ae](\s+denocciolat[ae]|\s+verd[ei]|\s+ner[ei])?|aceto|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
     return "Condimenti, Oli e Spezie";
   }
 
