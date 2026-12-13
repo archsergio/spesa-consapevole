@@ -66,8 +66,8 @@ function detectProductGenre(p) {
   const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
   const hay = `${title} ${brand} ${cats}`;
 
-  // 1. Conserve e Piatti pronti (polpa/passata/pelati, sottaceti/agrodolci, contorni in vaso, piatti pronti)
-  if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|cipollin[ei]\s+in\s+aceto|cetriol[oi]\s+in\s+agrodolce|agrodolce|sottacet[oi]|melanzan[ae](\s+con\s+peperon[oi])?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|lasagn[ae]|rag[uù]|sugo|pesto|conserv[ae])\b/i.test(hay)) {
+  // 1. Conserve e Piatti pronti (polpa/passata/pelati, carciofi, sottaceti/agrodolci, contorni in vaso, piatti pronti)
+  if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|carciof[oiie]?|cipollin[ei]\s+in\s+aceto|cetriol[oi]\s+in\s+agrodolce|agrodolce|sottacet[oi]|melanzan[ae](\s+con\s+peperon[oi])?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|lasagn[ae]|rag[uù]|sugo|pesto|conserv[ae])\b/i.test(hay)) {
     return "Conserve e Piatti pronti";
   }
 
@@ -76,13 +76,13 @@ function detectProductGenre(p) {
     return "Bevande";
   }
 
-  // 3. Dolci, Snack e Colazione (confetture/marmellate, musli/muesli, quaker, corn flakes, cioccolato)
-  if (/\b(confettur[ae]|marmellat[ae]|m[uü]sli|traube|granola|quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
+  // 3. Dolci, Snack e Colazione (confetture/marmellate, muesli/vitalis, quaker, corn flakes, cioccolato)
+  if (/\b(confettur[ae]|marmellat[ae]|muesli|müsli|vitalis|traube|granola|quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
     return "Dolci, Snack e Colazione";
   }
 
-  // 4. Latticini, Formaggi e uova (inclusi skyr e yogurt zero/magri)
-  if (/\b(skyr|yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|ricotta|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
+  // 4. Latticini, Formaggi e uova (inclusi yomo, skyr e yogurt zero/magri)
+  if (/\b(yomo|skyr|yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|ricotta|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
 
@@ -91,8 +91,8 @@ function detectProductGenre(p) {
     return "Pesce e prodotti ittici";
   }
 
-  // 6. Frutta e Verdura
-  if (/\b(frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
+  // 6. Frutta e Verdura (incluso minestrone)
+  if (/\b(minestron[ei]|frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
 
