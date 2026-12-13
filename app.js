@@ -24,74 +24,182 @@ const PANTRY_ESSENTIALS = [
   {
     id: "p_pesce_azzurro",
     area: "1. Dispensa a lunga conservazione",
-    name: "Pesce azzurro in conserva (al naturale o in olio extravergine d'oliva): sgombro, tonno, sardine e alici",
-    note: "Fonte proteica rapida da abbinare a verdure o cereali integrali, con Omega-3 utili per il fegato."
+    name: "Pesce azzurro e ittici: sgombro, tonno al naturale, sardine, alici, merluzzo, nasello, salmone, gamberi",
+    note: "Basi proteiche per ricette rapide di pranzo o cena, con Omega-3 utili per il fegato."
   },
   {
     id: "p_legumi_vetro",
     area: "1. Dispensa a lunga conservazione",
-    name: "Legumi già cotti in barattolo di vetro (ceci, lenticchie, fagioli cannellini)",
-    note: "Sciacquati sotto l'acqua corrente, aggiungono fibre e proteine per moderare il picco glicemico."
+    name: "Legumi già cotti o secchi: ceci, lenticchie, fagioli cannellini, borlotti, piselli",
+    note: "Aggiungono fibre e proteine per moderare il picco glicemico nei piatti unici."
   },
   {
     id: "p_semi_frutta_secca",
     area: "1. Dispensa a lunga conservazione",
-    name: "Semi oleosi e frutta secca al naturale (non salata): noci, mandorle, semi di chia o lino",
-    note: "Ottimi su yogurt bianco o insalate per aumentare sazietà e fibre."
+    name: "Semi oleosi e frutta secca al naturale (non salata): noci, mandorle, nocciole, semi di chia, lino o zucca",
+    note: "Ideali su yogurt, avena o insalate per aumentare sazietà e grassi insaturi."
   },
   {
-    id: "p_cereali_intelligenti",
+    id: "p_cereali_integrali",
     area: "1. Dispensa a lunga conservazione",
-    name: "Fiocchi d'avena integrali, pasta 100% integrale o di legumi, riso Basmati/Venere, pane di segale",
-    note: "Preferisci farine integrali e porzioni misurate."
+    name: "Pasta (inclusa pasta integrale o di legumi), riso Basmati/Venere, pane o pane di segale, farina integrale/avena, fiocchi d'avena",
+    note: "Porzioni misurate e preferenza per integrali e legumi."
   },
   {
-    id: "p_condimenti_spezie",
+    id: "p_conserve_dispensa",
     area: "1. Dispensa a lunga conservazione",
-    name: "Olio extravergine d'oliva, limone o aceto di mele, cacao amaro, cannella, spezie ed erbe aromatiche",
-    note: "Permettono di insaporire senza aggiungere zuccheri o grassi saturi."
+    name: "Conserve e condimenti: passata e polpa di pomodoro, concentrato, sughi/pesto, olive, carciofi, melanzane, sottaceti/agrodolci, olio EVO, aceto, limone, cacao amaro, cannella, curcuma, erbe aromatiche",
+    note: "Tutti gli ingredienti base di dispensa usati per insaporire e preparare le ricette."
   },
   {
     id: "f_verdure_barriera",
     area: "2. Frigorifero (spesa fresca)",
-    name: "Verdure fresche: finocchi, radicchio, rucola, lattuga, zucchine, broccoli, carote, pomodorini",
-    note: "Le fibre delle verdure all'inizio del pasto aiutano a contenere la risposta glicemica."
+    name: "Verdure fresche: finocchi, radicchio, rucola, lattuga, zucchine, broccoli, cavolfiori, carote, pomodorini, spinaci",
+    note: "Le fibre delle verdure aiutano a contenere la risposta glicemica."
   },
   {
-    id: "f_latticini_fermentati",
+    id: "f_latticini_uova",
     area: "2. Frigorifero (spesa fresca)",
-    name: "Yogurt greco bianco o yogurt bianco naturale senza zuccheri, kefir, ricotta, fiocchi di latte, uova",
-    note: "Basi proteiche pratiche per colazioni, spuntini o secondi piatti."
+    name: "Latticini e uova: latte, latte vegetale senza zuccheri, yogurt bianco/greco senza zuccheri, kefir, ricotta, fiocchi di latte, stracchino/certosa/mozzarella, uova",
+    note: "Basi proteiche per colazioni, spuntini o secondi piatti."
   }
 ];
 
 const METABOLIC_RECIPES = [
   {
-    id: "c_yogurt_caffè_cannella",
-    title: "Yogurt bianco naturale o greco con aroma caffè/cacao amaro e noci",
+    id: "c_yogurt_caffe_cannella",
+    title: "Yogurt bianco naturale o greco con caffè/cacao amaro e noci",
     meal: "colazione",
     minutes: 5,
-    ingredients: "150 g di yogurt bianco naturale o greco 0%/2% senza zuccheri aggiunti, 1 cucchiaino di cacao amaro o caffè solubile/espresso freddo, 2 gherigli di noce.",
-    steps: "Mescola lo yogurt con il caffè/cacao amaro e aggiungi le noci tritate.",
-    metabolicNote: "Senza zuccheri aggiunti, con proteine e grassi buoni per la colazione."
+    ingredients: "150 g di yogurt bianco naturale o greco senza zuccheri aggiunti, 1 cucchiaino di cacao amaro o caffè, 2 gherigli di noce, cannella.",
+    steps: "Mescola lo yogurt con cacao o caffè e cannella, poi aggiungi le noci tritate.",
+    metabolicNote: "Senza zuccheri aggiunti, con proteine e grassi buoni."
+  },
+  {
+    id: "c_avena_latte_mandorle",
+    title: "Porridge d'avena con latte o bevanda vegetale senza zuccheri e mandorle",
+    meal: "colazione",
+    minutes: 8,
+    ingredients: "40 g di fiocchi d'avena, 150 ml di latte o latte vegetale senza zuccheri, 6 mandorle, cannella.",
+    steps: "Cuoci i fiocchi d'avena con il liquido per qualche minuto e completa con mandorle e cannella.",
+    metabolicNote: "Fibre solubili dell'avena utili per il controllo glicemico."
+  },
+  {
+    id: "c_uova_pane_segale_pomodorini",
+    title: "Uova strapazzate con pomodorini e una fetta di pane di segale",
+    meal: "colazione",
+    minutes: 7,
+    ingredients: "2 uova, 80 g di pomodorini, 1 fetta di pane di segale, 1 cucchiaino di olio EVO, erbe aromatiche.",
+    steps: "Rosola i pomodorini con poco olio EVO, unisci le uova sbattute e accompagna con il pane.",
+    metabolicNote: "Colazione salata proteica a basso carico glicemico."
+  },
+  {
+    id: "c_kefir_semi_chia",
+    title: "Kefir bianco naturale con semi di chia o lino e nocciole",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "170 ml di kefir bianco senza zuccheri, 1 cucchiaino di semi di chia o lino, 4 nocciole.",
+    steps: "Versa il kefir in una ciotola, aggiungi i semi e le nocciole spezzettate.",
+    metabolicNote: "Fermenti, fibre e grassi insaturi senza zuccheri aggiunti."
+  },
+  {
+    id: "c_ricotta_cacao_mandorle",
+    title: "Ricotta vaccina fresca con cacao amaro, cannella e mandorle",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "120 g di ricotta vaccina fresca, 1 cucchiaino di cacao amaro, cannella, 5 mandorle tritate.",
+    steps: "Lavora la ricotta con cacao e cannella e rifinisci con le mandorle.",
+    metabolicNote: "Buon apporto proteico con pochi zuccheri."
   },
   {
     id: "p_insalata_legumi_tonno",
     title: "Insalata con legumi, tonno al naturale o sgombro e verdure fresche",
     meal: "pranzo",
     minutes: 10,
-    ingredients: "100 g di fagioli o ceci sciacquati, 1 scatoletta di sgombro o tonno al naturale, verdure miste, 1 cucchiaio di olio EVO, limone o aceto.",
-    steps: "Riunisci tutti gli ingredienti in una ciotola e condisci a crudo.",
-    metabolicNote: "Fibre e proteine aiutano a mantenere stabile la glicemia."
+    ingredients: "100 g di ceci o fagioli sciacquati, 1 scatoletta di tonno al naturale o sgombro, verdure miste, 1 cucchiaio di olio EVO, limone o aceto.",
+    steps: "Riunisci legumi, pesce e verdure in una ciotola e condisci a crudo.",
+    metabolicNote: "Fibre e proteine aiutano a contenere il picco glicemico."
+  },
+  {
+    id: "p_pasta_pomodoro_basilico_evo",
+    title: "Pasta o conchiglie rigate con passata di pomodoro, origano/erbe e olio EVO",
+    meal: "pranzo",
+    minutes: 12,
+    ingredients: "70 g di pasta o conchiglie rigate (meglio integrale), 120 g di passata di pomodoro, 1 cucchiaio di olio EVO, origano o erbe aromatiche.",
+    steps: "Scalda la passata con le erbe aromatiche, unisci la pasta cotta al dente e completa con olio EVO a crudo.",
+    metabolicNote: "Porzione misurata di pasta abbinata a pomodoro e olio EVO."
+  },
+  {
+    id: "p_riso_basmati_ceci_zucchine",
+    title: "Riso Basmati o Venere con ceci e zucchine trifolate",
+    meal: "pranzo",
+    minutes: 15,
+    ingredients: "65 g di riso Basmati o Venere, 90 g di ceci, 150 g di zucchine, 1 cucchiaio di olio EVO, curcuma o pepe.",
+    steps: "Cuoci il riso e nel frattempo rosola le zucchine con i ceci; unisci tutto con olio EVO a crudo.",
+    metabolicNote: "Abbonamento cereale + legumi + verdure ricco di fibre."
+  },
+  {
+    id: "p_insalata_verdure_fagioli_olive",
+    title: "Insalatona con fagioli cannellini, olive, pomodorini e lattuga/rucola",
+    meal: "pranzo",
+    minutes: 8,
+    ingredients: "100 g di fagioli cannellini, 5 olive, pomodorini, lattuga o rucola, 1 cucchiaio di olio EVO, limone.",
+    steps: "Mescola tutti gli ingredienti e condisci con limone e olio EVO.",
+    metabolicNote: "Piatto fresco con fibre e grassi monoinsaturi."
+  },
+  {
+    id: "p_frittata_zucchine_cipolle_in_padella",
+    title: "Frittata al forno o in padella con zucchine e insalata verde",
+    meal: "pranzo",
+    minutes: 14,
+    ingredients: "2 uova, 150 g di zucchine, insalata verde, 1 cucchiaio di olio EVO, erbe aromatiche.",
+    steps: "Cuoci le zucchine a rondelle, versa le uova sbattute con le erbe e servi con insalata verde.",
+    metabolicNote: "Pasto saziante e a basso impatto glicemico."
   },
   {
     id: "s_pesce_verdure_evo",
-    title: "Filetti di pesce al naturale con verdure e olio EVO a crudo",
+    title: "Filetti di pesce (merluzzo, nasello o salmone) con verdure e olio EVO",
     meal: "cena",
     minutes: 12,
-    ingredients: "160 g di merluzzo, nasello o salmone, 200 g di broccoli o zucchine, 1 cucchiaio di olio EVO, erbe aromatiche e limone.",
-    steps: "Cuoci pesce e verdure in padella antiaderente o al forno e completa con olio EVO a crudo.",
-    metabolicNote: "Cena leggera a basso carico glicemico."
+    ingredients: "160 g di merluzzo, nasello o salmone, 200 g di broccoli o zucchine, 1 cucchiaio di olio EVO, limone o aceto.",
+    steps: "Cuoci pesce e verdure in padella o al forno e completa con olio EVO a crudo.",
+    metabolicNote: "Cena leggera con proteine e verdure."
+  },
+  {
+    id: "s_sgombro_finocchi_olive",
+    title: "Sgombro con finocchi crudi o cotti e olive",
+    meal: "cena",
+    minutes: 10,
+    ingredients: "120 g di sgombro, 180 g di finocchi, 5 olive, 1 cucchiaio di olio EVO, limone.",
+    steps: "Prepara i finocchi a fette sottili o cotti, unisci lo sgombro e le olive e condisci.",
+    metabolicNote: "Ottimo profilo lipidico e digestione leggera la sera."
+  },
+  {
+    id: "s_stracchino_o_mozzarella_verdure",
+    title: "Stracchino o mozzarella con verdure grigliate/cotte e pane di segale",
+    meal: "cena",
+    minutes: 10,
+    ingredients: "80 g di stracchino o mozzarella, 200 g di verdure (melanzane, zucchine o broccoli), 1 fetta di pane di segale, 1 cucchiaino di olio EVO.",
+    steps: "Accompagna le verdure con stracchino o mozzarella e una porzione contenuta di pane di segale.",
+    metabolicNote: "Porzione moderata di formaggio inserita in un pasto ricco di fibre."
+  },
+  {
+    id: "s_zuppa_lenticchie_carote_sedano",
+    title: "Zuppa di lenticchie e verdure con filo d'olio EVO a crudo",
+    meal: "cena",
+    minutes: 18,
+    ingredients: "90 g di lenticchie, 100 g di carote, 100 g di spinaci o zucchine, 1 cucchiaio di olio EVO, rosmarino o alloro.",
+    steps: "Cuoci lenticchie e verdure con aromi e completa a fine cottura con olio EVO a crudo.",
+    metabolicNote: "Fibre e proteine vegetali ideali per il pasto serale."
+  },
+  {
+    id: "s_gamberi_o_tonno_verdure_cotte",
+    title: "Gamberi o tonno al naturale con carciofi o broccoli e olio EVO",
+    meal: "cena",
+    minutes: 10,
+    ingredients: "150 g di gamberi o 1 scatoletta di tonno al naturale, 180 g di carciofi o broccoli, 1 cucchiaio di olio EVO, limone.",
+    steps: "Salta brevemente i carciofi o broccoli con il pesce e condisci con limone e olio EVO.",
+    metabolicNote: "Secondo piatto magro e saziante per la cena."
   }
 ];
 
@@ -1626,8 +1734,9 @@ function renderArchive() {
     };
     const detected = typeof detectProductGenre === "function" ? detectProductGenre(candidateForGenre) : (item.genre || "Altro");
     const genre = detected !== "Altro" ? detected : (item.genre || "Altro");
+    const subRank = typeof getSubGenreRank === "function" ? getSubGenreRank(genre, candidateForGenre) : 50;
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
-    return { item, prod, ev, genre, displayImg };
+    return { item, prod, ev, genre, subRank, displayImg };
   });
 
   if (archiveSortMode === "merit") {
@@ -1639,6 +1748,7 @@ function renderArchive() {
       const posA = idxA === -1 ? SECTION_ORDER.length : idxA;
       const posB = idxB === -1 ? SECTION_ORDER.length : idxB;
       if (posA !== posB) return posA - posB;
+      if (a.subRank !== b.subRank) return a.subRank - b.subRank;
       return b.ev.rankPoints - a.ev.rankPoints;
     });
   }
