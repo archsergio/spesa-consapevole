@@ -60,42 +60,68 @@ function classifyAdditive(tag) {
 }
 
 function detectProductGenre(p) {
-  if (!p) return "Latticini, Formaggi e uova";
+  if (!p) return "Altro";
   const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
-  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase() : "";
-  const hay = `${title} ${cats}`;
+  const brand = String(p.brands || "").toLowerCase();
+  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/_/g, " ") : "";
+  const hay = `${title} ${brand} ${cats}`;
 
-  if (/\b(yogurt|yaourt|kefir|latte|formagg|ricotta|mozzarella|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
-    return "Latticini, Formaggi e uova";
-  }
-  if (/\b(pasta|riso|pane|segale|avena|farro|orzo|cracker|fette\s+biscottate)\b/i.test(hay)) {
-    return "Pasta, pane e derivati";
-  }
-  if (/\b(ceci|lenticchi|fagiol|pisell|legum)\b/i.test(hay)) {
-    return "Legumi";
-  }
-  if (/\b(pollo|tacchino|manzo|maiale|prosciutto|bresaola|salame|carne)\b/i.test(hay)) {
-    return "Carne e Salumi";
-  }
-  if (/\b(tonno|sgombro|salmone|merluzzo|nasello|sardine|alici|pesce)\b/i.test(hay)) {
-    return "Pesce e prodotti ittici";
-  }
-  if (/\b(mandorl|noc[ei]|nocciole|pistacchi|anacardi|semi\s+di)\b/i.test(hay)) {
-    return "Frutta secca";
-  }
-  if (/\b(olio|aceto|senape|spezie|cannella|curcuma|origano)\b/i.test(hay)) {
-    return "Condimenti, Oli e Spezie";
-  }
-  if (/\b(biscott|merend|cioccolat|torta|dolc|gelat|snack)\b/i.test(hay)) {
-    return "Dolci, Snack e Colazione";
-  }
-  if (/\b(acqua|succo|bibita|vino|birra|tè|caffe|caffè|bevanda)\b/i.test(hay)) {
+  // 1. Bevande (vini, birre, tè, infusi, caffè, succhi, acque)
+  if (/\b(barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnsa|moretti|peroni|dreher|beer|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
-  if (/\b(frutta|verdura|finocchi|zucchin|broccol|carot|pomodor|mel[ae]|per[ae]|banan)\b/i.test(hay)) {
+
+  // 2. Latticini, Formaggi e uova
+  if (/\b(yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|ricotta|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
+    return "Latticini, Formaggi e uova";
+  }
+
+  // 3. Pesce e prodotti ittici
+  if (/\b(vongol[ei]|cozz[ei]|gamber[oi]|calamar[oi]|polp[oi]|seppi[ae]|tonno|sgombro|salmon[ei]|merluzzo|nasello|sardin[ei]|alici|acciugh[ei]|orata|branzino|pesce|ittic)\b/i.test(hay)) {
+    return "Pesce e prodotti ittici";
+  }
+
+  // 4. Frutta e Verdura (inclusi frutti di bosco, agrumi, ortaggi, minestroni)
+  if (/\b(frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|minestron[ei]|zuppa\s+di\s+verdure|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
-  return "Conserve e Piatti pronti";
+
+  // 5. Dolci, Snack e Colazione (cioccolato, corn flakes, cereali colazione, biscotti, merendine)
+  if (/\b(cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali\s+colazione|muesli|granola|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
+    return "Dolci, Snack e Colazione";
+  }
+
+  // 6. Pasta, pane e derivati
+  if (/\b(pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|riso|basmati|venere|pane|segale|avena|farro|orzo|cracker|grissin[oi]|fette\s+biscottate|piadina|focaccia)\b/i.test(hay)) {
+    return "Pasta, pane e derivati";
+  }
+
+  // 7. Legumi
+  if (/\b(ceci|lenticchi[ae]|fagiol[oi]|cannellin[oi]|borlott[oi]|pisell[oi]|fave|soia|legum[ei])\b/i.test(hay)) {
+    return "Legumi";
+  }
+
+  // 8. Carne e Salumi
+  if (/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum[ei])\b/i.test(hay)) {
+    return "Carne e Salumi";
+  }
+
+  // 9. Frutta secca
+  if (/\b(mandorl[ae]|noc[ei]|nocciole|pistacchi|anacard[oi]|arachid[ei]|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)\b/i.test(hay)) {
+    return "Frutta secca";
+  }
+
+  // 10. Condimenti, Oli e Spezie
+  if (/\b(olio\s+extravergine|olio\s+d'oliva|olio\s+di\s+semi|aceto|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
+    return "Condimenti, Oli e Spezie";
+  }
+
+  // 11. Conserve e Piatti pronti (solo se esplicitamente indicato)
+  if (/\b(piatto\s+pronto|piatti\s+pronti|lasagn[ae]|ragù|sugo|pesto|passata|pelat[oi]|conserv[ae])\b/i.test(hay)) {
+    return "Conserve e Piatti pronti";
+  }
+
+  return "Altro";
 }
 
 function detectProductCategoryKey(p) {
