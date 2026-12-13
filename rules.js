@@ -66,64 +66,64 @@ function detectProductGenre(p) {
   const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
   const hay = `${title} ${brand} ${cats}`;
 
-  // Pasta esplicita (inclusi formati come "conchiglie rigate") prima di altre categorie
-  if (/\b(conchigl[ie]|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae])\b/i.test(hay)) {
+  // 1. Pasta esplicita (inclusi ditaloni rigati, conchiglie rigate, pasta ripiena/surgelata Rana, ecc.)
+  if (/\b(ditalon[ie]|conchigl[ie]|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae]|rana)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
 
-  // 1. Conserve e Piatti pronti
+  // 2. Condimenti, Oli e Spezie (prima di Frutta e Verdura per evitare che "oliva" finisca tra i frutti)
+  if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
+    return "Condimenti, Oli e Spezie";
+  }
+
+  // 3. Conserve e Piatti pronti
   if (/\b(concentrato(\s+di\s+pomodoro)?|polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|sugh[oi]\s+pront[oi]|sugo|pesto|agrodolce|cetriol[oi]\s+in\s+agrodolce|in\s+aceto(\s+di\s+vino)?|cipollin[ei]\s+in\s+aceto|sottacet[oi]|melanzan[ae](\s+con\s+peperon[oi])?|oliv[ae](\s+denocciolat[ae]|\s+verd[ei]|\s+ner[ei])?|carciof[oiie]?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|rag[uù]|conserv[ae])\b/i.test(hay)) {
     return "Conserve e Piatti pronti";
   }
 
-  // 2. Bevande
-  if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnsa|moretti|peroni|dreher|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
+  // 4. Bevande (inclusa birra Ichnusa / Inchusa)
+  if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
 
-  // 3. Dolci, Snack e Colazione
+  // 5. Dolci, Snack e Colazione
   if (/\b(confettur[ae]|marmellat[ae]|muesli|müsli|vitalis|traube|granola|quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
     return "Dolci, Snack e Colazione";
   }
 
-  // 4. Latticini, Formaggi e uova
+  // 6. Latticini, Formaggi e uova
   if (/\b(latte\s+vegetale|bevanda\s+vegetale|bevanda\s+di\s+(soia|avena|mandorla|riso|cocco)|yomo|skyr|yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
 
-  // 5. Pesce e prodotti ittici
+  // 7. Pesce e prodotti ittici
   if (/\b(vongol[ei]|cozz[ei]|gamber[oi]|calamar[oi]|polp[oi]|seppi[ae]|tonno|sgombro|salmon[ei]|merluzzo|nasello|sardin[ei]|alici|acciugh[ei]|orata|branzino|pesce|ittic)\b/i.test(hay)) {
     return "Pesce e prodotti ittici";
   }
 
-  // 6. Frutta e Verdura
+  // 8. Frutta e Verdura
   if (/\b(minestron[ei]|frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
 
-  // 7. Pasta, pane e derivati
+  // 9. Pasta, pane e derivati (riso, pane, farina, derivati)
   if (/\b(riso|basmati|venere|pane|farina|segale|avena|farro|orzo|cracker|grissin[oi]|fette\s+biscottate|piadina|focaccia)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
 
-  // 8. Legumi
+  // 10. Legumi
   if (/\b(ceci|lenticchi[ae]|fagiol[oi]|cannellin[oi]|borlott[oi]|pisell[oi]|fave|soia|legum[ei])\b/i.test(hay)) {
     return "Legumi";
   }
 
-  // 9. Carne e Salumi
+  // 11. Carne e Salumi
   if (/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum[ei])\b/i.test(hay)) {
     return "Carne e Salumi";
   }
 
-  // 10. Frutta secca
+  // 12. Frutta secca
   if (/\b(mandorl[ae]|noc[ei]|nocciole|pistacchi|anacard[oi]|arachid[ei]|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)\b/i.test(hay)) {
     return "Frutta secca";
-  }
-
-  // 11. Condimenti, Oli e Spezie
-  if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi)?|aceto|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
-    return "Condimenti, Oli e Spezie";
   }
 
   return "Altro";
@@ -133,11 +133,18 @@ function getSubGenreRank(genre, p) {
   const hay = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`.toLowerCase();
 
   if (genre === "Pasta, pane e derivati") {
-    if (/\b(conchigl[ie]|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae])\b/i.test(hay)) return 1;
-    if (/\b(riso|basmati|venere)\b/i.test(hay)) return 2;
-    if (/\b(pane|piadina|focaccia)\b/i.test(hay)) return 3;
-    if (/\b(farina|segale|avena|farro|orzo)\b/i.test(hay)) return 4;
-    return 5; // Derivati (cracker, grissini, fette biscottate, ecc.)
+    // 2. Pasta surgelata / fresca / ripiena (Rana e altri) subito dopo Pasta secca e prima del Riso
+    if (/\b(rana|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|pasta\s+(fresca|surgelata|ripiena)|surgelat[oaei])\b/i.test(hay)) return 2;
+    // 1. Pasta secca (ditaloni rigati, conchiglie rigate, spaghetti, penne, ecc.)
+    if (/\b(ditalon[ie]|conchigl[ie]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae])\b/i.test(hay)) return 1;
+    // 3. Riso
+    if (/\b(riso|basmati|venere)\b/i.test(hay)) return 3;
+    // 4. Pane
+    if (/\b(pane|piadina|focaccia)\b/i.test(hay)) return 4;
+    // 5. Farina
+    if (/\b(farina|segale|avena|farro|orzo)\b/i.test(hay)) return 5;
+    // 6. Derivati
+    return 6;
   }
 
   if (genre === "Latticini, Formaggi e uova") {
@@ -156,7 +163,7 @@ function getSubGenreRank(genre, p) {
 
   if (genre === "Bevande") {
     if (/\b(barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines)\b/i.test(hay)) return 1;
-    if (/\b(birra|ichnsa|moretti|peroni|dreher|beer)\b/i.test(hay)) return 2;
+    if (/\b(birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer)\b/i.test(hay)) return 2;
     if (/\b(acqua\s+tonica|tonica)\b/i.test(hay)) return 4;
     if (/\b(acqua)\b/i.test(hay)) return 3;
     if (/\b(aranciata)\b/i.test(hay)) return 5;
