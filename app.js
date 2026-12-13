@@ -20,131 +20,6 @@ const SECTION_ORDER = [
   "Altro"
 ];
 
-function detectProductGenre(p) {
-  if (!p) return "Altro";
-  const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
-  const brand = String(p.brands || "").toLowerCase();
-  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
-  const hay = `${title} ${brand} ${cats}`;
-
-  // 1. Pasta esplicita (Conchiglie rigate, Ditaloni rigati, Rana, ecc.)
-  if (/\b(ditalon[ie]|conchigl[ie]|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae]|rana)\b/i.test(hay)) {
-    return "Pasta, pane e derivati";
-  }
-
-  // 2. Pesce e prodotti ittici (prima di Condimenti/Oli così sardine/sgombro sott'olio restano qui)
-  if (/\b(ardea|vongol[ei]|cozz[ei]|gamber[oi]|calamar[oi]|polp[oi]|seppi[ae]|tonno|sgombro|sardin[ae]|alici|acciugh[ei]|orata|branzino|salmon[ei]|merluzzo|nasello|pesce|ittic)\b/i.test(hay)) {
-    return "Pesce e prodotti ittici";
-  }
-
-  // 3. Condimenti, Oli e Spezie (prima di Frutta e Verdura così "oliva" nell'olio non finisce tra i frutti)
-  if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
-    return "Condimenti, Oli e Spezie";
-  }
-
-  // 4. Conserve e Piatti pronti
-  if (/\b(concentrato(\s+di\s+pomodoro)?|polpa(\s+finissima)?(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|sugh[oi]\s+pront[oi]|sugo|pesto|agrodolce|cetriol[oi]\s+in\s+agrodolce|in\s+aceto(\s+di\s+vino)?|cipollin[ei]\s+in\s+aceto|sottacet[oi]|melanzan[ae](\s+con\s+peperon[oi])?|oliv[ae](\s+denocciolat[ae]|\s+verd[ei]|\s+ner[ei])?|carciof[oiie]?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi]|rag[uù]|conserv[ae])\b/i.test(hay)) {
-    return "Conserve e Piatti pronti";
-  }
-
-  // 5. Bevande (inclusa Ichnusa / Inchusa)
-  if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
-    return "Bevande";
-  }
-
-  // 6. Dolci, Snack e Colazione
-  if (/\b(confettur[ae]|marmellat[ae]|muesli|müsli|vitalis|traube|granola|quaker|cioccolat[oa]|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott[oi]|merend[ae]|brioche|cornetto|torta|dolc[ei]|gelat[oi]|snack|barretta)\b/i.test(hay)) {
-    return "Dolci, Snack e Colazione";
-  }
-
-  // 7. Latticini, Formaggi e uova
-  if (/\b(latte\s+vegetale|bevanda\s+vegetale|bevanda\s+di\s+(soia|avena|mandorla|riso|cocco)|yomo|skyr|yogurt|yaourt|kefir|latte|formagg|grana|parmigiano|certosa|stracchino|crescenza|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov[ao])\b/i.test(hay)) {
-    return "Latticini, Formaggi e uova";
-  }
-
-  // 8. Frutta e Verdura (inclusi funghi e "Poker di funghi tagliati")
-  if (/\b(poker\s+di\s+funghi|fungh[oiie]?|minestron[ei]|frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
-    return "Frutta e Verdura";
-  }
-
-  // 9. Pasta, pane e derivati (riso, pane, farina, derivati)
-  if (/\b(riso|basmati|venere|pane|farina|segale|avena|farro|orzo|cracker|grissin[oi]|fette\s+biscottate|piadina|focaccia)\b/i.test(hay)) {
-    return "Pasta, pane e derivati";
-  }
-
-  // 10. Legumi
-  if (/\b(ceci|lenticchi[ae]|fagiol[oi]|cannellin[oi]|borlott[oi]|pisell[oi]|fave|soia|legum[ei])\b/i.test(hay)) {
-    return "Legumi";
-  }
-
-  // 11. Carne e Salumi
-  if (/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum[ei])\b/i.test(hay)) {
-    return "Carne e Salumi";
-  }
-
-  // 12. Frutta secca
-  if (/\b(mandorl[ae]|noc[ei]|nocciole|pistacchi|anacard[oi]|arachid[ei]|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)\b/i.test(hay)) {
-    return "Frutta secca";
-  }
-
-  return "Altro";
-}
-
-function getSubGenreRank(genre, p) {
-  const hay = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`.toLowerCase();
-
-  if (genre === "Pasta, pane e derivati") {
-    if (/\b(rana|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|pasta\s+(fresca|surgelata|ripiena)|surgelat[oaei])\b/i.test(hay)) return 2;
-    if (/\b(ditalon[ie]|conchigl[ie]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae])\b/i.test(hay)) return 1;
-    if (/\b(riso|basmati|venere)\b/i.test(hay)) return 3;
-    if (/\b(pane|piadina|focaccia)\b/i.test(hay)) return 4;
-    if (/\b(farina|segale|avena|farro|orzo)\b/i.test(hay)) return 5;
-    return 6;
-  }
-
-  if (genre === "Latticini, Formaggi e uova") {
-    if (/\b(latte\s+vegetale|bevanda\s+vegetale|bevanda\s+di\s+(soia|avena|mandorla|riso|cocco))\b/i.test(hay)) return 2;
-    if (/\b(latte)\b/i.test(hay)) return 1;
-    if (/\b(uov[ao])\b/i.test(hay)) return 3;
-    if (/\b(certosa)\b/i.test(hay)) return 5;
-    if (/\b(stracchino)\b/i.test(hay)) return 6;
-    if (/\b(crescenza)\b/i.test(hay)) return 7;
-    if (/\b(mozzarella)\b/i.test(hay)) return 8;
-    if (/\b(formagg|grana|parmigiano|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte)\b/i.test(hay)) return 4;
-    if (/\b(yogurt|yaourt|yomo|skyr)\b/i.test(hay)) return 9;
-    if (/\b(kefir)\b/i.test(hay)) return 10;
-    return 11;
-  }
-
-  if (genre === "Bevande") {
-    if (/\b(barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines)\b/i.test(hay)) return 1;
-    if (/\b(birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer)\b/i.test(hay)) return 2;
-    if (/\b(acqua\s+tonica|tonica)\b/i.test(hay)) return 4;
-    if (/\b(acqua)\b/i.test(hay)) return 3;
-    if (/\b(aranciata)\b/i.test(hay)) return 5;
-    if (/\b(coca\s*cola|cola)\b/i.test(hay)) return 6;
-    if (/\b(succo|nettare|spremuta)\b/i.test(hay)) return 7;
-    if (/\b(t[eè]|the\s+verde|green\s+tea)\b/i.test(hay)) return 8;
-    if (/\b(infuso|tisana)\b/i.test(hay)) return 9;
-    return 10;
-  }
-
-  if (genre === "Conserve e Piatti pronti") {
-    if (/\b(passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati)\b/i.test(hay)) return 1;
-    if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?)\b/i.test(hay)) return 2;
-    if (/\b(concentrato(\s+di\s+pomodoro)?)\b/i.test(hay)) return 3;
-    if (/\b(sugh[oi]\s+pront[oi]|sugo|rag[uù]|piatto\s+pronto|piatti\s+pronti|minestron[ei]\s+pront[oi])\b/i.test(hay)) return 4;
-    if (/\b(pesto)\b/i.test(hay)) return 5;
-    if (/\b(agrodolce|cetriol[oi]\s+in\s+agrodolce)\b/i.test(hay)) return 6;
-    if (/\b(in\s+aceto(\s+di\s+vino)?|cipollin[ei]\s+in\s+aceto|sottacet[oi])\b/i.test(hay)) return 7;
-    if (/\b(melanzan[ae](\s+con\s+peperon[oi])?|carciof[oiie]?|peperon[oi](\s+in\s+vaso|\s+grigliat[oi])?)\b/i.test(hay)) return 8;
-    if (/\b(oliv[ae](\s+denocciolat[ae]|\s+verd[ei]|\s+ner[ei])?)\b/i.test(hay)) return 9;
-    return 10;
-  }
-
-  return 50;
-}
-
 const PANTRY_ESSENTIALS = [
   {
     id: "p_pesce_azzurro",
@@ -352,6 +227,14 @@ const TABS = [
   ["tabPantry", "viewPantry"],
   ["tabRecipes", "viewRecipes"]
 ];
+
+function resolveGenre(p) {
+  return typeof detectProductGenre === "function" ? detectProductGenre(p) : "Altro";
+}
+
+function resolveSubGenreRank(genre, p) {
+  return typeof getSubGenreRank === "function" ? getSubGenreRank(genre, p) : 50;
+}
 
 function ensureExtraTabsAndViews() {
   const tabAlt = $("tabAlt");
@@ -1182,7 +1065,7 @@ function evaluateProduct(p, portion) {
   const added = val(n, ["added-sugars_100g"]);
   const alcohol = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
   const nova = val(p, ["nova_group"]);
-  const genreLabel = detectProductGenre(p);
+  const genreLabel = resolveGenre(p);
   const isDrink = genreLabel === "Bevande" || (alcohol !== null && alcohol > 0);
   const hasKnownAlcohol = alcohol !== null && alcohol > 0.5;
   const simpleFood = typeof isSimpleOrWholeFood === "function" ? isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) : false;
@@ -1441,7 +1324,7 @@ function bindManualNutrientsEvents() {
         const packWeight = parseFloat($("packWeight")?.value) || null;
         const price = parseFloat($("priceInput")?.value) || null;
         const ev = evaluateProduct(currentProduct, portion);
-        const genre = detectProductGenre(currentProduct);
+        const genre = resolveGenre(currentProduct);
 
         const updatedEntry = {
           id: entryId,
@@ -1570,7 +1453,7 @@ function renderProduct(p) {
   updateUnitPriceNote();
   ensurePhotoControls();
 
-  const genreLabel = detectProductGenre(p);
+  const genreLabel = resolveGenre(p);
   if ($("name")) $("name").textContent = p.product_name_it || p.product_name || "Prodotto senza nome";
   if ($("brand")) $("brand").textContent = [p.brands, p.quantity, genreLabel, p.code ? `Cod. ${p.code}` : ""].filter(Boolean).join(" · ");
 
@@ -1790,7 +1673,7 @@ function saveCurrentToArchive() {
   currentEntryId = entryId;
 
   const ev = evaluateProduct(currentProduct, portion);
-  const genre = detectProductGenre(currentProduct);
+  const genre = resolveGenre(currentProduct);
   const archive = getArchive().filter(x => String(x.id) !== String(entryId) && x.code !== currentProduct.code);
 
   archive.unshift({
@@ -1853,12 +1736,12 @@ function renderArchive() {
     const ev = evaluateProduct(prod, item.portion || 100);
     const candidateForGenre = {
       ...prod,
-      product_name_it: item.name || prod.product_name_it,
-      product_name: item.name || prod.product_name,
-      brands: item.brand || prod.brands
+      product_name_it: item.name || prod.product_name_it || "",
+      product_name: item.name || prod.product_name || "",
+      brands: item.brand || prod.brands || ""
     };
-    const genre = detectProductGenre(candidateForGenre);
-    const subRank = getSubGenreRank(genre, candidateForGenre);
+    const genre = resolveGenre(candidateForGenre);
+    const subRank = resolveSubGenreRank(genre, candidateForGenre);
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
     return { item, prod, ev, genre, subRank, displayImg };
   });
