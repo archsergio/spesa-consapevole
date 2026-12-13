@@ -1732,8 +1732,7 @@ function renderArchive() {
       product_name: item.name || prod.product_name,
       brands: item.brand || prod.brands
     };
-    const detected = typeof detectProductGenre === "function" ? detectProductGenre(candidateForGenre) : (item.genre || "Altro");
-    const genre = detected !== "Altro" ? detected : (item.genre || "Altro");
+    const genre = typeof detectProductGenre === "function" ? detectProductGenre(candidateForGenre) : "Altro";
     const subRank = typeof getSubGenreRank === "function" ? getSubGenreRank(genre, candidateForGenre) : 50;
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
     return { item, prod, ev, genre, subRank, displayImg };
