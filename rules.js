@@ -69,7 +69,7 @@ function detectProductGenre(p) {
   const hay = `${title} ${brand} ${cats}`;
 
   // 1. Pasta esplicita (Conchiglie rigate, Ditaloni rigati, Rana, ecc.)
-  if (/\b(ditalon[ei]|conchigl[ie]|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae]|rana)\b/i.test(hay)) {
+  if (/\b(ditalon[ei]|conchigl(ie|i|a|e)|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae]|rana)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
 
