@@ -63,20 +63,22 @@ function detectProductGenre(p) {
   if (!p) return "Altro";
   const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
   const brand = String(p.brands || "").toLowerCase();
-  const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
+  const cats = Array.isArray(p.categories_tags)
+    ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ")
+    : "";
   const hay = `${title} ${brand} ${cats}`;
 
-  // 1. Pasta esplicita (ditaloni rigati, conchiglie rigate, pasta ripiena/surgelata Rana, ecc.)
+  // 1. Pasta esplicita (Conchiglie rigate, Ditaloni rigati, Rana, ecc.)
   if (/\b(ditalon[ei]|conchigl[ie]|tortellin[oi]|raviol[oi]|cappellett[oi]|agnolott[oi]|trofie|orecchiett[ae]|bucatini|linguine|tagliolin[oi]|pappardell[ae]|caserecc[ei]|gramigna|stelline|risoni|pasta|spaghett[oi]|penn[ei]|fusill[oi]|rigaton[ei]|maccheron[ei]|tagliatell[ei]|farfall[ae]|sedan[oi]|mezze\s*maniche|paccher[ei]|tortiglion[ei]|gnocch[ei]|lasagn[ae]|rana)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
 
-  // 2. Pesce e prodotti ittici (prima di Condimenti/Oli così "sardine all'olio di semi..." e "ardea sgombro semi olio" restano qui)
+  // 2. Pesce e prodotti ittici (prima di Condimenti/Oli così sardine/sgombro sott'olio restano qui)
   if (/\b(ardea|vongol[ei]|cozz[ei]|gamber[oi]|calamar[oi]|polp[oi]|seppi[ae]|tonno|sgombro|sardin[ae]|alici|acciugh[ei]|orata|branzino|salmon[ei]|merluzzo|nasello|pesce|ittic)\b/i.test(hay)) {
     return "Pesce e prodotti ittici";
   }
 
-  // 3. Condimenti, Oli e Spezie (prima di Frutta e Verdura per evitare che "oliva" finisca tra i frutti)
+  // 3. Condimenti, Oli e Spezie (prima di Frutta e Verdura così "oliva" nell'olio non finisce tra i frutti)
   if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)\b/i.test(hay)) {
     return "Condimenti, Oli e Spezie";
   }
@@ -86,7 +88,7 @@ function detectProductGenre(p) {
     return "Conserve e Piatti pronti";
   }
 
-  // 5. Bevande (inclusa birra Ichnusa / Inchusa)
+  // 5. Bevande (inclusa Ichnusa / Inchusa)
   if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
@@ -101,8 +103,8 @@ function detectProductGenre(p) {
     return "Latticini, Formaggi e uova";
   }
 
-  // 8. Frutta e Verdura
-  if (/\b(minestron[ei]|frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
+  // 8. Frutta e Verdura (inclusi funghi e "Poker di funghi tagliati")
+  if (/\b(poker\s+di\s+funghi|fungh[oiie]?|minestron[ei]|frutti\s+di\s+bosco|mirtill[oi]|lampon[ei]|more|fragol[ae]|clementin[ae]|mandarin[oi]|aranc[ie]|limon[ei]|per[ae]|mel[ae]|banan[ae]|uv[ae]|kiwi|pesch[ae]|verdura|frutta|finocchi[oi]?|zucchin[aei]|broccol[oi]|cavolfior[ei]|carot[ae]|pomodor[oi]|insalat[ae]|spinac[ei]|patat[ae])\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
 
