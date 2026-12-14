@@ -73,13 +73,13 @@ function detectProductGenre(p) {
     return "Conserve e Piatti pronti";
   }
 
-  // 2. Pasta esplicita (Conchiglie rigate, Ditaloni rigati, Rana, ecc.)
-  if (/\b(ditalon\w*|conchigl\w*|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana)\b/i.test(hay)) {
+  // 2. Pasta, pane e derivati (prima di Frutta e Verdura così "Tortelli di ricotta di pecora e spinaci" resta qui)
+  if (/\b(pan\s+grattato|pangrattato|semola|ditalon\w*|conchigl\w*|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
 
-  // 3. Pesce e prodotti ittici
-  if (/\b(ardea|vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo\b|polpi\b|seppi\w*|tonno|sgombro|sardin\w*|alici|acciugh\w*|orata|branzino|salmon\w*|merluzzo|nasello|pesce|ittic)\b/i.test(hay)) {
+  // 3. Pesce e prodotti ittici (incluso salmone / saumon fume de novege)
+  if (/\b(ardea|saumon|fume|novege|vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo\b|polpi\b|seppi\w*|tonno|sgombro|sardin\w*|alici|acciugh\w*|orata|branzino|salmon\w*|merluzzo|nasello|pesce|ittic)\b/i.test(hay)) {
     return "Pesce e prodotti ittici";
   }
 
@@ -103,27 +103,22 @@ function detectProductGenre(p) {
     return "Latticini, Formaggi e uova";
   }
 
-  // 8. Frutta e Verdura (inclusi funghi e "Poker di funghi tagliati")
+  // 8. Frutta e Verdura
   if (/\b(poker\s+di\s+funghi|fungh\w*|minestron\w*|frutti\s+di\s+bosco|mirtill\w*|lampon\w*|more|fragol\w*|clementin\w*|mandarin\w*|aranc\w*|limon\w*|per\w*|mel\w*|banan\w*|uv\w*|kiwi|pesch\w*|verdura|frutta|finocchi\w*|zucchin\w*|broccol\w*|cavolfior\w*|carot\w*|pomodor\w*|insalat\w*|spinac\w*|patat\w*)\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
 
-  // 9. Pasta, pane e derivati (riso, pane, farina, derivati)
-  if (/\b(riso|basmati|venere|pane|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia)\b/i.test(hay)) {
-    return "Pasta, pane e derivati";
-  }
-
-  // 10. Legumi
+  // 9. Legumi
   if (/\b(ceci|lenticchi\w*|fagiol\w*|cannellin\w*|borlott\w*|pisell\w*|fave|soia|legum\w*)\b/i.test(hay)) {
     return "Legumi";
   }
 
-  // 11. Carne e Salumi
+  // 10. Carne e Salumi
   if (/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum\w*)\b/i.test(hay)) {
     return "Carne e Salumi";
   }
 
-  // 12. Frutta secca
+  // 11. Frutta secca
   if (/\b(mandorl\w*|noc\w*|nocciole|pistacchi|anacard\w*|arachid\w*|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)\b/i.test(hay)) {
     return "Frutta secca";
   }
@@ -138,8 +133,8 @@ function getSubGenreRank(genre, p) {
     if (/\b(rana|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)\b/i.test(hay)) return 2;
     if (/\b(ditalon\w*|conchigl\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*)\b/i.test(hay)) return 1;
     if (/\b(riso|basmati|venere)\b/i.test(hay)) return 3;
-    if (/\b(pane|piadina|focaccia)\b/i.test(hay)) return 4;
-    if (/\b(farina|segale|avena|farro|orzo)\b/i.test(hay)) return 5;
+    if (/\b(pan\s+grattato|pangrattato|pane|piadina|focaccia)\b/i.test(hay)) return 4;
+    if (/\b(semola|farina|segale|avena|farro|orzo)\b/i.test(hay)) return 5;
     return 6;
   }
 
