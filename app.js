@@ -201,6 +201,141 @@ const METABOLIC_RECIPES = [
     steps: "Salta brevemente i carciofi o broccoli con il pesce e condisci con limone e olio EVO.",
     metabolicNote: "Secondo piatto magro e saziante per la cena."
   }
+{
+    id: "c_yogurt_greco_semi_zucca",
+    title: "Yogurt greco 0% o 2% con semi di zucca e cannella",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "150 g di yogurt greco bianco senza zuccheri aggiunti, 1 cucchiaio di semi di zucca, cannella in polvere.",
+    steps: "Mescola lo yogurt con la cannella e distribuisci sopra i semi di zucca.",
+    metabolicNote: "Senza zuccheri aggiunti, con proteine e minerali."
+  },
+  {
+    id: "c_pane_segale_ricotta_pomodoro",
+    title: "Pane di segale con ricotta vaccina fresca e origano",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "2 fette sottili di pane di segale, 90 g di ricotta vaccina fresca, origano, 1 filo d'olio EVO.",
+    steps: "Spalma la ricotta sul pane e condisci con origano e un filo d'olio EVO.",
+    metabolicNote: "Fibre del pane di segale abbinate alle proteine della ricotta."
+  },
+  {
+    id: "c_uova_sode_finocchi_evo",
+    title: "Uova sode con finocchi croccanti e olio EVO",
+    meal: "colazione",
+    minutes: 10,
+    ingredients: "2 uova, 120 g di finocchi a fettine sottili, 1 cucchiaino di olio EVO, limone.",
+    steps: "Rassoda le uova e servile con i finocchi conditi con limone e olio EVO.",
+    metabolicNote: "Colazione a bassissimo impatto glicemico e molto saziante."
+  },
+  {
+    id: "c_avena_kefir_cacao_noci",
+    title: "Fiocchi d'avena a freddo nel kefir con cacao amaro e noci",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "35 g di fiocchi d'avena, 150 ml di kefir bianco senza zuccheri, 1 cucchiaino di cacao amaro, 2 noci.",
+    steps: "Unisci fiocchi d'avena, kefir e cacao amaro, lascia riposare qualche minuto e aggiungi le noci.",
+    metabolicNote: "Beta-glucani dell'avena e fermenti senza zuccheri aggiunti."
+  },
+  {
+    id: "c_fiocchi_latte_mandorle_caffè",
+    title: "Fiocchi di latte magri con mandorle tritate e caffè amaro",
+    meal: "colazione",
+    minutes: 5,
+    ingredients: "130 g di fiocchi di latte, 6 mandorle al naturale, 1 tazzina di caffè senza zucchero.",
+    steps: "Versa i fiocchi di latte in una ciotola, aggiungi le mandorle tritate e accompagna con il caffè.",
+    metabolicNote: "Quota proteica elevata e zuccheri molto contenuti."
+  },
+  {
+    id: "p_pasta_ceci_rosmarino_evo",
+    title: "Pasta o ditaloni con ceci e rosmarino",
+    meal: "pranzo",
+    minutes: 14,
+    ingredients: "65 g di pasta, 100 g di ceci già cotti, rosmarino, 1 cucchiaio di olio EVO, pepe.",
+    steps: "Rosola brevemente i ceci con rosmarino e poco olio, unisci la pasta cotta al dente e completa a crudo.",
+    metabolicNote: "L'abbinamento legumi e cereali modera la risposta glicemica."
+  },
+  {
+    id: "p_insalata_sgombro_fagioli_rucola",
+    title: "Insalata tiepida di sgombro, fagioli borlotti e rucola",
+    meal: "pranzo",
+    minutes: 10,
+    ingredients: "100 g di sgombro, 90 g di fagioli borlotti, rucola, 1 cucchiaio di olio EVO, aceto di mele o limone.",
+    steps: "Riunisci sgombro, borlotti e rucola in una ciotola e condisci con olio EVO e limone.",
+    metabolicNote: "Piatto unico con fibre, proteine e Omega-3."
+  },
+  {
+    id: "p_riso_venere_zucchine_gamberi",
+    title: "Riso Venere con zucchine e gamberi",
+    meal: "pranzo",
+    minutes: 16,
+    ingredients: "65 g di riso Venere, 150 g di zucchine, 140 g di gamberi, 1 cucchiaio di olio EVO, prezzemolo.",
+    steps: "Cuoci il riso Venere, salta zucchine e gamberi in padella e unisci tutto con olio EVO a crudo.",
+    metabolicNote: "Buon apporto di fibre e proteine magre."
+  },
+  {
+    id: "p_insalata_tonno_carciofi_olive",
+    title: "Insalata di tonno al naturale, carciofi, olive e lattuga",
+    meal: "pranzo",
+    minutes: 8,
+    ingredients: "1 scatoletta di tonno al naturale, 120 g di carciofi, 5 olive, lattuga, 1 cucchiaio di olio EVO, limone.",
+    steps: "Mescola lattuga, carciofi, olive e tonno sgocciolato e condisci a crudo.",
+    metabolicNote: "Pasto leggero e bilanciato con fibre e grassi insaturi."
+  },
+  {
+    id: "p_frittata_broccoli_curcuma_pane",
+    title: "Frittata con broccoli e curcuma e una fetta di pane di segale",
+    meal: "pranzo",
+    minutes: 14,
+    ingredients: "2 uova, 160 g di cimette di broccoli, un pizzico di curcuma, 1 fetta di pane di segale, 1 cucchiaio di olio EVO.",
+    steps: "Cuoci i broccoli con poco olio e curcuma, versa le uova sbattute e servi con il pane di segale.",
+    metabolicNote: "Verdure crucifere e proteine per una sazietà duratura."
+  },
+  {
+    id: "s_merluzzo_pomodorini_olive_evo",
+    title: "Merluzzo o nasello al cartoccio o padella con pomodorini e olive",
+    meal: "cena",
+    minutes: 14,
+    ingredients: "160 g di filetti di merluzzo o nasello, 120 g di pomodorini, 5 olive, 1 cucchiaio di olio EVO, origano.",
+    steps: "Cuoci il pesce con pomodorini, olive e origano e completa con olio EVO a fine cottura.",
+    metabolicNote: "Secondo piatto leggero e adatto alla sera."
+  },
+  {
+    id: "s_sardine_spinaci_limone_evo",
+    title: "Sardine con spinaci e limone",
+    meal: "cena",
+    minutes: 10,
+    ingredients: "120 g di sardine, 200 g di spinaci, 1 cucchiaio di olio EVO, succo di limone.",
+    steps: "Cuoci brevemente gli spinaci, unisci le sardine e condisci con olio EVO e limone.",
+    metabolicNote: "Ricco di Omega-3 e verdure a foglia verde."
+  },
+  {
+    id: "s_mozzarella_pomodori_basilico_verdure",
+    title: "Mozzarella con pomodori e verdure cotte",
+    meal: "cena",
+    minutes: 8,
+    ingredients: "100 g di mozzarella, 150 g di pomodori, 150 g di zucchine o melanzane cotte, 1 cucchiaio di olio EVO.",
+    steps: "Disponi mozzarella, pomodori e verdure cotte nel piatto e condisci con olio EVO.",
+    metabolicNote: "Porzione controllata di latticini inserita con abbondanti verdure."
+  },
+  {
+    id: "s_zuppa_fagioli_cannellini_cavolfiore",
+    title: "Zuppa di fagioli cannellini e cavolfiore con olio EVO",
+    meal: "cena",
+    minutes: 16,
+    ingredients: "90 g di fagioli cannellini, 150 g di cavolfiore, 1 cucchiaio di olio EVO, rosmarino o alloro.",
+    steps: "Cuoci il cavolfiore e unisci i fagioli con aromi, completando con un giro d'olio EVO a crudo.",
+    metabolicNote: "Fibre e proteine vegetali per un pasto serale equilibrato."
+  },
+  {
+    id: "s_alici_o_tonno_finocchi_gratin_leggero",
+    title: "Alici o tonno con finocchi e erbe aromatiche",
+    meal: "cena",
+    minutes: 12,
+    ingredients: "120 g di alici o 1 scatoletta di tonno al naturale, 180 g di finocchi, 1 cucchiaio di olio EVO, erbe aromatiche.",
+    steps: "Prepara i finocchi cotti o crudi a fettine, unisci il pesce e condisci con erbe e olio EVO.",
+    metabolicNote: "Cena leggera con buon profilo proteico."
+  }
 ];
 
 let stream = null, timer = null, detector = null;
