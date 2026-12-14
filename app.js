@@ -200,8 +200,8 @@ const METABOLIC_RECIPES = [
     ingredients: "150 g di gamberi o 1 scatoletta di tonno al naturale, 180 g di carciofi o broccoli, 1 cucchiaio di olio EVO, limone.",
     steps: "Salta brevemente i carciofi o broccoli con il pesce e condisci con limone e olio EVO.",
     metabolicNote: "Secondo piatto magro e saziante per la cena."
-  }
-{
+  },
+  {
     id: "c_yogurt_greco_semi_zucca",
     title: "Yogurt greco 0% o 2% con semi di zucca e cannella",
     meal: "colazione",
