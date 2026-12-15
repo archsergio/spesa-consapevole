@@ -59,6 +59,31 @@ function classifyAdditive(tag) {
   return { code: clean || "ADD", name: "Additivo alimentare", risk: "limited", label: "Da valutare" };
 }
 
+function countHighRiskAdditives(p, ingText = "") {
+  const foundCodes = new Set();
+
+  if (Array.isArray(p?.additives_tags)) {
+    for (const tag of p.additives_tags) {
+      const info = classifyAdditive(tag);
+      if (info.risk === "high" && info.code && info.code !== "ADD") {
+        foundCodes.add(info.code);
+      }
+    }
+  }
+
+  const hay = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${ingText || ""}`.toUpperCase();
+  const codeMatches = hay.match(/\bE\s*[-–]?\s*(150C|150D|250|251|252|450|451|452)\b/g) || [];
+  for (const raw of codeMatches) {
+    foundCodes.add(raw.replace(/[^A-Z0-9]/g, ""));
+  }
+
+  if (/\b(NITRITO DI SODIO|NITRATO DI POTASSIO|CARAMELLO ALL'AMMONIO|CARAMELLO SOLFITO-AMMONIACALE|DIFOSFATI|TRIFOSFATI|POLIFOSFATI)\b/.test(hay)) {
+    foundCodes.add("NOME_HIGH");
+  }
+
+  return foundCodes.size;
+}
+
 function detectProductGenre(p) {
   if (!p) return "Altro";
   const title = `${p.product_name_it || ""} ${p.product_name || ""}`.toLowerCase();
@@ -272,10 +297,14 @@ function computeMeritScore(m) {
     reasons.push("Sale > 1 g (-8)");
   }
 
-  if (m.highRiskAdd > 0) {
-    const pen = 18 * m.highRiskAdd;
+  const highRiskCount = typeof m.highRiskAdd === "number"
+    ? m.highRiskAdd
+    : countHighRiskAdditives(m.product, m.ingText);
+
+  if (highRiskCount > 0) {
+    const pen = 18 * highRiskCount;
     score -= pen;
-    reasons.push(`Additivi ad alto rischio (${m.highRiskAdd}) (-${pen})`);
+    reasons.push(`Additivi ad alto rischio (${highRiskCount}) (-${pen})`);
   }
 
   if (m.hasKnownAlcohol) {
