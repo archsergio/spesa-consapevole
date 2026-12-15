@@ -235,31 +235,80 @@ function analyzeIngredientRedFlags(p, ev) {
 
 function computeMeritScore(m) {
   let score = 75;
+  const reasons = [];
+
   if (m.pSugars !== null) {
-    if (m.pSugars > 12) score -= 25;
-    else if (m.pSugars > 7) score -= 14;
-    else if (m.pSugars <= 3) score += 8;
+    if (m.pSugars > 12) {
+      score -= 25;
+      reasons.push("Zuccheri > 12 g (-25)");
+    } else if (m.pSugars > 7) {
+      score -= 14;
+      reasons.push("Zuccheri > 7 g (-14)");
+    } else if (m.pSugars <= 3) {
+      score += 8;
+      reasons.push("Zuccheri ≤ 3 g (+8)");
+    }
   }
+
   if (m.pCarbs !== null) {
-    if (m.pCarbs > 25) score -= 18;
-    else if (m.pCarbs > 14) score -= 8;
+    if (m.pCarbs > 25) {
+      score -= 18;
+      reasons.push("Carboidrati > 25 g (-18)");
+    } else if (m.pCarbs > 14) {
+      score -= 8;
+      reasons.push("Carboidrati > 14 g (-8)");
+    }
   }
+
   if (m.pFiber !== null && m.pFiber >= 3) {
     score += 7;
+    reasons.push("Fibre ≥ 3 g (+7)");
   }
+
   if (m.pSat !== null) {
-    if (m.pSat > 4) score -= 16;
-    else if (m.pSat > 2) score -= 7;
-    else if (m.pSat <= 1) score += 5;
+    if (m.pSat > 4) {
+      score -= 16;
+      reasons.push("Saturi > 4 g (-16)");
+    } else if (m.pSat > 2) {
+      score -= 7;
+      reasons.push("Saturi > 2 g (-7)");
+    } else if (m.pSat <= 1) {
+      score += 5;
+      reasons.push("Saturi ≤ 1 g (+5)");
+    }
   }
+
   if (m.pSalt !== null && m.pSalt > 1) {
     score -= 8;
+    reasons.push("Sale > 1 g (-8)");
   }
-  if (m.highRiskAdd > 0) score -= 18 * m.highRiskAdd;
-  if (m.hasKnownAlcohol) score -= 35;
-  if (m.isSimpleFood) score += 6;
 
-  return Math.max(0, Math.min(100, Math.round(score)));
+  if (m.highRiskAdd > 0) {
+    const pen = 18 * m.highRiskAdd;
+    score -= pen;
+    reasons.push(`Additivi ad alto rischio (${m.highRiskAdd}) (-${pen})`);
+  }
+
+  if (m.hasKnownAlcohol) {
+    score -= 35;
+    reasons.push("Presenza di alcol (-35)");
+  }
+
+  if (m.isSimpleFood) {
+    score += 6;
+    reasons.push("Alimento semplice senza additivi (+6)");
+  } else {
+    reasons.push("Nessun bonus alimento semplice (lista lunga o additivi/tag)");
+  }
+
+  const finalScore = Math.max(0, Math.min(100, Math.round(score)));
+  const summary = reasons.length ? reasons.join(" · ") : "Base 75 senza variazioni";
+
+  return {
+    score: finalScore,
+    reasons,
+    summary
+  };
 }
 
 function buildPortionAndTherapyAdvice(p, ev, portion) {
