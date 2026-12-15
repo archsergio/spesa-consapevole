@@ -1971,7 +1971,29 @@ function renderComparison() {
         : (item.price ? parseFloat(String(item.price).replace(",", ".")) : null);
       const validPrice = (typeof price === "number" && !Number.isNaN(price) && price > 0) ? price : null;
       const pricePerKg = (validPrice && item.packWeight) ? (validPrice / item.packWeight) * 1000 : null;
-      return { item, ev, validPrice, pricePerKg };
+
+      const rawAdditives = Array.isArray(ev.additives)
+        ? ev.additives
+        : (Array.isArray(prod?.additives_tags) ? prod.additives_tags.map(t => classifyAdditive(t)) : []);
+      const totalAdditives = rawAdditives.length;
+      const highRiskList = rawAdditives.filter(a => a && a.risk === "high");
+      const highRiskCount = typeof countHighRiskAdditives === "function"
+        ? Math.max(highRiskList.length, countHighRiskAdditives(prod, prod?.ingredients_text_it || prod?.ingredients_text || ""))
+        : highRiskList.length;
+      const highRiskCodes = highRiskList.map(a => a.code).filter(Boolean);
+
+      let additivesSummary = "Nessun additivo";
+      if (totalAdditives > 0) {
+        const riskNote = highRiskCount > 0
+          ? `<br><small style="color:#b91c1c;font-weight:600">Alto rischio: ${highRiskCount}${highRiskCodes.length ? ` (${esc(highRiskCodes.join(", "))})` : ""}</small>`
+          : `<br><small class="muted">Nessun additivo ad alto rischio</small>`;
+        additivesSummary = `<b>${totalAdditives}</b> ${totalAdditives === 1 ? "additivo" : "additivi"}${riskNote}`;
+      }
+
+      const reasonSummary = ev.meritSummary
+        || (Array.isArray(ev.meritReasons) && ev.meritReasons.length ? ev.meritReasons.join(" · ") : "Valutazione standard");
+
+      return { item, ev, validPrice, pricePerKg, additivesSummary, reasonSummary };
     })
     .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
 
@@ -2011,6 +2033,8 @@ function renderComparison() {
         <tbody>
           <tr><td><b>Punteggio merito</b></td>${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}">${ev.rankPoints}/100</span></td>`).join("")}</tr>
           <tr><td><b>Prezzo</b></td>${priceCells}</tr>
+          <tr><td><b>Additivi</b></td>${items.map(({ additivesSummary }) => `<td>${additivesSummary}</td>`).join("")}</tr>
+          <tr><td><b>Motivo punteggio</b></td>${items.map(({ reasonSummary }) => `<td><small>${esc(reasonSummary)}</small></td>`).join("")}</tr>
           <tr><td><b>Carboidrati / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}</tr>
           <tr><td><b>Zuccheri / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}</tr>
           <tr><td><b>Fibre / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}</tr>
