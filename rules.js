@@ -311,6 +311,67 @@ function computeMeritScore(m) {
   };
 }
 
+  if (m.pCarbs !== null) {
+    if (m.pCarbs > 25) {
+      score -= 18;
+      reasons.push("Carboidrati > 25 g (-18)");
+    } else if (m.pCarbs > 14) {
+      score -= 8;
+      reasons.push("Carboidrati > 14 g (-8)");
+    }
+  }
+
+  if (m.pFiber !== null && m.pFiber >= 3) {
+    score += 7;
+    reasons.push("Fibre ≥ 3 g (+7)");
+  }
+
+  if (m.pSat !== null) {
+    if (m.pSat > 4) {
+      score -= 16;
+      reasons.push("Saturi > 4 g (-16)");
+    } else if (m.pSat > 2) {
+      score -= 7;
+      reasons.push("Saturi > 2 g (-7)");
+    } else if (m.pSat <= 1) {
+      score += 5;
+      reasons.push("Saturi ≤ 1 g (+5)");
+    }
+  }
+
+  if (m.pSalt !== null && m.pSalt > 1) {
+    score -= 8;
+    reasons.push("Sale > 1 g (-8)");
+  }
+
+  if (m.highRiskAdd > 0) {
+    const pen = 18 * m.highRiskAdd;
+    score -= pen;
+    reasons.push(`Additivi ad alto rischio (${m.highRiskAdd}) (-${pen})`);
+  }
+
+  if (m.hasKnownAlcohol) {
+    score -= 35;
+    reasons.push("Presenza di alcol (-35)");
+  }
+
+  if (m.isSimpleFood) {
+    score += 6;
+    reasons.push("Alimento semplice senza additivi (+6)");
+  } else {
+    reasons.push("Nessun bonus alimento semplice (lista lunga o additivi/tag)");
+  }
+
+  const finalScore = Math.max(0, Math.min(100, Math.round(score)));
+  const summary = reasons.length ? reasons.join(" · ") : "Base 75 senza variazioni";
+
+  return {
+    score: finalScore,
+    reasons,
+    summary
+  };
+}
+
 function buildPortionAndTherapyAdvice(p, ev, portion) {
   const sugarLimit = 25;
   const sugarSentence = ev.pSugars !== null
