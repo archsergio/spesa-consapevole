@@ -1966,8 +1966,12 @@ function renderComparison() {
     .map(item => {
       const prod = hydrateProductState(item.raw, item, item.code);
       const ev = evaluateProduct(prod, item.portion || 100);
-      const pricePerKg = (item.price && item.packWeight) ? (item.price / item.packWeight) * 1000 : null;
-      return { item, ev, pricePerKg };
+      const price = (typeof item.price === "number" && !Number.isNaN(item.price))
+        ? item.price
+        : (item.price ? parseFloat(String(item.price).replace(",", ".")) : null);
+      const validPrice = (typeof price === "number" && !Number.isNaN(price) && price > 0) ? price : null;
+      const pricePerKg = (validPrice && item.packWeight) ? (validPrice / item.packWeight) * 1000 : null;
+      return { item, ev, validPrice, pricePerKg };
     })
     .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
 
@@ -1975,6 +1979,24 @@ function renderComparison() {
   const box = $("compareBox");
   if (!box) return;
   box.classList.remove("hidden");
+
+  const minPriceByRank = {};
+  items.forEach(({ ev, validPrice }) => {
+    if (validPrice !== null) {
+      const k = ev.rankPoints;
+      if (minPriceByRank[k] === undefined || validPrice < minPriceByRank[k]) {
+        minPriceByRank[k] = validPrice;
+      }
+    }
+  });
+
+  const priceCells = items.map(({ ev, validPrice, pricePerKg }) => {
+    if (validPrice === null) return `<td>—</td>`;
+    const isCheapestAtTie = minPriceByRank[ev.rankPoints] !== undefined && validPrice === minPriceByRank[ev.rankPoints];
+    const perKgText = pricePerKg ? `<br><small class="muted">${pricePerKg.toFixed(2)} €/kg</small>` : "";
+    const styleAttr = isCheapestAtTie ? ` style="background:#ecfdf5;font-weight:600"` : "";
+    return `<td${styleAttr}>${validPrice.toFixed(2)} €${perKgText}</td>`;
+  }).join("");
 
   box.innerHTML = `
     <h3 style="margin-top:0">Confronto diretto (${items.length} prodotti)</h3>
@@ -1988,6 +2010,7 @@ function renderComparison() {
         </thead>
         <tbody>
           <tr><td><b>Punteggio merito</b></td>${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}">${ev.rankPoints}/100</span></td>`).join("")}</tr>
+          <tr><td><b>Prezzo</b></td>${priceCells}</tr>
           <tr><td><b>Carboidrati / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}</tr>
           <tr><td><b>Zuccheri / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}</tr>
           <tr><td><b>Fibre / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}</tr>
