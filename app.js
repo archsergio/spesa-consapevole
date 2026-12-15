@@ -1972,22 +1972,67 @@ function renderComparison() {
       const validPrice = (typeof price === "number" && !Number.isNaN(price) && price > 0) ? price : null;
       const pricePerKg = (validPrice && item.packWeight) ? (validPrice / item.packWeight) * 1000 : null;
 
-      const rawAdditives = Array.isArray(ev.additives)
+      const foundMap = new Map();
+
+      const baseAdditives = Array.isArray(ev.additives)
         ? ev.additives
         : (Array.isArray(prod?.additives_tags) ? prod.additives_tags.map(t => classifyAdditive(t)) : []);
-      const totalAdditives = rawAdditives.length;
-      const highRiskList = rawAdditives.filter(a => a && a.risk === "high");
-      const highRiskCount = typeof countHighRiskAdditives === "function"
-        ? Math.max(highRiskList.length, countHighRiskAdditives(prod, prod?.ingredients_text_it || prod?.ingredients_text || ""))
-        : highRiskList.length;
-      const highRiskCodes = highRiskList.map(a => a.code).filter(Boolean);
+      for (const a of baseAdditives) {
+        if (!a) continue;
+        const key = a.code && a.code !== "ADD" ? a.code : (a.name || "ADD");
+        foundMap.set(key, a);
+      }
 
-      let additivesSummary = "Nessun additivo";
+      const ingRaw = `${prod?.ingredients_text_it || ""} ${prod?.ingredients_text || ""}`;
+      const eMatches = ingRaw.toUpperCase().match(/\bE\s*[-–]?\s*\d{3,4}[A-Z]?\b/g) || [];
+      for (const rawCode of eMatches) {
+        const cleanCode = rawCode.replace(/[^A-Z0-9]/g, "");
+        if (!foundMap.has(cleanCode)) {
+          foundMap.set(cleanCode, classifyAdditive(cleanCode));
+        }
+      }
+
+      const nameRules = [
+        { rx: /\bnitrito di sodio\b/i, code: "E250" },
+        { rx: /\bnitrato di potassio\b/i, code: "E252" },
+        { rx: /\bcaramello all['’]ammonio\b/i, code: "E150C" },
+        { rx: /\bcaramello solfito[- ]ammoniacale\b/i, code: "E150D" },
+        { rx: /\bdifosfat[oi]\b/i, code: "E450" },
+        { rx: /\btrifosfat[oi]\b/i, code: "E451" },
+        { rx: /\bpolifosfat[oi]\b/i, code: "E452" },
+        { rx: /\bsorbato di potassio\b/i, code: "E202" },
+        { rx: /\bacido sorbico\b/i, code: "E200" },
+        { rx: /\blecitin[ae]\b/i, code: "E322" },
+        { rx: /\bacido citrico\b/i, code: "E330" },
+        { rx: /\bacido ascorbico\b/i, code: "E300" },
+        { rx: /\bcarragenina\b/i, code: "E407" },
+        { rx: /\bgomma di xantano|xantano\b/i, code: "E415" },
+        { rx: /\bpectin[ae]\b/i, code: "E440" },
+        { rx: /\bmono[- ]?e digliceridi\b/i, code: "E471" },
+        { rx: /\bacesulfame\b/i, code: "E950" },
+        { rx: /\baspartame\b/i, code: "E951" },
+        { rx: /\bsucralosio\b/i, code: "E955" }
+      ];
+      for (const rule of nameRules) {
+        if (rule.rx.test(ingRaw) && !foundMap.has(rule.code)) {
+          foundMap.set(rule.code, classifyAdditive(rule.code));
+        }
+      }
+
+      const allAdditives = Array.from(foundMap.values());
+      const totalAdditives = allAdditives.length;
+      const highRiskList = allAdditives.filter(a => a && a.risk === "high");
+      const allLabels = allAdditives.map(a => `${a.code} (${a.name})`).filter(Boolean);
+
+      let additivesSummary = ingRaw.trim()
+        ? "Nessun additivo"
+        : "Nessun additivo rilevato <small class=\"muted\">(ingredienti non presenti)</small>";
+
       if (totalAdditives > 0) {
-        const riskNote = highRiskCount > 0
-          ? `<br><small style="color:#b91c1c;font-weight:600">Alto rischio: ${highRiskCount}${highRiskCodes.length ? ` (${esc(highRiskCodes.join(", "))})` : ""}</small>`
-          : `<br><small class="muted">Nessun additivo ad alto rischio</small>`;
-        additivesSummary = `<b>${totalAdditives}</b> ${totalAdditives === 1 ? "additivo" : "additivi"}${riskNote}`;
+        const riskNote = highRiskList.length > 0
+          ? `<br><small style="color:#b91c1c;font-weight:600">Alto rischio: ${highRiskList.length} (${esc(highRiskList.map(a => a.code).join(", "))})</small>`
+          : `<br><small class="muted">Nessuno ad alto rischio</small>`;
+        additivesSummary = `<b>${totalAdditives}</b> ${totalAdditives === 1 ? "additivo" : "additivi"}${riskNote}<br><small class="muted">${esc(allLabels.join(", "))}</small>`;
       }
 
       const reasonSummary = ev.meritSummary
