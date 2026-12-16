@@ -1745,6 +1745,28 @@ function renderProduct(p) {
         <b>${fmt(per(v, portion), u)}</b>
         <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
       </div>`).join("");
+
+    const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${p?.ingredients_text_de || ""}`.trim();
+    const addList = Array.isArray(ev.additives) ? ev.additives : [];
+    let addBody = ingRaw
+      ? `<span class="muted">Nessun additivo rilevato.</span>`
+      : `<span class="muted">Nessun additivo rilevato (elenco ingredienti non presente).</span>`;
+
+    if (addList.length) {
+      addBody = addList.map(a => {
+        const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
+        return `<div class="additive-row" style="margin-top:6px">
+          <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
+          <span class="badge ${color}">${esc(a.label)}</span>
+        </div>`;
+      }).join("");
+    }
+
+    $("metrics").innerHTML += `
+      <div class="metric" style="grid-column:1 / -1;text-align:left">
+        <small><b>Additivi rilevati (${addList.length})</b></small>
+        <div style="margin-top:4px">${addBody}</div>
+      </div>`;
   }
   if ($("scaleDetail")) $("scaleDetail").classList.add("hidden");
   if ($("factorList")) {
