@@ -796,7 +796,7 @@ function extractProductAdditives(p) {
     const key = info.code && info.code !== "ADD" ? info.code : (info.name || "ADD");
     foundMap.set(key, info);
   }
-  const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""}`;
+  const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${p?.ingredients_text_de || ""}`;
   const eMatches = ingRaw.toUpperCase().match(/\bE\s*[-–]?\s*\d{3,4}[A-Z]?\b/g) || [];
   for (const rawCode of eMatches) {
     const cleanCode = rawCode.replace(/[^A-Z0-9]/g, "");
@@ -813,7 +813,8 @@ function extractProductAdditives(p) {
     { rx: /\btrifosfat[oi]\b/i, code: "E451" },
     { rx: /\bpolifosfat[oi]\b/i, code: "E452" },
     { rx: /\bsorbato di potassio\b/i, code: "E202" },
-    { rx: /\bacido sorbico\b/i, code: "E200" },
+    { rx: /\bacido sorbic[oa]\b/i, code: "E200" },
+    { rx: /\bacetat[oi] di sodio\b|\bdiacetato di sodio\b/i, code: "E262" },
     { rx: /\blecitin[ae]\b/i, code: "E322" },
     { rx: /\bacido citrico\b/i, code: "E330" },
     { rx: /\bacido ascorbico\b/i, code: "E300" },
