@@ -1817,17 +1817,7 @@ function renderProduct(p) {
     });
   }
   if ($("additivesBox")) {
-    if (!ev.additives.length) {
-      $("additivesBox").innerHTML = `<p class="muted">Nessun additivo registrato nel database per questo prodotto.</p>`;
-    } else {
-      $("additivesBox").innerHTML = ev.additives.map(a => {
-        const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
-        return `<div class="additive-row">
-          <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
-          <span class="badge ${color}">${esc(a.label)}</span>
-        </div>`;
-      }).join("");
-    }
+    $("additivesBox").innerHTML = "";
   }
   if ($("diabetes")) {
     $("diabetes").innerHTML = `<p><b>Carboidrati porzione:</b> ${fmt(ev.pCarbs)} (di cui zuccheri ${fmt(ev.pSugars)}, fibre ${fmt(ev.pFiber)}, proteine ${fmt(ev.pProtein)}).</p>`;
