@@ -8,6 +8,7 @@ const ADDITIVE_MAP = {
   E202: { name: "Sorbato di potassio", risk: "limited", label: "Conservante" },
   E250: { name: "Nitrito di sodio", risk: "high", label: "Da limitare" },
   E252: { name: "Nitrato di potassio", risk: "high", label: "Da limitare" },
+  E262: { name: "Acetati di sodio", risk: "none", label: "Conservante" },
   E300: { name: "Acido ascorbico (vitamina C)", risk: "none", label: "Antiossidante" },
   E306: { name: "Tocoferoli (vitamina E)", risk: "none", label: "Antiossidante" },
   E322: { name: "Lecitine", risk: "limited", label: "Emulsionante" },
