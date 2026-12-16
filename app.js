@@ -1751,13 +1751,6 @@ function renderProduct(p) {
     ["Sale g", ev.salt, "g"]
   ];
   if ($("metrics")) {
-    $("metrics").innerHTML = rows.map(([label, v, u]) => `
-      <div class="metric">
-        <small>${label}</small>
-        <b>${fmt(per(v, portion), u)}</b>
-        <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
-      </div>`).join("");
-
     const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${p?.ingredients_text_de || ""} ${p?._origIngredientsText || ""}`.trim();
     const addList = Array.isArray(ev.additives) ? ev.additives : [];
     const addHtml = addList.length
@@ -1784,7 +1777,7 @@ function renderProduct(p) {
         <b>${fmt(v, u)} / 100g/ml</b>
       </div>`).join("");
 
-    $("metrics").innerHTML += `
+    $("metrics").innerHTML = `
       <div class="metric" style="grid-column:1 / -1;text-align:left">
         <small><b>Valori per porzione (${portion} g/ml) &amp; Additivi (${addList.length})</b></small>
         <div style="margin-top:6px;font-size:0.86rem">${perPortionHtml}</div>
