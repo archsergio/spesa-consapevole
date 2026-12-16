@@ -1747,7 +1747,7 @@ function renderProduct(p) {
     ["Carboidrati g", ev.carbs, "g"],
     ["di cui zuccheri g", ev.sugars, "g"],
     ["Fibre g", ev.fiber, "g"],
-    ["Proteine g", ev.protein, "g"],
+   ["Proteine g", ev.protein, "g"],
     ["Sale g", ev.salt, "g"]
   ];
   if ($("metrics")) {
@@ -1772,6 +1772,12 @@ function renderProduct(p) {
           ? `<span class="muted">Nessun additivo rilevato.</span>`
           : `<span class="muted">Nessun additivo rilevato (elenco ingredienti non presente).</span>`);
 
+    const perPortionHtml = rows.map(([label, v, u]) => `
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid rgba(0,0,0,0.06)">
+        <span>${esc(label)}</span>
+        <b>${fmt(per(v, portion), u)} / ${portion}g/ml</b>
+      </div>`).join("");
+
     const per100Html = rows.map(([label, v, u]) => `
       <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid rgba(0,0,0,0.06)">
         <span>${esc(label)}</span>
@@ -1780,8 +1786,12 @@ function renderProduct(p) {
 
     $("metrics").innerHTML += `
       <div class="metric" style="grid-column:1 / -1;text-align:left">
-        <small><b>Additivi nella porzione (${addList.length})</b></small>
-        <div style="margin-top:4px">${addHtml}</div>
+        <small><b>Valori per porzione (${portion} g/ml) &amp; Additivi (${addList.length})</b></small>
+        <div style="margin-top:6px;font-size:0.86rem">${perPortionHtml}</div>
+        <div style="margin-top:8px">
+          <small><b>Additivi / porzione (${addList.length})</b></small>
+          <div style="margin-top:4px">${addHtml}</div>
+        </div>
       </div>
       <div class="metric" style="grid-column:1 / -1;text-align:left">
         <small><b>Valori per 100 g / 100 ml &amp; Additivi (${addList.length})</b></small>
