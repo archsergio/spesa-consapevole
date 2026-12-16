@@ -1029,6 +1029,16 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     (savedMeta && "brand" in savedMeta && savedMeta.brand !== undefined && savedMeta.brand !== "")
       ? savedMeta.brand
       : ((rawProd && rawProd.brands) || "");
+  const preservedIngredients =
+    (rawProd && (rawProd.ingredients_text_it || rawProd.ingredients_text || rawProd._origIngredientsText)) ||
+    (savedMeta && (savedMeta.ingredients_text_it || savedMeta.ingredients_text || savedMeta._origIngredientsText)) ||
+    "";
+  const preservedAdditivesTags =
+    (Array.isArray(rawProd?.additives_tags) && rawProd.additives_tags.length ? rawProd.additives_tags : null) ||
+    (Array.isArray(rawProd?._origAdditivesTags) && rawProd._origAdditivesTags.length ? rawProd._origAdditivesTags : null) ||
+    (Array.isArray(savedMeta?.additives_tags) && savedMeta.additives_tags.length ? savedMeta.additives_tags : null) ||
+    [];
+
   return {
     ...(rawProd || {}),
     code: String(code || (rawProd && rawProd.code) || (savedMeta && savedMeta.code) || "").trim(),
@@ -1036,10 +1046,12 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     product_name: resolvedTitle || (rawProd && rawProd.product_name) || "",
     brands: resolvedBrand,
     categories_tags: isManualEdited ? [] : ((rawProd && rawProd.categories_tags) || []),
-    additives_tags: isManualEdited ? [] : ((rawProd && rawProd.additives_tags) || []),
+    additives_tags: preservedAdditivesTags,
+    _origAdditivesTags: preservedAdditivesTags,
     nova_group: isManualEdited ? null : ((rawProd && rawProd.nova_group) ?? null),
-    ingredients_text_it: isManualEdited ? "" : ((rawProd && rawProd.ingredients_text_it) || ""),
-    ingredients_text: isManualEdited ? "" : ((rawProd && rawProd.ingredients_text) || ""),
+    ingredients_text_it: preservedIngredients,
+    ingredients_text: preservedIngredients,
+    _origIngredientsText: preservedIngredients,
     image_front_small_url: isManualEdited ? "" : ((rawProd && rawProd.image_front_small_url) || ""),
     image_url: isManualEdited ? "" : ((rawProd && rawProd.image_url) || ""),
     _manualDraft: Boolean(rawProd && rawProd._manualDraft),
@@ -1746,26 +1758,38 @@ function renderProduct(p) {
         <small>su ${portion}g/ml · ${fmt(v, u)} / 100g/ml</small>
       </div>`).join("");
 
-    const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${p?.ingredients_text_de || ""}`.trim();
+    const ingRaw = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${p?.ingredients_text_de || ""} ${p?._origIngredientsText || ""}`.trim();
     const addList = Array.isArray(ev.additives) ? ev.additives : [];
-    let addBody = ingRaw
-      ? `<span class="muted">Nessun additivo rilevato.</span>`
-      : `<span class="muted">Nessun additivo rilevato (elenco ingredienti non presente).</span>`;
+    const addHtml = addList.length
+      ? addList.map(a => {
+          const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
+          return `<div class="additive-row" style="margin-top:6px">
+            <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
+            <span class="badge ${color}">${esc(a.label)}</span>
+          </div>`;
+        }).join("")
+      : (ingRaw
+          ? `<span class="muted">Nessun additivo rilevato.</span>`
+          : `<span class="muted">Nessun additivo rilevato (elenco ingredienti non presente).</span>`);
 
-    if (addList.length) {
-      addBody = addList.map(a => {
-        const color = a.risk === "none" ? "green" : a.risk === "limited" ? "orange" : "red";
-        return `<div class="additive-row" style="margin-top:6px">
-          <span><b>${esc(a.code)}</b> · ${esc(a.name)}</span>
-          <span class="badge ${color}">${esc(a.label)}</span>
-        </div>`;
-      }).join("");
-    }
+    const per100Html = rows.map(([label, v, u]) => `
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid rgba(0,0,0,0.06)">
+        <span>${esc(label)}</span>
+        <b>${fmt(v, u)} / 100g/ml</b>
+      </div>`).join("");
 
     $("metrics").innerHTML += `
       <div class="metric" style="grid-column:1 / -1;text-align:left">
-        <small><b>Additivi rilevati (${addList.length})</b></small>
-        <div style="margin-top:4px">${addBody}</div>
+        <small><b>Additivi nella porzione (${addList.length})</b></small>
+        <div style="margin-top:4px">${addHtml}</div>
+      </div>
+      <div class="metric" style="grid-column:1 / -1;text-align:left">
+        <small><b>Valori per 100 g / 100 ml &amp; Additivi (${addList.length})</b></small>
+        <div style="margin-top:6px;font-size:0.86rem">${per100Html}</div>
+        <div style="margin-top:8px">
+          <small><b>Additivi / 100 g (${addList.length})</b></small>
+          <div style="margin-top:4px">${addHtml}</div>
+        </div>
       </div>`;
   }
   if ($("scaleDetail")) $("scaleDetail").classList.add("hidden");
