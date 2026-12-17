@@ -181,6 +181,9 @@ function detectProductGenre(p) {
   if (/(mandorl\w*|noc\w*|nocciole|pistacchi|anacard\w*|arachid\w*|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)/i.test(hay)) {
     return "Frutta secca";
   }
+  if (/\b(tofu|tempeh|seitan|burger\s+vegetal\w*|polpette\s+vegetal\w*|salsicci\w*\s+vegetal\w*|affettat\w*\s+vegetal\w*|soia\s+testurizzat\w*)\b/i.test(hay)) {
+    return "Alternative vegetali";
+  }
   return "Altro";
 }
 
