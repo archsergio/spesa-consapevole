@@ -274,47 +274,76 @@ function analyzeIngredientRedFlags(p, ev) {
 function computeMeritScore(m) {
   let score = 65;
   const reasons = [];
+
+  // Zuccheri nella porzione: soglie graduali per evitare scatti bruschi su pochi decimi
   if (m.pSugars !== null) {
     if (m.pSugars > 12) {
-      score -= 24;
-      reasons.push("Zuccheri > 12 g (-24)");
-    } else if (m.pSugars > 7) {
-      score -= 13;
-      reasons.push("Zuccheri > 7 g (-13)");
-    } else if (m.pSugars <= 3) {
-      score += 10;
-      reasons.push("Zuccheri ≤ 3 g (+10)");
+      const pen = Math.min(30, 22 + Math.round((m.pSugars - 12) * 1.5));
+      score -= pen;
+      reasons.push(`Zuccheri elevati ${m.pSugars.toFixed(1)} g (-${pen})`);
+    } else if (m.pSugars > 5) {
+      const pen = 8 + Math.round(((m.pSugars - 5) / 7) * 10);
+      score -= pen;
+      reasons.push(`Zuccheri ${m.pSugars.toFixed(1)} g (-${pen})`);
+    } else if (m.pSugars > 1.0) {
+      // Fascia intermedia (es. 1.5 g): penalità lieve proporzionale così non supera nettamente chi ha <= 0.8 g a parità di resto
+      const pen = Math.round(2 + ((m.pSugars - 1.0) / 4.0) * 5);
+      score -= pen;
+      reasons.push(`Zuccheri moderati ${m.pSugars.toFixed(1)} g (-${pen})`);
+    } else {
+      // Zuccheri molto bassi (<= 1.0 g): bonus graduale
+      const bonus = m.pSugars <= 0.6 ? 10 : 7;
+      score += bonus;
+      reasons.push(`Zuccheri bassi ${m.pSugars.toFixed(1)} g (+${bonus})`);
     }
   }
+
+  // Carboidrati nella porzione: penalità graduale oltre 14 g, nessuna penalità brusca su pochi decimi
   if (m.pCarbs !== null) {
     if (m.pCarbs > 25) {
-      score -= 16;
-      reasons.push("Carboidrati > 25 g (-16)");
+      const pen = Math.min(22, 14 + Math.round((m.pCarbs - 25) * 0.8));
+      score -= pen;
+      reasons.push(`Carboidrati ${m.pCarbs.toFixed(1)} g (-${pen})`);
     } else if (m.pCarbs > 14) {
-      score -= 8;
-      reasons.push("Carboidrati > 14 g (-8)");
+      const pen = Math.round(2 + ((m.pCarbs - 14) / 11) * 7);
+      score -= pen;
+      reasons.push(`Carboidrati ${m.pCarbs.toFixed(1)} g (-${pen})`);
     }
   }
-  if (m.pFiber !== null && m.pFiber >= 3) {
-    score += 8;
-    reasons.push("Fibre ≥ 3 g (+8)");
+
+  // Fibre nella porzione: contributo graduale (senza salto secco da 2.0 g a 2.2 g)
+  if (m.pFiber !== null && m.pFiber >= 1.5) {
+    const fibBonus = m.pFiber >= 5 ? 9 : (m.pFiber >= 3 ? 7 : Math.round(((m.pFiber - 1.5) / 1.5) * 4));
+    if (fibBonus > 0) {
+      score += fibBonus;
+      reasons.push(`Fibre ${m.pFiber.toFixed(1)} g (+${fibBonus})`);
+    }
   }
+
+  // Grassi saturi nella porzione: contributo/penalità graduale (micro-differenze 0.1 vs 0.2 g quasi neutre)
   if (m.pSat !== null) {
     if (m.pSat > 4) {
-      score -= 16;
-      reasons.push("Saturi > 4 g (-16)");
+      const pen = Math.min(22, 14 + Math.round((m.pSat - 4) * 1.5));
+      score -= pen;
+      reasons.push(`Saturi ${m.pSat.toFixed(1)} g (-${pen})`);
     } else if (m.pSat > 2) {
-      score -= 7;
-      reasons.push("Saturi > 2 g (-7)");
-    } else if (m.pSat <= 1) {
-      score += 6;
-      reasons.push("Saturi ≤ 1 g (+6)");
+      const pen = Math.round(3 + ((m.pSat - 2) / 2) * 6);
+      score -= pen;
+      reasons.push(`Saturi ${m.pSat.toFixed(1)} g (-${pen})`);
+    } else if (m.pSat <= 1.0) {
+      const bonus = m.pSat <= 0.4 ? 6 : 4;
+      score += bonus;
+      reasons.push(`Saturi bassi ${m.pSat.toFixed(1)} g (+${bonus})`);
     }
   }
+
+  // Sale nella porzione
   if (m.pSalt !== null && m.pSalt > 1) {
-    score -= 8;
-    reasons.push("Sale > 1 g (-8)");
+    const saltPen = Math.min(14, 6 + Math.round((m.pSalt - 1) * 4));
+    score -= saltPen;
+    reasons.push(`Sale ${m.pSalt.toFixed(1)} g (-${saltPen})`);
   }
+
   const highRiskCount = typeof m.highRiskAdd === "number"
     ? m.highRiskAdd
     : countHighRiskAdditives(m.product, m.ingText);
