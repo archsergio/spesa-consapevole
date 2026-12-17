@@ -1364,15 +1364,8 @@ function renderArchive() {
 function buildComparisonVerdict(rankedItems) {
   const top = rankedItems[0];
   const runnerUp = rankedItems[1];
-  const whyParts = [];
-  if (top.ev.pFiber !== null && (runnerUp.ev.pFiber === null || top.ev.pFiber > runnerUp.ev.pFiber)) {
-    whyParts.push(`fibre ${fmt(top.ev.pFiber)}`);
-  }
-  if (top.ev.pSugars !== null) whyParts.push(`zuccheri ${fmt(top.ev.pSugars)}`);
-  if (top.ev.pCarbs !== null) whyParts.push(`carboidrati ${fmt(top.ev.pCarbs)}`);
-  if (top.ev.pSat !== null) whyParts.push(`saturi ${fmt(top.ev.pSat)}`);
   const highRiskTop = (top.ev.additives || []).filter(a => a.risk === "high").length;
-  whyParts.push(highRiskTop === 0 ? "0 additivi ad alto rischio" : `${highRiskTop} additivi ad alto rischio`);
+  const highRiskRun = (runnerUp.ev.additives || []).filter(a => a.risk === "high").length;
 
   const tieAtTop = rankedItems.filter(x => x.ev.rankPoints === top.ev.rankPoints);
   if (tieAtTop.length > 1) {
@@ -1382,14 +1375,43 @@ function buildComparisonVerdict(rankedItems) {
       const cheapest = withPrice[0];
       return `<div class="verdict-box">
         <div><b>Migliore per diabete tipo 2 e fegato grasso (parità di punteggio ${top.ev.rankPoints}/100):</b> a parità di profilo metabolico, spiccano <b>${esc(tieAtTop.map(x => x.item.name).join(" / "))}</b>; per convenienza vince <b>${esc(cheapest.item.name)}</b> (${fmtEuro(cheapest.validPrice)}).</div>
-        <div class="muted" style="margin-top:4px;font-size:0.84rem">Parametri chiave: ${esc(whyParts.join(" · "))}.</div>
       </div>`;
     }
   }
 
+  const reasons = [];
+  if (top.ev.pSugars !== null && runnerUp.ev.pSugars !== null) {
+    const diffSug = top.ev.pSugars - runnerUp.ev.pSugars;
+    if (diffSug > 0.15) {
+      reasons.push(`ha <b>+${diffSug.toLocaleString("it-IT", { maximumFractionDigits: 1 })} g</b> di zuccheri in più rispetto a ${esc(runnerUp.item.name)} (${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)}), ma compensa altrove`);
+    } else if (diffSug < -0.15) {
+      reasons.push(`ha meno zuccheri (${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)})`);
+    }
+  }
+  if (top.ev.pFiber !== null && runnerUp.ev.pFiber !== null && top.ev.pFiber - runnerUp.ev.pFiber >= 0.3) {
+    reasons.push(`più fibre (${fmt(top.ev.pFiber)} vs ${fmt(runnerUp.ev.pFiber)})`);
+  }
+  if (top.ev.pCarbs !== null && runnerUp.ev.pCarbs !== null && runnerUp.ev.pCarbs - runnerUp.ev.pCarbs <= -0.5) {
+    reasons.push(`meno carboidrati (${fmt(top.ev.pCarbs)} vs ${fmt(runnerUp.ev.pCarbs)})`);
+  }
+  if (top.ev.pSat !== null && runnerUp.ev.pSat !== null && top.ev.pSat - runnerUp.ev.pSat <= -0.3) {
+    reasons.push(`meno grassi saturi (${fmt(top.ev.pSat)} vs ${fmt(runnerUp.ev.pSat)})`);
+  }
+  if (highRiskTop < highRiskRun) {
+    reasons.push(`meno additivi ad alto rischio (${highRiskTop} vs ${highRiskRun})`);
+  }
+  if (top.ev.diabetes.color !== runnerUp.ev.diabetes.color || top.ev.liver.color !== runnerUp.ev.liver.color) {
+    reasons.push(`semafori più favorevoli (D:${top.ev.diabetes.color}/F:${top.ev.liver.color} vs D:${runnerUp.ev.diabetes.color}/F:${runnerUp.ev.liver.color})`);
+  }
+
+  const topDetail = (top.ev.meritReasons && top.ev.meritReasons.length) ? top.ev.meritReasons.join(", ") : "punteggio base";
+  const runDetail = (runnerUp.ev.meritReasons && runnerUp.ev.meritReasons.length) ? runnerUp.ev.meritReasons.join(", ") : "punteggio base";
+  const explanation = reasons.length ? reasons.join("; ") : "punteggio complessivo superiore sui parametri metabolici";
+
   return `<div class="verdict-box">
-    <div><b>Più adatto per diabete tipo 2 e fegato grasso:</b> <b>${esc(top.item.name)}</b> (${top.ev.rankPoints}/100 · Diabete: <b>${esc(top.ev.diabetes.color)}</b> · Fegato: <b>${esc(top.ev.liver.color)}</b>), davanti a <b>${esc(runnerUp.item.name)}</b> (${runnerUp.ev.rankPoints}/100).</div>
-    <div class="muted" style="margin-top:4px;font-size:0.84rem">Perché: ${esc(whyParts.join(" · "))}.</div>
+    <div><b>Più adatto per diabete tipo 2 e fegato grasso:</b> <b>${esc(top.item.name)}</b> (${top.ev.rankPoints}/100), davanti a <b>${esc(runnerUp.item.name)}</b> (${runnerUp.ev.rankPoints}/100).</div>
+    <div class="muted" style="margin-top:4px;font-size:0.84rem"><b>Motivazione:</b> ${explanation}.</div>
+    <div class="muted" style="margin-top:3px;font-size:0.8rem">Dettaglio punteggio — ${esc(top.item.name)}: ${esc(topDetail)} · ${esc(runnerUp.item.name)}: ${esc(runDetail)}.</div>
   </div>`;
 }
 
