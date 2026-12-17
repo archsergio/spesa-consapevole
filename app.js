@@ -801,17 +801,23 @@ function updateUnitPriceNote() {
 }
 
 function openSavedArchiveEntry(item, feedbackMsg = "") {
-  const prod = hydrateProductState(item.raw, item, item.code);
-  currentProduct = prod;
-  currentEntryId = item.id;
-  manualSaveFeedback = feedbackMsg;
-  if ($("barcode")) $("barcode").value = item.code || "";
-  if ($("portion")) $("portion").value = item.portion || 100;
-  if ($("packWeight")) $("packWeight").value = item.packWeight || parseQuantityGrams(prod);
-  if ($("priceInput")) $("priceInput").value = item.price || "";
-  if ($("storeInput")) $("storeInput").value = item.store || "";
-  switchTab("tabScan");
-  renderProduct(currentProduct);
+  if (!item) return;
+  try {
+    const prod = hydrateProductState(item.raw, item, item.code);
+    currentProduct = prod;
+    currentEntryId = item.id;
+    manualSaveFeedback = feedbackMsg;
+    if ($("barcode")) $("barcode").value = item.code || "";
+    if ($("portion")) $("portion").value = item.portion || 100;
+    if ($("packWeight")) $("packWeight").value = item.packWeight || parseQuantityGrams(prod);
+    if ($("priceInput")) $("priceInput").value = item.price || "";
+    if ($("storeInput")) $("storeInput").value = item.store || "";
+    switchTab("tabScan");
+    renderProduct(currentProduct);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    alert("Impossibile aprire la scheda del prodotto.");
+  }
 }
 
 function createManualProductDraft(code) {
@@ -1337,11 +1343,21 @@ function renderArchive() {
       if (confirm("Vuoi eliminare questo prodotto dall'archivio?")) deleteArchiveItemsByIds([btn.dataset.id]);
     };
   });
+  const openEntryById = idStr => {
+    const list = getArchive();
+    let found = list.find(x => String(x.id) === String(idStr));
+    if (!found) {
+      found = list.find(x => String(x.code || "") === String(idStr));
+    }
+    if (found) openSavedArchiveEntry(found);
+  };
   box.querySelectorAll(".archive-body").forEach(el => {
-    el.onclick = () => {
-      const found = getArchive().find(x => String(x.id) === String(el.dataset.id));
-      if (found) openSavedArchiveEntry(found);
-    };
+    el.style.touchAction = "manipulation";
+    el.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openEntryById(el.dataset.id);
+    });
   });
 }
 
@@ -1509,15 +1525,30 @@ async function loadAlternatives() {
 }
 
 function exportArchiveJson() {
-  const data = { app: "Spesa Consapevole", formatVersion: 1, exportedAt: new Date().toISOString(), products: getArchive() };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "spesa-consapevole-backup.json";
-  a.click();
-  URL.revokeObjectURL(url);
-  if ($("archiveMsg")) $("archiveMsg").textContent = "Backup JSON esportato.";
+  try {
+    const items = getArchive();
+    const data = { app: "Spesa Consapevole", formatVersion: 1, exportedAt: new Date().toISOString(), products: items };
+    const jsonStr = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "spesa-consapevole-backup.json";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try {
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {}
+    }, 15000);
+    if ($("archiveMsg")) {
+      $("archiveMsg").textContent = `Backup JSON esportato (${items.length} prodotti, ${Math.max(1, Math.round(blob.size / 1024))} KB).`;
+    }
+  } catch (e) {
+    if ($("archiveMsg")) $("archiveMsg").textContent = "Errore durante l'esportazione JSON.";
+  }
 }
 
 async function importArchiveJson(file) {
