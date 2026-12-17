@@ -108,11 +108,11 @@ function countHighRiskAdditives(p, ingText = "") {
     }
   }
   const hay = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""} ${ingText || ""}`.toUpperCase();
-  const codeMatches = hay.match(/E\s*[-–]?\s*(150C|150D|211|250|251|252|339|450|451|452)/g) || [];
+  const codeMatches = hay.match(/\bE\s*[-–]?\s*(150C|150D|211|250|251|252|339|450|451|452)\b/g) || [];
   for (const raw of codeMatches) {
     foundCodes.add(raw.replace(/[^A-Z0-9]/g, ""));
   }
-  if (/(NITRITO DI SODIO|NITRATO DI POTASSIO|NITRATO DI SODIO|BENZOATO DI SODIO|CARAMELLO ALL'AMMONIO|CARAMELLO SOLFITO-AMMONIACALE|DIFOSFATI|TRIFOSFATI|POLIFOSFATI)/.test(hay)) {
+  if (/\b(NITRITO DI SODIO|NITRATO DI POTASSIO|NITRATO DI SODIO|BENZOATO DI SODIO|CARAMELLO ALL'AMMONIO|CARAMELLO SOLFITO-AMMONIACALE|DIFOSFATI|TRIFOSFATI|POLIFOSFATI)\b/.test(hay)) {
     foundCodes.add("NOME_HIGH");
   }
   return foundCodes.size;
@@ -125,16 +125,16 @@ function detectProductSubtype(p) {
   const cats = Array.isArray(p.categories_tags) ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ") : "";
   const hay = `${title} ${cats}`;
 
-  if (/(pan\s*grattat\w*|pangrattat\w*|mollica\s+di\s+pane|panatura)/i.test(hay)) {
+  if (/\b(pan\s*grattat\w*|pangrattat\w*|mollica\s+di\s+pane|panatura)\b/i.test(hay)) {
     return "breadcrumbs";
   }
-  if (/(pane|pagnotta|segale|filoncino|baguette|ciabatta|tramezzin\w*|pancarr[eè]|piadina|focaccia)/i.test(hay)) {
+  if (/\b(pane|pagnotta|segale|filoncino|baguette|ciabatta|tramezzin\w*|pancarr[eè]|piadina|focaccia)\b/i.test(hay)) {
     return "bread";
   }
-  if (/(frutti\s+di\s+bosco|mirtill\w*|lampon\w*|more|fragol\w*|ribes|clementin\w*|mandarin\w*|aranc\w*|limon\w*|per\w*|mel\w*|banan\w*|uv\w*|kiwi|pesch\w*|albicocc\w*|cilieg\w*|frutta)/i.test(hay)) {
+  if (/\b(frutti\s+di\s+bosco|mirtill\w*|lampon\w*|more|fragol\w*|ribes|clementin\w*|mandarin\w*|aranc\w*|limon\w*|per\w*|mel\w*|banan\w*|uv\w*|kiwi|pesch\w*|albicocc\w*|cilieg\w*|frutta)\b/i.test(hay)) {
     return "fruit";
   }
-  if (/(fungh\w*|poker\s+di\s+funghi|finocchi\w*|zucchin\w*|broccol\w*|cavolfior\w*|carot\w*|pomodor\w*|insalat\w*|spinac\w*|patat\w*|melanzan\w*|carciof\w*|peperon\w*|verdura|ortagg\w*)/i.test(hay)) {
+  if (/\b(fungh\w*|poker\s+di\s+funghi|finocchi\w*|zucchin\w*|broccol\w*|cavolfior\w*|carot\w*|pomodor\w*|insalat\w*|spinac\w*|patat\w*|melanzan\w*|carciof\w*|peperon\w*|verdura|ortagg\w*)\b/i.test(hay)) {
     return "vegetable";
   }
   return "generic";
@@ -146,43 +146,49 @@ function detectProductGenre(p) {
   const brand = String(p.brands || "").toLowerCase();
   const cats = Array.isArray(p.categories_tags)
     ? p.categories_tags.join(" ").toLowerCase().replace(/[_-]+/g, " ")
-    : "";
+    : String(p.categories_tags || "").toLowerCase().replace(/[_-]+/g, " ");
+  const ing = `${p.ingredients_text_it || ""} ${p.ingredients_text || ""}`.toLowerCase();
   const hay = `${title} ${brand} ${cats}`;
-  if (/(polpa(\s+finissima)?(\s+di\s+pomodoro)?|concentrato(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|sugh\w*\s+pront\w*|sugo|pesto|agrodolce|cetriol\w*\s+in\s+agrodolce|in\s+aceto(\s+di\s+vino)?|cipollin\w*\s+in\s+aceto|sottacet\w*|melanzan\w*(\s+con\s+peperon\w*)?|oliv\w*(\s+denocciolat\w*|\s+verd\w*|\s+ner\w*)?|carciof\w*|peperon\w*(\s+in\s+vaso|\s+grigliat\w*)?|piatto\s+pronto|piatti\s+pronti|minestron\w*\s+pront\w*|rag[uù]|conserv\w*)/i.test(hay)) {
+
+  if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|concentrato(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|sugh\w*\s+pront\w*|sugo|pesto|agrodolce|cetriol\w*\s+in\s+agrodolce|in\s+aceto(\s+di\s+vino)?|cipollin\w*\s+in\s+aceto|sottacet\w*|melanzan\w*(\s+con\s+peperon\w*)?|oliv\w*(\s+denocciolat\w*|\s+verd\w*|\s+ner\w*)?|carciof\w*|peperon\w*(\s+in\s+vaso|\s+grigliat\w*)?|piatto\s+pronto|piatti\s+pronti|minestron\w*\s+pront\w*|rag[uù]|conserv\w*|zuppa|vellutat\w*|antipast\w*|giardinier\w*|caponat\w*|sott['’]olio)\b/i.test(hay)) {
     return "Conserve e Piatti pronti";
   }
-  if (/(pan\s+grattato|pangrattato|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia)/i.test(hay)) {
+  if (/\b(pan\s+grattat\w*|pangrattat\w*|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|pagnotta|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia|pancarr[eè]|tramezzin\w*|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
-  if (/(ardea|saumon|fume|novege|vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo|polpi|seppi\w*|tonno|sgombro|sardin\w*|alici|acciugh\w*|orata|branzino|salmon\w*|merluzzo|nasello|pesce|ittic)/i.test(hay)) {
+  if (/\b(ardea|saumon|fume|novege|vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo\b|polpi\b|seppi\w*|tonno|sgombro|sardin\w*|alici|acciugh\w*|orata|branzino|salmon\w*|merluzzo|nasello|pesce|ittic\w*|platess\w*|acciuga|trota|cozze|vongole|polpo|seppie|mazzancoll\w*|surimi)\b/i.test(hay)) {
     return "Pesce e prodotti ittici";
   }
-  if (/(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale)/i.test(hay)) {
+  if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale|brodo|dado|dadi|pepe|paprika|zafferano|ketchup)\b/i.test(hay)) {
     return "Condimenti, Oli e Spezie";
   }
-  if (/(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)/i.test(hay)) {
+  if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
-  if (/(confettur\w*|marmellat\w*|muesli|müsli|vitalis|traube|granola|quaker|cioccolat\w*|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott\w*|merend\w*|brioche|cornetto|torta|dolc\w*|gelat\w*|snack|barretta)/i.test(hay)) {
+  if (/\b(confettur\w*|marmellat\w*|muesli|müsli|vitalis|traube|granola|quaker|cioccolat\w*|fondente|cacao|corn\s*flakes|fiocchi\s+di\s+mais|cereali(\s+colazione|\s+da\s+colazione)?|biscott\w*|merend\w*|brioche|cornetto|torta|dolc\w*|gelat\w*|snack|barretta|croissant|wafer|frollin\w*|pandoro|panettone|budino|crema\s+spalmabile)\b/i.test(hay)) {
     return "Dolci, Snack e Colazione";
   }
-  if (/(latte\s+vegetale|bevanda\s+vegetale|bevanda\s+di\s+(soia|avena|mandorla|riso|cocco)|yomo|skyr|yogurt|yaourt|kefir|latte|formagg\w*|grana|parmigiano|certosa|stracchino|crescenza|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov\w*)/i.test(hay)) {
+  if (/\b(latte\s+vegetale|bevanda\s+vegetale|bevanda\s+di\s+(soia|avena|mandorla|riso|cocco)|yomo|skyr|yogurt|yaourt|kefir|latte|formagg\w*|grana|parmigiano|certosa|stracchino|crescenza|mozzarella|gorgonzola|taleggio|robiola|mascarpone|fiocchi\s+di\s+latte|uov\w*|burro|panna|ricotta|pecorino|provola|scamorza|fontina|asiago|caciotta)\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
-  if (/(poker\s+di\s+funghi|fungh\w*|minestron\w*|frutti\s+di\s+bosco|mirtill\w*|lampon\w*|more|fragol\w*|clementin\w*|mandarin\w*|aranc\w*|limon\w*|per\w*|mel\w*|banan\w*|uv\w*|kiwi|pesch\w*|verdura|frutta|finocchi\w*|zucchin\w*|broccol\w*|cavolfior\w*|carot\w*|pomodor\w*|insalat\w*|spinac\w*|patat\w*)/i.test(hay)) {
+  if (/\b(poker\s+di\s+funghi|fungh\w*|minestron\w*|frutti\s+di\s+bosco|mirtill\w*|lampon\w*|more|fragol\w*|clementin\w*|mandarin\w*|aranc\w*|limon\w*|per\w*|mel\w*|banan\w*|uv\w*|kiwi|pesch\w*|verdura|frutta|finocchi\w*|zucchin\w*|broccol\w*|cavolfior\w*|carot\w*|pomodor\w*|insalat\w*|spinac\w*|patat\w*|melanzan\w*|carciof\w*|peperon\w*|rucola|radicchio|lattuga|sedano|cetriol\w*|ananas|anguria|melone|albicocc\w*|cilieg\w*|prugne|susine)\b/i.test(hay)) {
     return "Frutta e Verdura";
   }
-  if (/(ceci|lenticchi\w*|fagiol\w*|cannellin\w*|borlott\w*|pisell\w*|fave|soia|legum\w*)/i.test(hay)) {
+  if (/\b(ceci|lenticchi\w*|fagiol\w*|cannellin\w*|borlott\w*|pisell\w*|fave|soia|legum\w*|lupini|cicerchia)\b/i.test(hay)) {
     return "Legumi";
   }
-  if (/(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum\w*)/i.test(hay)) {
+  if (/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|salame|mortadella|wurstel|speck|carne|salum\w*|lonza|coppa|pancetta|fesa|petto\s+di\s+pollo|hamburger|polpette|salsicci\w*|cotolett\w*)\b/i.test(hay)) {
     return "Carne e Salumi";
   }
-  if (/(mandorl\w*|noc\w*|nocciole|pistacchi|anacard\w*|arachid\w*|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca)/i.test(hay)) {
+  if (/\b(mandorl\w*|noc\w*|nocciole|pistacchi|anacard\w*|arachid\w*|semi\s+di\s+(chia|lino|zucca|girasole)|frutta\s+secca|pinoli)\b/i.test(hay)) {
     return "Frutta secca";
   }
-  if (/\b(tofu|tempeh|seitan|burger\s+vegetal\w*|polpette\s+vegetal\w*|salsicci\w*\s+vegetal\w*|affettat\w*\s+vegetal\w*|soia\s+testurizzat\w*)\b/i.test(hay)) {
+  if (/\b(tofu|tempeh|seitan|burger\s+vegetal\w*|polpette\s+vegetal\w*|salsicci\w*\s+vegetal\w*|affettat\w*\s+vegetal\w*|soia\s+testurizzat\w*|granulare\s+di\s+soia)\b/i.test(hay)) {
     return "Alternative vegetali";
+  }
+  if (p.genre && typeof SECTION_ORDER !== "undefined" && SECTION_ORDER.includes(p.genre)) return p.genre;
+  if (ing) {
+    if (/\b(farina\s+di\s+grano|farina\s+di\s+segale|semola\s+di\s+grano\s+duro)\b/i.test(ing)) return "Pasta, pane e derivati";
   }
   return "Altro";
 }
@@ -190,12 +196,12 @@ function detectProductGenre(p) {
 function getSubGenreRank(genre, p) {
   const hay = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`.toLowerCase();
   if (genre === "Pasta, pane e derivati") {
-    if (/(rana|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)/i.test(hay)) return 2;
-    if (/(ditalon\w*|conchigl\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*)/i.test(hay)) return 1;
-    if (/(riso|basmati|venere)/i.test(hay)) return 3;
-    if (/(pane|piadina|focaccia)/i.test(hay) && !/(pan\s*grattat\w*|pangrattat\w*)/i.test(hay)) return 4;
-    if (/(pan\s*grattat\w*|pangrattat\w*)/i.test(hay)) return 5;
-    if (/(semola|farina|segale|avena|farro|orzo)/i.test(hay)) return 6;
+    if (/\b(rana|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)\b/i.test(hay)) return 2;
+    if (/\b(ditalon\w*|conchigl\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*)\b/i.test(hay)) return 1;
+    if (/\b(riso|basmati|venere)\b/i.test(hay)) return 3;
+    if (/\b(pane|piadina|focaccia)\b/i.test(hay) && !/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 4;
+    if (/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 5;
+    if (/\b(semola|farina|segale|avena|farro|orzo)\b/i.test(hay)) return 6;
     return 7;
   }
   if (genre === "Frutta e Verdura") {
@@ -234,21 +240,21 @@ function isSimpleOrWholeFood(p, ingText, carbs, sugars, sat) {
 function analyzeIngredientRedFlags(p, ev) {
   const flags = [];
   const ing = `${p?.ingredients_text_it || ""} ${p?.ingredients_text || ""}`.toLowerCase();
-  if (/(sciroppo di glucosio|sciroppo di fruttosio|glucosio-fruttosio|destrosio|maltodestrine|zucchero invertito)/.test(ing)) {
+  if (/\b(sciroppo di glucosio|sciroppo di fruttosio|glucosio-fruttosio|destrosio|maltodestrine|zucchero invertito)\b/.test(ing)) {
     flags.push({
       level: "red",
       title: "Zuccheri raffinati / sciroppi in etichetta",
       detail: "Favoriscono picchi glicemici rapidi e sovraccarico epatico se consumati in quantità."
     });
   }
-  if (/(olio di palma|grassi idrogenati|grassi parzialmente idrogenati)/.test(ing)) {
+  if (/\b(olio di palma|grassi idrogenati|grassi parzialmente idrogenati)\b/.test(ing)) {
     flags.push({
       level: "orange",
       title: "Grassi da verificare (palma / idrogenati)",
       detail: "Controlla la quota di grassi saturi sulla porzione e sul totale giornaliero."
     });
   }
-  if (/(aspartame|acesulfame|sucralosio|saccarina)/.test(ing) || (ev.additives || []).some(a => /E950|E951|E955|E954/.test(a.code))) {
+  if (/\b(aspartame|acesulfame|sucralosio|saccarina)\b/.test(ing) || (ev.additives || []).some(a => /E950|E951|E955|E954/.test(a.code))) {
     flags.push({
       level: "orange",
       title: "Presenza di edulcoranti",
