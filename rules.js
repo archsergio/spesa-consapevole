@@ -275,7 +275,7 @@ function computeMeritScore(m) {
   let score = 65;
   const reasons = [];
 
-  // Zuccheri nella porzione: soglie graduali per evitare scatti bruschi su pochi decimi
+  // Zuccheri nella porzione: penalità graduale e sensibile anche tra 0.5 g e 1.5 g
   if (m.pSugars !== null) {
     if (m.pSugars > 12) {
       const pen = Math.min(30, 22 + Math.round((m.pSugars - 12) * 1.5));
@@ -286,19 +286,18 @@ function computeMeritScore(m) {
       score -= pen;
       reasons.push(`Zuccheri ${m.pSugars.toFixed(1)} g (-${pen})`);
     } else if (m.pSugars > 1.0) {
-      // Fascia intermedia (es. 1.5 g): penalità lieve proporzionale così non supera nettamente chi ha <= 0.8 g a parità di resto
-      const pen = Math.round(2 + ((m.pSugars - 1.0) / 4.0) * 5);
+      // Es. 1.4-1.5 g: penalità chiara rispetto a <= 0.6 g (es. 0.5 g)
+      const pen = Math.round(3 + ((m.pSugars - 1.0) / 4.0) * 6);
       score -= pen;
-      reasons.push(`Zuccheri moderati ${m.pSugars.toFixed(1)} g (-${pen})`);
+      reasons.push(`Zuccheri ${m.pSugars.toFixed(1)} g (-${pen})`);
     } else {
-      // Zuccheri molto bassi (<= 1.0 g): bonus graduale
       const bonus = m.pSugars <= 0.6 ? 10 : 7;
       score += bonus;
       reasons.push(`Zuccheri bassi ${m.pSugars.toFixed(1)} g (+${bonus})`);
     }
   }
 
-  // Carboidrati nella porzione: penalità graduale oltre 14 g, nessuna penalità brusca su pochi decimi
+  // Carboidrati nella porzione: penalità graduale oltre 14 g; micro-scarti (es. 11.4 vs 12.0 vs 12.3 g) non creano salti bruschi
   if (m.pCarbs !== null) {
     if (m.pCarbs > 25) {
       const pen = Math.min(22, 14 + Math.round((m.pCarbs - 25) * 0.8));
@@ -311,7 +310,7 @@ function computeMeritScore(m) {
     }
   }
 
-  // Fibre nella porzione: contributo graduale (senza salto secco da 2.0 g a 2.2 g)
+  // Fibre nella porzione: contributo graduale
   if (m.pFiber !== null && m.pFiber >= 1.5) {
     const fibBonus = m.pFiber >= 5 ? 9 : (m.pFiber >= 3 ? 7 : Math.round(((m.pFiber - 1.5) / 1.5) * 4));
     if (fibBonus > 0) {
@@ -320,7 +319,7 @@ function computeMeritScore(m) {
     }
   }
 
-  // Grassi saturi nella porzione: contributo/penalità graduale (micro-differenze 0.1 vs 0.2 g quasi neutre)
+  // Grassi saturi nella porzione: micro-scarti (es. 0.1 vs 0.2 g) trattati in modo equilibrato
   if (m.pSat !== null) {
     if (m.pSat > 4) {
       const pen = Math.min(22, 14 + Math.round((m.pSat - 4) * 1.5));
@@ -364,12 +363,23 @@ function computeMeritScore(m) {
   let finalScore = Math.max(0, Math.min(100, Math.round(score)));
   const hasRed = m.diabetesColor === "red" || m.liverColor === "red" || highRiskCount > 0 || m.hasKnownAlcohol;
   const hasOrange = m.diabetesColor === "orange" || m.liverColor === "orange";
-  if (hasRed && finalScore > 44) {
-    finalScore = 44;
-    reasons.push("Tetto 44/100 per semaforo rosso o additivi/alcol");
-  } else if (!hasRed && hasOrange && finalScore > 69) {
-    finalScore = 69;
-    reasons.push("Tetto 69/100 per fascia attenzione");
+
+  if (hasRed) {
+    if (finalScore > 44) {
+      finalScore = 44;
+      reasons.push("Tetto 44/100 per semaforo rosso o additivi/alcol");
+    }
+  } else if (hasOrange) {
+    // Invece di appiattire tutti i prodotti arancioni a 69/100, calcola un punteggio differenziato nella fascia 58-69
+    // così differenze reali su zuccheri, fibre o saturi restano visibili nel confronto.
+    const sugPenalty = m.pSugars !== null ? Math.min(6, Math.round(m.pSugars * 2.5)) : 2;
+    const fibBonus = m.pFiber !== null ? Math.min(3, Math.round(m.pFiber)) : 0;
+    const satPenalty = (m.pSat !== null && m.pSat > 1.5) ? Math.min(4, Math.round((m.pSat - 1.5) * 1.5)) : 0;
+    const bandScore = Math.max(58, Math.min(69, 67 - sugPenalty + fibBonus - satPenalty));
+    if (finalScore > bandScore) {
+      finalScore = bandScore;
+      reasons.push(`Fascia attenzione ${bandScore}/100 (zuccheri/fibre/saturi)`);
+    }
   }
 
   return { score: finalScore, reasons };
