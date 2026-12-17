@@ -781,6 +781,279 @@ function renderBetterInArchiveBanner(p, curEv) {
   });
 }
 
+function updateUnitPriceNote() {
+  const note = $("unitPriceNote");
+  if (!note) return;
+  const price = parseFloat($("priceInput")?.value);
+  const weight = parseFloat($("packWeight")?.value);
+  const portion = parseFloat($("portion")?.value) || 100;
+  if (!Number.isFinite(price) || price <= 0) {
+    note.textContent = "Inserisci il prezzo visto a scaffale (75 cl = 750) per confrontare anche la convenienza.";
+    return;
+  }
+  if (Number.isFinite(weight) && weight > 0) {
+    const perKg = (price / weight) * 1000;
+    const perPortion = (price / weight) * portion;
+    note.textContent = `Prezzo al kg/l: ${fmtEuro(perKg)} · Costo porzione (${portion} g/ml): ${fmtEuro(perPortion)}`;
+  } else {
+    note.textContent = `Prezzo confezione: ${fmtEuro(price)} (inserisci il peso/volume in g o ml per calcolare il prezzo al kg/l).`;
+  }
+}
+
+function openSavedArchiveEntry(item, feedbackMsg = "") {
+  const prod = hydrateProductState(item.raw, item, item.code);
+  currentProduct = prod;
+  currentEntryId = item.id;
+  manualSaveFeedback = feedbackMsg;
+  if ($("barcode")) $("barcode").value = item.code || "";
+  if ($("portion")) $("portion").value = item.portion || 100;
+  if ($("packWeight")) $("packWeight").value = item.packWeight || parseQuantityGrams(prod);
+  if ($("priceInput")) $("priceInput").value = item.price || "";
+  if ($("storeInput")) $("storeInput").value = item.store || "";
+  switchTab("tabScan");
+  renderProduct(currentProduct);
+}
+
+function createManualProductDraft(code) {
+  return {
+    code, product_name: `Prodotto (${code})`, product_name_it: `Prodotto (${code})`,
+    brands: "", quantity: "", categories_tags: [],
+    nutriments: { "energy-kcal_100g": null, fat_100g: null, "saturated-fat_100g": null, carbohydrates_100g: null, sugars_100g: null, fiber_100g: null, proteins_100g: null, salt_100g: null, alcohol_100g: null },
+    ingredients_text_it: "", _manualDraft: true, _manualEdited: false
+  };
+}
+
+async function findProduct(code, savedMeta = null, forceRemote = false) {
+  code = String(code).replace(/\s/g, "");
+  if (!/^\d{6,14}$/.test(code)) {
+    alert("Inserisci un codice numerico valido di 6-14 cifre.");
+    return;
+  }
+  let lastStore = "";
+  try { lastStore = localStorage.getItem(LAST_STORE_KEY) || ""; } catch (e) {}
+  const activeStore = savedMeta?.store ?? ($("storeInput")?.value.trim() || lastStore);
+  const activeStoreKey = normalizeStoreKey(activeStore);
+  const allSameCode = getArchive().filter(x => String(x.code || "").trim() === code);
+  const exactStoreEntry = savedMeta || allSameCode.find(x => normalizeStoreKey(x.store) === activeStoreKey) || null;
+  const templateEntry = exactStoreEntry || allSameCode[0] || null;
+
+  if (exactStoreEntry && !forceRemote) {
+    openSavedArchiveEntry(exactStoreEntry, `Caricato dal tuo Archivio${exactStoreEntry.store ? ` (${exactStoreEntry.store})` : ""}.`);
+    return;
+  }
+  if (templateEntry && !exactStoreEntry && !forceRemote) {
+    const clonedProd = hydrateProductState(templateEntry.raw, templateEntry, code);
+    currentProduct = clonedProd;
+    currentEntryId = makeEntryId(code, activeStore);
+    manualSaveFeedback = `Prodotto già in archivio (${templateEntry.store || "altro negozio"}): inserisci prezzo di ${activeStore || "questo negozio"} e salva.`;
+    if ($("portion")) $("portion").value = templateEntry.portion || 100;
+    if ($("packWeight")) $("packWeight").value = templateEntry.packWeight || parseQuantityGrams(clonedProd);
+    if ($("priceInput")) $("priceInput").value = "";
+    if ($("storeInput")) $("storeInput").value = activeStore;
+    switchTab("tabScan");
+    renderProduct(currentProduct);
+    return;
+  }
+
+  currentProduct = null;
+  currentEntryId = null;
+  manualSaveFeedback = "";
+  if ($("search")) { $("search").disabled = true; $("search").textContent = "Cerco…"; }
+  try {
+    const fields = "code,product_name,product_name_it,brands,quantity,product_quantity,product_quantity_unit,image_front_url,image_front_small_url,image_url,nutriments,ingredients_text,ingredients_text_it,ingredients_text_de,additives_tags,nova_group,categories_tags";
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`);
+    if (!r.ok) throw Error("Errore rete");
+    const data = await r.json();
+    if (data.status !== 1 || !data.product) throw Error("Non trovato");
+    currentProduct = hydrateProductState({ ...data.product, _manualDraft: false }, exactStoreEntry, code);
+    currentEntryId = exactStoreEntry?.id || makeEntryId(code, activeStore);
+    if ($("portion")) $("portion").value = exactStoreEntry?.portion || 100;
+    if ($("packWeight")) $("packWeight").value = exactStoreEntry?.packWeight || parseQuantityGrams(currentProduct);
+    if ($("priceInput")) $("priceInput").value = exactStoreEntry?.price || "";
+    if ($("storeInput")) $("storeInput").value = exactStoreEntry?.store ?? activeStore;
+    switchTab("tabScan");
+    renderProduct(currentProduct);
+  } catch (e) {
+    currentProduct = hydrateProductState(createManualProductDraft(code), null, code);
+    currentEntryId = makeEntryId(code, activeStore);
+    manualSaveFeedback = "Prodotto non trovato online: compila nome, marca, valori e premi 'Salva in Archivio'.";
+    if ($("portion")) $("portion").value = 100;
+    if ($("packWeight")) $("packWeight").value = "";
+    if ($("priceInput")) $("priceInput").value = "";
+    if ($("storeInput")) $("storeInput").value = activeStore;
+    switchTab("tabScan");
+    renderProduct(currentProduct);
+  } finally {
+    if ($("search")) { $("search").disabled = false; $("search").textContent = "Cerca prodotto"; }
+  }
+}
+
+function renderManualNutrientsEditor(p) {
+  const n = p.nutriments || {};
+  const kcalDirect = val(n, ["energy-kcal_100g"]);
+  const energyKj = val(n, ["energy-kj_100g"]);
+  const kcalVal = kcalDirect !== null ? Math.round(kcalDirect * 10) / 10 : (energyKj !== null ? Math.round((energyKj / 4.184) * 10) / 10 : null);
+  const statusNote = p._manualEdited
+    ? `<div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:#0d9488">Dati personalizzati attivi.</div>`
+    : `<div class="muted" style="margin-top:6px;font-size:0.84rem">Se un dato online è errato o mancante, correggilo qui sotto (valori per 100 g/ml).</div>`;
+  const feedbackHtml = manualSaveFeedback
+    ? `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:rgba(13,148,136,0.12);font-size:0.86rem;font-weight:600">${esc(manualSaveFeedback)}</div>`
+    : "";
+  return `
+    <div id="manualNutrientsBox" class="traffic-card" style="margin-bottom:10px;border-left:4px solid #475569">
+      <div class="traffic-heading">Correzione manuale (per 100 g / 100 ml)</div>
+      ${statusNote}
+      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+        <label style="font-size:0.82rem;margin:0">Nome prodotto<input id="edTitle" type="text" value="${esc(p.product_name_it || p.product_name || "")}"></label>
+        <label style="font-size:0.82rem;margin:0">Marca<input id="edBrand" type="text" value="${esc(p.brands || "")}"></label>
+      </div>
+      <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px">
+        <label style="font-size:0.8rem;margin:0">Kcal<input id="edKcal" type="number" step="0.1" value="${kcalVal ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Grassi g<input id="edFat" type="number" step="0.1" value="${val(n, ["fat_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Saturi g<input id="edSat" type="number" step="0.1" value="${val(n, ["saturated-fat_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Carbo g<input id="edCarbs" type="number" step="0.1" value="${val(n, ["carbohydrates_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Zuccheri g<input id="edSugars" type="number" step="0.1" value="${val(n, ["sugars_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Fibre g<input id="edFiber" type="number" step="0.1" value="${val(n, ["fiber_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Proteine g<input id="edProtein" type="number" step="0.1" value="${val(n, ["proteins_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Sale g<input id="edSalt" type="number" step="0.01" value="${val(n, ["salt_100g"]) ?? ""}"></label>
+        <label style="font-size:0.8rem;margin:0">Alcol %<input id="edAlcohol" type="number" step="0.1" min="0" max="100" value="${val(n, ["alcohol_100g", "alcohol_value", "alcohol"]) ?? ""}"></label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <button type="button" id="applyManualNutrientsBtn" class="secondary" style="padding:7px 12px;font-size:0.85rem">Aggiorna e salva</button>
+        <button type="button" id="reloadRemoteBtn" class="secondary" style="padding:7px 12px;font-size:0.85rem">Ricarica online</button>
+      </div>
+      ${feedbackHtml}
+    </div>`;
+}
+
+function buildCustomNutrientsSnapshot(p) {
+  const n = p.nutriments || {};
+  const alc = val(n, ["alcohol_100g", "alcohol_value", "alcohol"]);
+  if (!p._manualEdited && alc === null) return null;
+  return {
+    "energy-kcal_100g": n["energy-kcal_100g"] ?? null,
+    fat_100g: n.fat_100g ?? null,
+    "saturated-fat_100g": n["saturated-fat_100g"] ?? null,
+    carbohydrates_100g: n.carbohydrates_100g ?? null,
+    sugars_100g: n.sugars_100g ?? null,
+    fiber_100g: n.fiber_100g ?? null,
+    proteins_100g: n.proteins_100g ?? null,
+    salt_100g: n.salt_100g ?? null,
+    alcohol_100g: alc
+  };
+}
+
+function sanitizeManualOverrides(p, newTitle, newBrand) {
+  const prevTitle = String(p.product_name_it || p.product_name || "").trim();
+  if (newTitle) { p.product_name_it = newTitle; p.product_name = newTitle; }
+  if (newBrand !== undefined) p.brands = newBrand;
+  if (newTitle && newTitle !== prevTitle) {
+    p.categories_tags = [];
+    p.nova_group = null;
+  }
+}
+
+function compressImageFileToDataUrl(file, maxSide = 720, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Lettura file fallita"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Immagine non valida"));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          if (width >= height) { height = Math.round((height * maxSide) / width); width = maxSide; }
+          else { width = Math.round((width * maxSide) / height); height = maxSide; }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width; canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function persistCurrentPhotoState() {
+  if (!currentProduct) return;
+  try {
+    const storeVal = $("storeInput")?.value.trim() || "";
+    const entryId = currentEntryId || makeEntryId(currentProduct.code, storeVal);
+    currentEntryId = entryId;
+    const archive = getArchive();
+    const idx = archive.findIndex(x => String(x.id) === String(entryId));
+    if (idx !== -1) {
+      archive[idx] = { ...archive[idx], img: getEffectiveProductImage(currentProduct), customImg: currentProduct._photoRemoved ? "" : (currentProduct._customImg || null), photoRemoved: Boolean(currentProduct._photoRemoved), raw: currentProduct };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+    }
+  } catch (e) {}
+}
+
+function ensurePhotoControls() {
+  const mount = $("photoControlsMount");
+  if (!mount) return;
+  if (!$("photoControlsWrap")) {
+    const wrap = document.createElement("div");
+    wrap.id = "photoControlsWrap";
+    wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px";
+    wrap.innerHTML = `<input type="file" id="customPhotoInput" accept="image/*" style="display:none"><button type="button" id="changePhotoBtn" class="secondary" style="padding:6px 11px;font-size:0.82rem">Cambia / Aggiungi foto</button><button type="button" id="removePhotoBtn" class="secondary" style="padding:6px 11px;font-size:0.82rem">Rimuovi foto</button>`;
+    mount.appendChild(wrap);
+    $("changePhotoBtn").onclick = () => $("customPhotoInput")?.click();
+    $("customPhotoInput").onchange = async e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || !currentProduct) return;
+      try {
+        currentProduct._customImg = await compressImageFileToDataUrl(file);
+        currentProduct._photoRemoved = false;
+        manualSaveFeedback = "Foto aggiornata!";
+        persistCurrentPhotoState();
+        renderProduct(currentProduct);
+      } catch (err) {
+        alert("Impossibile caricare l'immagine.");
+      }
+    };
+    $("removePhotoBtn").onclick = () => {
+      if (!currentProduct) return;
+      currentProduct._customImg = null;
+      currentProduct._photoRemoved = true;
+      currentProduct.image_front_url = "";
+      currentProduct.image_front_small_url = "";
+      currentProduct.image_url = "";
+      persistCurrentPhotoState();
+      renderProduct(currentProduct);
+    };
+  }
+}
+
+function ensureSmartPanelsContainer() {
+  let host = $("smartCoachPanels");
+  if (!host && $("result")) {
+    host = document.createElement("div");
+    host.id = "smartCoachPanels";
+    host.style.marginTop = "14px";
+    const traffic = $("trafficLights");
+    if (traffic && traffic.parentNode) traffic.parentNode.insertBefore(host, traffic.nextSibling);
+    else $("result").appendChild(host);
+  }
+  return host;
+}
+
+function bindManualNutrientsEvents() {
+  const applyBtn = $("applyManualNutrientsBtn");
+  if (applyBtn) applyBtn.onclick = () => saveCurrentToArchive(true);
+  const reloadBtn = $("reloadRemoteBtn");
+  if (reloadBtn) {
+    reloadBtn.onclick = () => {
+      if (!currentProduct?.code) return;
+      if (confirm("Vuoi scaricare di nuovo i dati originali da Open Food Facts?")) findProduct(currentProduct.code, null, true);
+    };
+  }
+}
+
 function renderSmartCoachPanels(p, ev, portion) {
   const host = ensureSmartPanelsContainer();
   if (!host) return;
