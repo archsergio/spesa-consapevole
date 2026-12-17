@@ -1244,10 +1244,18 @@ function renderArchive() {
   if (archiveSortMode === "genre") {
     const groups = new Map();
     for (const entry of enriched) {
-      if (!groups.has(entry.genre)) groups.set(entry.genre, []);
-      groups.get(entry.genre).push(entry);
+      const gKey = SECTION_ORDER.includes(entry.genre) ? entry.genre : "Altro";
+      if (!groups.has(gKey)) groups.set(gKey, []);
+      groups.get(gKey).push(entry);
     }
-    box.innerHTML = Array.from(groups.entries()).map(([gName, entries]) => `<div style="margin-bottom:14px"><h4 style="margin:0 0 6px">${esc(gName)} (${entries.length})</h4>${entries.map(renderRow).join("")}</div>`).join("");
+    const orderedKeys = [
+      ...SECTION_ORDER.filter(k => groups.has(k)),
+      ...Array.from(groups.keys()).filter(k => !SECTION_ORDER.includes(k))
+    ];
+    box.innerHTML = orderedKeys.map(gName => {
+      const entries = groups.get(gName) || [];
+      return `<div style="margin-bottom:14px"><h4 style="margin:0 0 6px">${esc(gName)} (${entries.length})</h4>${entries.map(renderRow).join("")}</div>`;
+    }).join("");
   } else {
     box.innerHTML = enriched.map(renderRow).join("");
   }
@@ -1498,6 +1506,10 @@ if ($("clearArchive")) $("clearArchive").onclick = () => {
 };
 if ($("archiveSearch")) $("archiveSearch").addEventListener("input", renderArchive);
 if ($("storeFilter")) $("storeFilter").addEventListener("change", renderArchive);
+if ($("archiveSortSelect")) $("archiveSortSelect").addEventListener("change", e => {
+  archiveSortMode = e.target.value === "merit" ? "merit" : "genre";
+  renderArchive();
+});
 if ($("compareBtn")) $("compareBtn").onclick = renderComparison;
 if ($("deleteSelectedBtn")) $("deleteSelectedBtn").onclick = () => {
   if (selectedIds.size && confirm(`Eliminare ${selectedIds.size} prodotti selezionati?`)) deleteArchiveItemsByIds(selectedIds);
