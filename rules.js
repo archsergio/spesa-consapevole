@@ -156,6 +156,9 @@ function detectProductGenre(p) {
   if (/\b(latte\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale)|bevanda\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale))\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
+  if (/\b(orzo\s+solubile|caff[eè]\s+d['\u2019]orzo|orzo\s+in\s+polvere|cicoria\s+solubile|caff[eè]\s+solubile|cappuccino\s+solubile|bevanda\s+solubile)\b/i.test(hay)) {
+    return "Bevande";
+  }
   if (/\b(pan\s+grattat\w*|pangrattat\w*|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|pagnotta|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia|pancarr[eè]|tramezzin\w*|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
