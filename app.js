@@ -1295,7 +1295,8 @@ function renderArchive() {
   const renderRow = ({ item, prod, ev, genre, displayImg }) => {
     const checked = selectedIds.has(String(item.id)) ? "checked" : "";
     const packLabel = item.packWeight ? ` · conf. ${item.packWeight} g/ml` : "";
-    const priceInfo = item.price ? ` · ${fmtEuro(item.price)}${packLabel}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/kg-l)` : ""}` : packLabel;
+    const unitPriceTxt = (item.price && item.packWeight) ? ` · <b style="color:#0f5132">${fmtEuro((item.price / item.packWeight) * 1000)}/kg-l</b>` : "";
+    const priceInfo = item.price ? ` · <b>${fmtEuro(item.price)}</b>${packLabel}${unitPriceTxt}` : packLabel;
     const storeInfo = item.store ? ` · <b>${esc(item.store)}</b>` : "";
     return `
       <div class="archive-item">
