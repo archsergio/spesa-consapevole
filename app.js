@@ -545,10 +545,10 @@ function evaluateProduct(p, portion) {
 
   let rankColor = "green";
   let rankText = `Verde · Favorevole (${rankPoints}/100)`;
-  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol) {
+  if (diabetes.color === "red" || liver.color === "red" || highRiskAdd > 0 || hasKnownAlcohol || rankPoints < 40) {
     rankColor = "red";
     rankText = `Rosso · Da limitare (${rankPoints}/100)`;
-  } else if (diabetes.color === "orange" || liver.color === "orange") {
+  } else if (diabetes.color === "orange" || liver.color === "orange" || rankPoints < 60) {
     rankColor = "orange";
     rankText = `Giallo · Attenzione (${rankPoints}/100)`;
   }
