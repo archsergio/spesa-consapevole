@@ -821,7 +821,7 @@ function openSavedArchiveEntry(item, feedbackMsg = "") {
     renderProduct(currentProduct);
     
   try {
-    const host = $("nutrimentsBox") || $("productCard") || document.querySelector("#tabScan .card:last-child");
+    const host = $("additivesBox") || $("scaleDetail") || $("result") || document.querySelector("#viewScan .card:last-child");
     if (host) {
       let wrap = document.getElementById("microHost");
       if (!wrap) {
