@@ -534,7 +534,7 @@ function evaluateProduct(p, portion) {
     ? computeMeritScore({
         product: p, ingText, carbs, sugars, fiber, sat, salt,
         pCarbs, pSugars, pFiber, pSat, pSalt,
-        highRiskAdd, additivesCount: additives.length,
+        highRiskAdd, modRiskAdd: additives.filter(a => a.risk !== "high").length, additivesCount: additives.length,
         isSimpleFood: simpleFood, hasKnownAlcohol,
         diabetesColor: diabetes.color, liverColor: liver.color
       })
@@ -1390,8 +1390,11 @@ function buildComparisonVerdict(rankedItems) {
     if (withPrice.length > 0) {
       withPrice.sort((a, b) => (a.pricePerKg ?? a.validPrice) - (b.pricePerKg ?? b.validPrice));
       const cheapest = withPrice[0];
+      const cheapestLabel = cheapest.pricePerKg
+        ? `${fmtEuro(cheapest.pricePerKg)}/kg-l (${fmtEuro(cheapest.validPrice)})`
+        : fmtEuro(cheapest.validPrice);
       return `<div class="verdict-box">
-        <div><b>Migliore per diabete tipo 2 e fegato grasso (parità di punteggio ${top.ev.rankPoints}/100):</b> a parità di profilo metabolico, spiccano <b>${esc(tieAtTop.map(x => x.item.name).join(" / "))}</b>; per convenienza vince <b>${esc(cheapest.item.name)}</b> (${fmtEuro(cheapest.validPrice)}).</div>
+        <div><b>Migliore per diabete tipo 2 e fegato grasso (parità di punteggio ${top.ev.rankPoints}/100):</b> a parità di profilo metabolico, spiccano <b>${esc(tieAtTop.map(x => x.item.name).join(" / "))}</b>; per convenienza vince <b>${esc(cheapest.item.name)}</b> (${cheapestLabel}).</div>
       </div>`;
     }
   }
@@ -1448,10 +1451,11 @@ function renderComparison() {
   if (!box) return;
   box.classList.remove("hidden");
 
-  const minPriceByScore = {};
-  items.forEach(({ ev, validPrice }) => {
-    if (validPrice !== null && (minPriceByScore[ev.rankPoints] === undefined || validPrice < minPriceByScore[ev.rankPoints])) {
-      minPriceByScore[ev.rankPoints] = validPrice;
+  const minUnitPriceByScore = {};
+  items.forEach(({ ev, validPrice, pricePerKg }) => {
+    const unitVal = pricePerKg ?? validPrice;
+    if (unitVal !== null && (minUnitPriceByScore[ev.rankPoints] === undefined || unitVal < minUnitPriceByScore[ev.rankPoints])) {
+      minUnitPriceByScore[ev.rankPoints] = unitVal;
     }
   });
 
@@ -1464,7 +1468,13 @@ function renderComparison() {
         <tbody>
           <tr><td><b>Punteggio merito</b></td>${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}">${ev.rankPoints}/100</span></td>`).join("")}</tr>
           <tr><td><b>Diabete / Fegato</b></td>${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.color)} · <span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.color)}</td>`).join("")}</tr>
-          <tr><td><b>Prezzo</b></td>${items.map(({ ev, validPrice, pricePerKg }) => validPrice === null ? `<td>—</td>` : `<td${minPriceByScore[ev.rankPoints] === validPrice ? ` style="background:#ecfdf5;font-weight:600"` : ""}>${fmtEuro(validPrice)}${pricePerKg ? `<br><small class="muted">${fmtEuro(pricePerKg)}/kg-l</small>` : ""}</td>`).join("")}</tr>
+          <tr><td><b>Prezzo (kg/l)</b></td>${items.map(({ item, ev, validPrice, pricePerKg }) => {
+            if (validPrice === null) return `<td>—</td>`;
+            const unitVal = pricePerKg ?? validPrice;
+            const isBest = minUnitPriceByScore[ev.rankPoints] === unitVal;
+            const packTxt = item.packWeight ? ` · conf. ${item.packWeight} g/ml` : "";
+            return `<td${isBest ? ` style="background:#ecfdf5;font-weight:600"` : ""}>${pricePerKg ? `<b>${fmtEuro(pricePerKg)}/kg-l</b><br><small class="muted">${fmtEuro(validPrice)}${packTxt}</small>` : `<b>${fmtEuro(validPrice)}</b><small class="muted">${packTxt}</small>`}</td>`;
+          }).join("")}</tr>
           <tr><td><b>Carbo / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pCarbs)}</td>`).join("")}</tr>
           <tr><td><b>Zuccheri / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pSugars)}</td>`).join("")}</tr>
           <tr><td><b>Fibre / porzione</b></td>${items.map(({ ev }) => `<td>${fmt(ev.pFiber)}</td>`).join("")}</tr>
