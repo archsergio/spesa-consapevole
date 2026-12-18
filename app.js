@@ -1365,7 +1365,7 @@ function renderArchive() {
   const enriched = filteredRaw.map(item => {
     const prod = hydrateProductState(item.raw, item, item.code);
     const ev = evaluateProduct(prod, item.portion || 100);
-    const cand = { ...prod, genre: item.genre || prod.genre || "", product_name_it: item.name || prod.product_name_it || "", product_name: item.name || prod.product_name || "", brands: item.brand || prod.brands || "" };
+    const cand = { ...prod, genre: "", product_name_it: item.name || prod.product_name_it || "", product_name: item.name || prod.product_name || "", brands: item.brand || prod.brands || "" };
     const genre = resolveGenre(cand);
     const subRank = resolveSubGenreRank(genre, cand);
     const displayImg = getEffectiveProductImage(prod) || (item.photoRemoved ? "" : (item.img || ""));
