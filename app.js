@@ -506,12 +506,16 @@ function evaluateProduct(p, portion) {
     }
   }
 
+  const hayName = `${p.product_name_it || ""} ${p.product_name || ""} ${ingText}`.toLowerCase();
+  const isNutsOrSeeds = /\b(noci|noce|mandorle|nocciole|pistacchi|anacardi|semi di lino|semi di girasole|semi di zucca|frutta secca)\b/.test(hayName);
+  const satIsLowForNuts = isNutsOrSeeds && (pSat === null || pSat <= 3.5) && (pAdded === null || pAdded <= 5);
+
   let liver;
   if (hasKnownAlcohol) {
     liver = { color: "red", label: "Rosso · contiene alcol", reason: `Alcol ${fmt(alcohol, "% vol")}: sfavorevole per il fegato grasso.` };
-  } else if ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || (pSugars !== null && pSugars > 12) || (highRiskAdd > 0 && nova === 4)) {
+  } else if (!satIsLowForNuts && ((pAdded !== null && pAdded > 10) || (pSat !== null && pSat > 5) || (pSugars !== null && pSugars > 12) || (highRiskAdd > 0 && nova === 4))) {
     liver = { color: "red", label: "Rosso · da limitare", reason: "Elevato apporto di zuccheri, grassi saturi o additivi critici nella porzione." };
-  } else if ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 2.2) || (pSugars !== null && pSugars > 7) || highRiskAdd > 0) {
+  } else if (!satIsLowForNuts && ((pAdded !== null && pAdded > 5) || (pSat !== null && pSat > 2.2) || (pSugars !== null && pSugars > 7) || highRiskAdd > 0)) {
     liver = { color: "orange", label: "Giallo · attenzione", reason: "Zuccheri, grassi saturi o additivi da valutare: meglio non sommarli ad altri extra." };
   } else if (pCarbs === null && pSugars === null && pSat === null) {
     liver = { color: "orange", label: "Valori non disponibili", reason: "Nessun dato nutrizionale indicato sulla confezione." };
@@ -585,9 +589,9 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     ingredients_text_it: preservedIngredients,
     ingredients_text: preservedIngredients,
     _origIngredientsText: preservedIngredients,
-    image_front_url: isManualEdited ? "" : ((rawProd && rawProd.image_front_url) || ""),
-    image_front_small_url: isManualEdited ? "" : ((rawProd && rawProd.image_front_small_url) || ""),
-    image_url: isManualEdited ? "" : ((rawProd && rawProd.image_url) || ""),
+    image_front_url: (rawProd && rawProd.image_front_url) || (savedMeta && savedMeta.img) || "",
+    image_front_small_url: (rawProd && rawProd.image_front_small_url) || "",
+    image_url: (rawProd && rawProd.image_url) || (savedMeta && savedMeta.img) || "",
     _manualDraft: Boolean(rawProd && rawProd._manualDraft),
     _manualEdited: isManualEdited,
     _customImg: (savedMeta && "customImg" in savedMeta) ? savedMeta.customImg : (rawProd && rawProd._customImg) || null,
@@ -1290,7 +1294,8 @@ function renderArchive() {
 
   const renderRow = ({ item, prod, ev, genre, displayImg }) => {
     const checked = selectedIds.has(String(item.id)) ? "checked" : "";
-    const priceInfo = item.price ? ` · ${fmtEuro(item.price)}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/kg-l)` : ""}` : "";
+    const packLabel = item.packWeight ? ` · conf. ${item.packWeight} g/ml` : "";
+    const priceInfo = item.price ? ` · ${fmtEuro(item.price)}${packLabel}${item.packWeight ? ` (${fmtEuro((item.price / item.packWeight) * 1000)}/kg-l)` : ""}` : packLabel;
     const storeInfo = item.store ? ` · <b>${esc(item.store)}</b>` : "";
     return `
       <div class="archive-item">
@@ -1298,7 +1303,7 @@ function renderArchive() {
         ${displayImg ? `<img src="${esc(displayImg)}" class="prod-thumb" alt="">` : `<div class="prod-thumb"></div>`}
         <div class="archive-body" data-id="${esc(item.id)}">
           <b>${esc(item.name || "Prodotto")}</b>
-          <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · ${item.portion || 100} g/ml${priceInfo}</div>
+          <div class="muted">${esc(item.brand || "")} · ${esc(genre)}${storeInfo} · porz. ${item.portion || 100} g/ml${priceInfo}</div>
           <div class="muted" style="margin-top:3px;font-size:0.83rem">Carbo ${fmt(ev.pCarbs)} · Zuccheri ${fmt(ev.pSugars)} · Fibre ${fmt(ev.pFiber)} · Saturi ${fmt(ev.pSat)}</div>
           <div class="muted" style="margin-top:2px;font-size:0.83rem"><b>Additivi:</b> ${formatAdditivesInline(prod, ev, true)}</div>
           <span class="badge ${ev.rankColor}" style="margin-top:5px"><span class="dot ${ev.rankColor}"></span> ${esc(ev.rankText)}</span>
@@ -1318,10 +1323,22 @@ function renderArchive() {
       ...SECTION_ORDER.filter(k => groups.has(k)),
       ...Array.from(groups.keys()).filter(k => !SECTION_ORDER.includes(k))
     ];
-    box.innerHTML = orderedKeys.map(gName => {
+    const navHtml = `<div class="section-jump-bar" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${
+      orderedKeys.map((gName, i) => {
+        const cnt = (groups.get(gName) || []).length;
+        return `<button type="button" class="secondary sec-jump-btn" data-sec-idx="${i}" style="padding:4px 9px;font-size:0.78rem">${esc(gName)} (${cnt})</button>`;
+      }).join("")
+    }</div>`;
+    box.innerHTML = navHtml + orderedKeys.map((gName, i) => {
       const entries = groups.get(gName) || [];
-      return `<div style="margin-bottom:14px"><h4 style="margin:0 0 6px">${esc(gName)} (${entries.length})</h4>${entries.map(renderRow).join("")}</div>`;
+      return `<div id="archiveSec_${i}" style="margin-bottom:16px;scroll-margin-top:12px"><h4 style="margin:0 0 6px">${esc(gName)} (${entries.length})</h4>${entries.map(renderRow).join("")}</div>`;
     }).join("");
+    box.querySelectorAll(".sec-jump-btn").forEach(btn => {
+      btn.onclick = () => {
+        const target = document.getElementById(`archiveSec_${btn.dataset.secIdx}`);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    });
   } else {
     box.innerHTML = enriched.map(renderRow).join("");
   }
