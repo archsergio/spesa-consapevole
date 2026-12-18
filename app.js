@@ -1539,7 +1539,28 @@ function renderComparison() {
       const pricePerKg = (validPrice && item.packWeight) ? (validPrice / item.packWeight) * 1000 : null;
       return { item, ev, validPrice, pricePerKg, additivesSummary: formatAdditivesInline(prod, ev, false) };
     })
-    .sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
+    .sort((a, b) => {
+      const diff = b.ev.rankPoints - a.ev.rankPoints;
+      if (diff !== 0) return diff;
+      const qScore = (ev) => {
+        const colors = [ev.diabetes?.color, ev.liver?.color];
+        let s = 0;
+        for (const c of colors) {
+          if (c === "green") s += 2;
+          else if (c === "orange") s += 1;
+          else if (c === "red") s -= 2;
+        }
+        return s;
+      };
+      const qDiff = qScore(b.ev) - qScore(a.ev);
+      if (qDiff !== 0) return qDiff;
+      const aNd = a.additivesSummary.includes("n.d.") ? 1 : 0;
+      const bNd = b.additivesSummary.includes("n.d.") ? 1 : 0;
+      if (aNd !== bNd) return aNd - bNd;
+      const ua = a.pricePerKg ?? a.validPrice ?? Infinity;
+      const ub = b.pricePerKg ?? b.validPrice ?? Infinity;
+      return ua - ub;
+    });
   if (items.length < 2) return;
   const box = $("compareBox");
   if (!box) return;
