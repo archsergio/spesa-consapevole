@@ -490,7 +490,7 @@ function evaluateProduct(p, portion) {
     let dScore = 0;
     if (pCarbs !== null) {
       if (pCarbs > 18) dScore += 2;
-      else if (pCarbs > 7) dScore += 1;
+      else if (pCarbs > 8) dScore += 1;
     }
     if (pSugars !== null) {
       if (pSugars > 10) dScore += 2;
