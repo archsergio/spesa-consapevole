@@ -1091,7 +1091,7 @@ function renderMicronutrientsSection(p) {
   const tableHtml = prof ? `
     <div style="overflow-x:auto;margin-top:8px">
       <table class="compare-table" style="width:100%;font-size:0.88rem">
-        <thead><tr><th style="width:28%">Voce</th><th>Valore / Profilo (${esc(prof.source)})</th></tr></thead>
+        <thead><tr><th style="width:28%">Voce</th><th>Valore / Profilo per 100 g (${esc(prof.source)})</th></tr></thead>
         <tbody>
           <tr><td><b>Acqua</b></td><td>${esc(prof.water)}</td></tr>
           <tr><td><b>Minerali</b></td><td>${esc(prof.minerals)}</td></tr>
