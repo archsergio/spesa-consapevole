@@ -595,6 +595,7 @@ function hydrateProductState(rawProd, savedMeta = null, code = "") {
     _manualDraft: Boolean(rawProd && rawProd._manualDraft),
     _manualEdited: isManualEdited,
     _customImg: (savedMeta && "customImg" in savedMeta) ? savedMeta.customImg : (rawProd && rawProd._customImg) || null,
+    _customMicronutrients: (savedMeta && savedMeta.customMicronutrients) || (rawProd && rawProd._customMicronutrients) || null,
     _photoRemoved: Boolean((savedMeta && savedMeta.photoRemoved) || (rawProd && rawProd._photoRemoved)),
     nutriments: mergedNut
   };
@@ -818,7 +819,51 @@ function openSavedArchiveEntry(item, feedbackMsg = "") {
     if ($("storeInput")) $("storeInput").value = item.store || "";
     switchTab("tabScan");
     renderProduct(currentProduct);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    
+  try {
+    const host = $("nutrimentsBox") || $("productCard") || document.querySelector("#tabScan .card:last-child");
+    if (host) {
+      let wrap = document.getElementById("microHost");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "microHost";
+        host.insertAdjacentElement("afterend", wrap);
+      }
+      wrap.innerHTML = renderMicronutrientsSection(p);
+      const tBtn = document.getElementById("toggleMicroEditBtn");
+      const ed = document.getElementById("microEditor");
+      if (tBtn && ed) {
+        tBtn.onclick = () => {
+          const isHidden = ed.style.display === "none";
+          ed.style.display = isHidden ? "grid" : "none";
+          ed.classList.toggle("hidden", !isHidden);
+        };
+      }
+      const sBtn = document.getElementById("saveMicroBtn");
+      if (sBtn) {
+        sBtn.onclick = () => {
+          const custom = {
+            water: (document.getElementById("microWater")?.value || "").trim(),
+            minerals: (document.getElementById("microMinerals")?.value || "").trim(),
+            vitamins: (document.getElementById("microVitamins")?.value || "").trim(),
+            antioxidants: (document.getElementById("microAntiox")?.value || "").trim()
+          };
+          currentProduct._customMicronutrients = custom;
+          const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
+          const arch = getArchive();
+          const idx = arch.findIndex(x => String(x.id) === String(entryId));
+          if (idx !== -1) {
+            arch[idx].customMicronutrients = custom;
+            arch[idx].raw = { ...(arch[idx].raw || {}), _customMicronutrients: custom };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(arch));
+          }
+          renderProduct(currentProduct);
+        };
+      }
+    }
+  } catch (e) {}
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     alert("Impossibile aprire la scheda del prodotto.");
   }
@@ -996,7 +1041,8 @@ function persistCurrentPhotoState() {
     const archive = getArchive();
     const idx = archive.findIndex(x => String(x.id) === String(entryId));
     if (idx !== -1) {
-      archive[idx] = { ...archive[idx], img: getEffectiveProductImage(currentProduct), customImg: currentProduct._photoRemoved ? "" : (currentProduct._customImg || null), photoRemoved: Boolean(currentProduct._photoRemoved), raw: currentProduct };
+      archive[idx] = { ...archive[idx], img: getEffectiveProductImage(currentProduct), customImg: currentProduct._photoRemoved ? "" : (currentProduct._customImg || null),
+      customMicronutrients: currentProduct._customMicronutrients || null, photoRemoved: Boolean(currentProduct._photoRemoved), raw: currentProduct };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
     }
   } catch (e) {}
@@ -1078,6 +1124,43 @@ function renderSmartCoachPanels(p, ev, portion) {
   } catch (e) {}
   host.innerHTML = renderManualNutrientsEditor(p) + extraHtml;
   bindManualNutrientsEvents();
+}
+
+
+function renderMicronutrientsSection(p) {
+  if (typeof getMicronutrientProfile !== "function") return "";
+  const prof = getMicronutrientProfile(p);
+  const cm = p?._customMicronutrients || {};
+  const tableHtml = prof ? `
+    <div style="overflow-x:auto;margin-top:8px">
+      <table class="compare-table" style="width:100%;font-size:0.88rem">
+        <thead><tr><th style="width:28%">Voce</th><th>Valore / Profilo (${esc(prof.source)})</th></tr></thead>
+        <tbody>
+          <tr><td><b>Acqua</b></td><td>${esc(prof.water)}</td></tr>
+          <tr><td><b>Minerali</b></td><td>${esc(prof.minerals)}</td></tr>
+          <tr><td><b>Vitamine</b></td><td>${esc(prof.vitamins)}</td></tr>
+          <tr><td><b>Antiossidanti</b></td><td>${esc(prof.antioxidants)}</td></tr>
+        </tbody>
+      </table>
+    </div>` : `<div class="muted" style="font-size:0.84rem;margin-top:6px">Prodotto non ancora nella lista base (frutta, verdura, frutta secca, pesce). Puoi inserire qui sotto acqua, minerali, vitamine e antiossidanti.</div>`;
+
+  return `
+    <div id="microBox" class="card" style="margin-top:12px;padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>Acqua, minerali, vitamine e antiossidanti</b>
+        <button type="button" id="toggleMicroEditBtn" class="secondary" style="padding:4px 9px;font-size:0.78rem">Modifica / Inserisci</button>
+      </div>
+      ${tableHtml}
+      <div id="microEditor" class="hidden" style="margin-top:10px;display:none;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+        <label style="font-size:0.8rem">Acqua<input id="microWater" type="text" value="${esc(cm.water || "")}" placeholder="es. 86 g/100 g"></label>
+        <label style="font-size:0.8rem">Minerali<input id="microMinerals" type="text" value="${esc(cm.minerals || "")}" placeholder="es. Potassio 110 mg"></label>
+        <label style="font-size:0.8rem">Vitamine<input id="microVitamins" type="text" value="${esc(cm.vitamins || "")}" placeholder="es. Vit. C 5 mg"></label>
+        <label style="font-size:0.8rem">Antiossidanti<input id="microAntiox" type="text" value="${esc(cm.antioxidants || "")}" placeholder="es. Quercetina"></label>
+        <div style="grid-column:1/-1;display:flex;gap:8px">
+          <button type="button" id="saveMicroBtn" style="padding:6px 12px;font-size:0.84rem">Salva valori extra</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 function renderProduct(p) {
