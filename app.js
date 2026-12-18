@@ -1478,7 +1478,7 @@ function buildComparisonVerdict(rankedItems) {
   const highRiskTop = (top.ev.additives || []).filter(a => a.risk === "high").length;
   const highRiskRun = (runnerUp.ev.additives || []).filter(a => a.risk === "high").length;
 
-  const tieAtTop = rankedItems.filter(x => x.ev.rankPoints === top.ev.rankPoints);
+  const tieAtTop = rankedItems.filter(x => Math.abs(x.ev.rankPoints - top.ev.rankPoints) <= 2 && x.ev.diabetes?.color === top.ev.diabetes?.color && x.ev.liver?.color === top.ev.liver?.color);
   if (tieAtTop.length > 1) {
     const withPrice = tieAtTop.filter(x => x.validPrice !== null);
     if (withPrice.length > 0) {
@@ -1488,7 +1488,7 @@ function buildComparisonVerdict(rankedItems) {
         ? `${fmtEuro(cheapest.pricePerKg)}/kg-l (${fmtEuro(cheapest.validPrice)})`
         : fmtEuro(cheapest.validPrice);
       return `<div class="verdict-box">
-        <div><b>Migliore per diabete tipo 2 e fegato grasso (parità di punteggio ${top.ev.rankPoints}/100):</b> a parità di profilo metabolico, spiccano <b>${esc(tieAtTop.map(x => x.item.name).join(" / "))}</b>; per convenienza vince <b>${esc(cheapest.item.name)}</b> (${cheapestLabel}).</div>
+        <div><b>Sostanziale parità metabolica (${tieAtTop.map(x => `${x.ev.rankPoints}/100`).join(" vs ")}):</b> nessuno dei due ha una supremazia netta (scarto &le; 2 punti, stessi semafori); il fattore decisivo diventa il <b>prezzo</b>, quindi prevale <b>${esc(cheapest.item.name)}</b> (${cheapestLabel}).</div>
       </div>`;
     }
   }
@@ -1541,7 +1541,9 @@ function renderComparison() {
     })
     .sort((a, b) => {
       const diff = b.ev.rankPoints - a.ev.rankPoints;
-      if (diff !== 0) return diff;
+      // Solo se lo scarto è reale (>= 3 punti) la classifica è decisa dal punteggio
+      if (Math.abs(diff) >= 3) return diff;
+      // Sostanziale parità (<= 2 punti): prima i semafori migliori
       const qScore = (ev) => {
         const colors = [ev.diabetes?.color, ev.liver?.color];
         let s = 0;
@@ -1554,26 +1556,11 @@ function renderComparison() {
       };
       const qDiff = qScore(b.ev) - qScore(a.ev);
       if (qDiff !== 0) return qDiff;
-      const aNd = a.additivesSummary.includes("n.d.") ? 1 : 0;
-      const bNd = b.additivesSummary.includes("n.d.") ? 1 : 0;
-      if (aNd !== bNd) return aNd - bNd;
-      // Confronto nutrizionale diretto a parità di punteggio e semafori:
-      // meno grassi saturi, meno zuccheri, meno carboidrati, più fibre
-      const satA = a.ev.pSat ?? Infinity;
-      const satB = b.ev.pSat ?? Infinity;
-      if (satA !== satB) return satA - satB;
-      const sugA = a.ev.pSugars ?? Infinity;
-      const sugB = b.ev.pSugars ?? Infinity;
-      if (sugA !== sugB) return sugA - sugB;
-      const carbA = a.ev.pCarbs ?? Infinity;
-      const carbB = b.ev.pCarbs ?? Infinity;
-      if (carbA !== carbB) return carbA - carbB;
-      const fibA = a.ev.pFiber ?? -1;
-      const fibB = b.ev.pFiber ?? -1;
-      if (fibA !== fibB) return fibB - fibA;
+      // A parità sostanziale di profilo metabolico e semafori, decide il prezzo (kg/l)
       const ua = a.pricePerKg ?? a.validPrice ?? Infinity;
       const ub = b.pricePerKg ?? b.validPrice ?? Infinity;
-      return ua - ub;
+      if (ua !== ub) return ua - ub;
+      return diff;
     });
   if (items.length < 2) return;
   const box = $("compareBox");
