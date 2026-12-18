@@ -431,3 +431,42 @@ function buildTailoredProductPlan(p, ev, portion) {
   };
   return { bestTiming, pairingSteps, recipe };
 }
+
+const MICRONUTRIENT_PROFILES = [
+  { key: "mela", label: "Mela", match: /\b(mela|mele|golden|fuji|renetta|granny smith|stark)\b/i, water: "~85–86 g/100 g", minerals: "Potassio (~107 mg), Fosforo (~11 mg)", vitamins: "Vitamina C (~4,6 mg), Vitamina K", antioxidants: "Quercetina (buccia), catechine, polifenoli" },
+  { key: "pera", label: "Pera", match: /\b(pera|pere|abate|kaiser|william)\b/i, water: "~84–85 g/100 g", minerals: "Potassio (~116 mg), Rame", vitamins: "Vitamina C (~4,3 mg), Vitamina K", antioxidants: "Flavonoli, acidi fenolici" },
+  { key: "banana", label: "Banana", match: /\b(banana|banane)\b/i, water: "~75 g/100 g", minerals: "Potassio (~358 mg), Magnesio (~27 mg)", vitamins: "Vitamina B6 (~0,37 mg), Vitamina C", antioxidants: "Dopamina endogena (tracce), catechine" },
+  { key: "agrumi", label: "Agrumi (arancia/limone/mandarino)", match: /\b(arancia|arance|mandarino|mandarini|clementine|limone|limoni|pompelmo)\b/i, water: "~87–89 g/100 g", minerals: "Potassio (~170–181 mg), Calcio (~40 mg)", vitamins: "Vitamina C (~50–53 mg), Folati (B9)", antioxidants: "Esperidina, flavonoidi, carotenoidi" },
+  { key: "frutti_bosco", label: "Frutti di bosco", match: /\b(fragola|fragole|mirtillo|mirtilli|lamponi|more|ribes)\b/i, water: "~85–91 g/100 g", minerals: "Potassio (~77–153 mg), Manganese", vitamins: "Vitamina C (~25–59 mg), Vitamina K", antioxidants: "Antocianine, acido ellagico, polifenoli" },
+  { key: "uva", label: "Uva", match: /\b(uva|uve)\b/i, water: "~81 g/100 g", minerals: "Potassio (~191 mg), Rame", vitamins: "Vitamina K, Vitamina C", antioxidants: "Resveratrolo, antocianine, proantocianidine" },
+  { key: "kiwi", label: "Kiwi", match: /\b(kiwi)\b/i, water: "~83 g/100 g", minerals: "Potassio (~312 mg), Magnesio", vitamins: "Vitamina C (~92 mg), Vitamina E, K", antioxidants: "Luteina, zeaxantina, polifenoli" },
+  { key: "foglia", label: "Verdure a foglia (spinaci/lattuga/rucola)", match: /\b(spinaci|lattuga|rucola|cicoria|radicchio|bietole|cavolo nero|verza)\b/i, water: "~91–95 g/100 g", minerals: "Potassio, Magnesio, Ferro (biodisp. moderata)", vitamins: "Vitamina K, Folati (B9), Vitamina A/beta-carotene", antioxidants: "Luteina, zeaxantina, clorofilla" },
+  { key: "pomodoro", label: "Pomodoro", match: /\b(pomodoro|pomodori|ciliegini|datterini)\b/i, water: "~94 g/100 g", minerals: "Potassio (~237 mg), Fosforo", vitamins: "Vitamina C (~14 mg), Folati", antioxidants: "Licopene (specie se cotto), beta-carotene" },
+  { key: "carota", label: "Carota", match: /\b(carota|carote)\b/i, water: "~88 g/100 g", minerals: "Potassio (~320 mg), Calcio", vitamins: "Vitamina A (beta-carotene), Vitamina K", antioxidants: "Beta-carotene, luteina" },
+  { key: "zucchine_cetrioli", label: "Zucchine / Cetrioli / Peperoni", match: /\b(zucchina|zucchine|cetriolo|cetrioli|peperone|peperoni|melanzana|melanzane)\b/i, water: "~92–96 g/100 g", minerals: "Potassio, Magnesio", vitamins: "Vitamina C (alta nei peperoni), Folati", antioxidants: "Quercetina, luteina, capsaicinoidi/carotenoidi" },
+  { key: "broccoli_cavoli", label: "Crucifere (broccoli/cavolfiore)", match: /\b(broccoli|broccolo|cavolfiore|cavolini)\b/i, water: "~89–92 g/100 g", minerals: "Potassio (~293–316 mg), Calcio", vitamins: "Vitamina C (~48–89 mg), Vitamina K, Folati", antioxidants: "Sulforafano, glucosinolati, luteina" },
+  { key: "noci", label: "Noci", match: /\b(noci|noce)\b/i, water: "~4 g/100 g", minerals: "Magnesio (~158 mg), Rame, Fosforo, Manganese", vitamins: "Vitamina E, Vitamina B6, Folati", antioxidants: "Acido ellagico, polifenoli, omega-3 ALA" },
+  { key: "mandorle_nocciole", label: "Mandorle / Nocciole / Frutta secca", match: /\b(mandorle|mandorla|nocciole|nocciola|pistacchi|anacardi|frutta secca)\b/i, water: "~4–6 g/100 g", minerals: "Magnesio, Calcio, Potassio, Ferro", vitamins: "Vitamina E (molto elevata), Vitamina B2", antioxidants: "Tocoferoli, flavonoidi, fitosteroli" },
+  { key: "semi", label: "Semi oleosi (lino/girasole/zucca)", match: /\b(semi di lino|semi di girasole|semi di zucca|semi di chia)\b/i, water: "~5–7 g/100 g", minerals: "Magnesio, Zinco, Fosforo, Ferro", vitamins: "Vitamina E, Vitamine del gruppo B", antioxidants: "Lignani (lino), acidi fenolici, fitosteroli" },
+  { key: "pesce_azzurro", label: "Pesce azzurro / Sgombro / Alici / Sardine", match: /\b(sgombro|alici|acciughe|sardine|sarde|aringhe|pesce azzurro)\b/i, water: "~63–73 g/100 g", minerals: "Fosforo, Potassio, Selenio, Iodio", vitamins: "Vitamina D, Vitamina B12, Niacina (B3)", antioxidants: "Omega-3 EPA/DHA, coenzima Q10" },
+  { key: "salmone_trota", label: "Salmone / Trota", match: /\b(salmone|trota)\b/i, water: "~60–74 g/100 g", minerals: "Potassio, Fosforo, Selenio", vitamins: "Vitamina D, Vitamina B12, Vitamina B6", antioxidants: "Astaxantina, omega-3 EPA/DHA" },
+  { key: "merluzzo_branzino", label: "Merluzzo / Nasello / Orata / Branzino", match: /\b(merluzzo|nasello|orata|branzino|spigola|platessa|sogliola)\b/i, water: "~78–82 g/100 g", minerals: "Fosforo, Potassio, Iodio, Selenio", vitamins: "Vitamina B12, Vitamina B6, Niacina", antioxidants: "Taurina, peptidi marini, selenio" }
+];
+
+function getMicronutrientProfile(product, customMicro) {
+  const custom = customMicro || product?._customMicronutrients || null;
+  const name = `${product?.product_name_it || ""} ${product?.product_name || ""} ${product?.ingredients_text_it || ""} ${product?.ingredients_text || ""}`.trim();
+  const matched = MICRONUTRIENT_PROFILES.find(m => m.match.test(name));
+  const water = (custom && custom.water) || (matched ? matched.water : "");
+  const minerals = (custom && custom.minerals) || (matched ? matched.minerals : "");
+  const vitamins = (custom && custom.vitamins) || (matched ? matched.vitamins : "");
+  const antioxidants = (custom && custom.antioxidants) || (matched ? matched.antioxidants : "");
+  if (!water && !minerals && !vitamins && !antioxidants) return null;
+  return {
+    source: custom && (custom.water || custom.minerals || custom.vitamins || custom.antioxidants) ? "Manuale" : `Stima base (${matched.label})`,
+    water: water || "—",
+    minerals: minerals || "—",
+    vitamins: vitamins || "—",
+    antioxidants: antioxidants || "—"
+  };
+}
