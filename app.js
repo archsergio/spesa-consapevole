@@ -728,7 +728,13 @@ function renderBetterInArchiveBanner(p, curEv) {
     })
     .filter(c => areProductsComparable(p, genre, subtype, c.prod, c.itemGenre, c.itemSubtype) && c.ev.rankPoints > curEv.rankPoints);
 
-  candidates.sort((a, b) => b.ev.rankPoints - a.ev.rankPoints);
+  candidates.sort((a, b) => {
+      const diff = b.ev.rankPoints - a.ev.rankPoints;
+      if (diff !== 0) return diff;
+      const ua = a.pricePerKg ?? a.validPrice ?? Infinity;
+      const ub = b.pricePerKg ?? b.validPrice ?? Infinity;
+      return ua - ub;
+    });
   const topArchive = candidates.slice(0, 3);
   const catKey = typeof detectProductCategoryKey === "function" ? detectProductCategoryKey(p) : "general";
   const curatedAlts = (typeof ITALIAN_SUPERMARKET_ALTERNATIVES !== "undefined"
@@ -1552,7 +1558,7 @@ function renderComparison() {
     ${buildComparisonVerdict(items)}
     <div class="compare-wrap">
       <table class="compare-table">
-        <thead><tr><th>Parametro</th>${items.map(({ item }) => `<th>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}</tr></thead>
+        <thead><tr><th>Parametro</th>${items.map(({ item }, idx) => `<th><span style="display:inline-block;padding:1px 6px;border-radius:999px;background:#0f5132;color:#fff;font-size:0.75rem;margin-bottom:3px">${idx + 1}°</span><br>${esc(item.name)}<br><small class="muted">${esc(item.brand)}${item.store ? ` · ${esc(item.store)}` : ""}</small></th>`).join("")}</tr></thead>
         <tbody>
           <tr><td><b>Punteggio merito</b></td>${items.map(({ ev }) => `<td><span class="badge ${ev.rankColor}">${ev.rankPoints}/100</span></td>`).join("")}</tr>
           <tr><td><b>Diabete / Fegato</b></td>${items.map(({ ev }) => `<td><span class="dot ${ev.diabetes.color}"></span> ${esc(ev.diabetes.color)} · <span class="dot ${ev.liver.color}"></span> ${esc(ev.liver.color)}</td>`).join("")}</tr>
