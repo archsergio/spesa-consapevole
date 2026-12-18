@@ -1557,6 +1557,20 @@ function renderComparison() {
       const aNd = a.additivesSummary.includes("n.d.") ? 1 : 0;
       const bNd = b.additivesSummary.includes("n.d.") ? 1 : 0;
       if (aNd !== bNd) return aNd - bNd;
+      // Confronto nutrizionale diretto a parità di punteggio e semafori:
+      // meno grassi saturi, meno zuccheri, meno carboidrati, più fibre
+      const satA = a.ev.pSat ?? Infinity;
+      const satB = b.ev.pSat ?? Infinity;
+      if (satA !== satB) return satA - satB;
+      const sugA = a.ev.pSugars ?? Infinity;
+      const sugB = b.ev.pSugars ?? Infinity;
+      if (sugA !== sugB) return sugA - sugB;
+      const carbA = a.ev.pCarbs ?? Infinity;
+      const carbB = b.ev.pCarbs ?? Infinity;
+      if (carbA !== carbB) return carbA - carbB;
+      const fibA = a.ev.pFiber ?? -1;
+      const fibB = b.ev.pFiber ?? -1;
+      if (fibA !== fibB) return fibB - fibA;
       const ua = a.pricePerKg ?? a.validPrice ?? Infinity;
       const ub = b.pricePerKg ?? b.validPrice ?? Infinity;
       return ua - ub;
