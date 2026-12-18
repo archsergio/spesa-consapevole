@@ -1540,10 +1540,6 @@ function renderComparison() {
       return { item, ev, validPrice, pricePerKg, additivesSummary: formatAdditivesInline(prod, ev, false) };
     })
     .sort((a, b) => {
-      const diff = b.ev.rankPoints - a.ev.rankPoints;
-      // Solo se lo scarto è reale (>= 3 punti) la classifica è decisa dal punteggio
-      if (Math.abs(diff) >= 3) return diff;
-      // Sostanziale parità (<= 2 punti): prima i semafori migliori
       const qScore = (ev) => {
         const colors = [ev.diabetes?.color, ev.liver?.color];
         let s = 0;
@@ -1556,7 +1552,14 @@ function renderComparison() {
       };
       const qDiff = qScore(b.ev) - qScore(a.ev);
       if (qDiff !== 0) return qDiff;
-      // A parità sostanziale di profilo metabolico e semafori, decide il prezzo (kg/l)
+
+      const diff = b.ev.rankPoints - a.ev.rankPoints;
+      if (Math.abs(diff) >= 3) return diff;
+
+      const aNd = a.additivesSummary.includes("n.d.") ? 1 : 0;
+      const bNd = b.additivesSummary.includes("n.d.") ? 1 : 0;
+      if (aNd !== bNd) return aNd - bNd;
+
       const ua = a.pricePerKg ?? a.validPrice ?? Infinity;
       const ub = b.pricePerKg ?? b.validPrice ?? Infinity;
       if (ua !== ub) return ua - ub;
