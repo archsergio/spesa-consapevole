@@ -153,6 +153,9 @@ function detectProductGenre(p) {
   if (/\b(polpa(\s+finissima)?(\s+di\s+pomodoro)?|concentrato(\s+di\s+pomodoro)?|passata(\s+di\s+pomodoro)?|pomodori\s+pelati|pelati|sugh\w*\s+pront\w*|sugo|pesto|agrodolce|cetriol\w*\s+in\s+agrodolce|in\s+aceto(\s+di\s+vino)?|cipollin\w*\s+in\s+aceto|sottacet\w*|melanzan\w*(\s+con\s+peperon\w*)?|oliv\w*(\s+denocciolat\w*|\s+verd\w*|\s+ner\w*)?|carciof\w*|peperon\w*(\s+in\s+vaso|\s+grigliat\w*)?|piatto\s+pronto|piatti\s+pronti|minestron\w*\s+pront\w*|rag[uù]|conserv\w*|zuppa|vellutat\w*|antipast\w*|giardinier\w*|caponat\w*|sott['’]olio)\b/i.test(hay)) {
     return "Conserve e Piatti pronti";
   }
+  if (/\b(latte\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale)|bevanda\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale))\b/i.test(hay)) {
+    return "Latticini, Formaggi e uova";
+  }
   if (/\b(pan\s+grattat\w*|pangrattat\w*|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|pagnotta|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia|pancarr[eè]|tramezzin\w*|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
