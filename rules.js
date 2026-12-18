@@ -319,12 +319,19 @@ function computeMeritScore(m) {
     }
   }
 
+  const hayIng = `${m.ingText || ""} ${(m.product && (m.product.product_name_it || m.product.product_name)) || ""}`.toLowerCase();
+  const isNuts = /\b(noci|noce|mandorle|nocciole|pistacchi|anacardi|semi di lino|semi di girasole|semi di zucca|frutta secca)\b/.test(hayIng);
+
   // Grassi saturi nella porzione: micro-scarti (es. 0.1 vs 0.2 g) trattati in modo equilibrato
   if (m.pSat !== null) {
-    if (m.pSat > 4) {
+    if (m.pSat > 4 && !isNuts) {
       const pen = Math.min(22, 14 + Math.round((m.pSat - 4) * 1.5));
       score -= pen;
       reasons.push(`Saturi ${m.pSat.toFixed(1)} g (-${pen})`);
+    } else if (m.pSat > 4 && isNuts) {
+      const pen = Math.min(8, Math.round((m.pSat - 3) * 1.5));
+      score -= pen;
+      reasons.push(`Frutta secca · saturi ${m.pSat.toFixed(1)} g (-${pen})`);
     } else if (m.pSat > 2) {
       const pen = Math.round(3 + ((m.pSat - 2) / 2) * 6);
       score -= pen;
