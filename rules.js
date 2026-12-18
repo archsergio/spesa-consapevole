@@ -156,6 +156,9 @@ function detectProductGenre(p) {
   if (/\b(latte\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale)|bevanda\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale))\b/i.test(hay)) {
     return "Latticini, Formaggi e uova";
   }
+  if (/\b(t[eè]\s*(verde|nero|bianco|rosso|freddo|limone|pesca)?|the\s+verde|green\s+tea|infuso|tisana|camomilla)\b/i.test(hay)) {
+    return "Bevande";
+  }
   if (/\b(orzo\s+solubile|caff[eè]\s+d['\u2019]orzo|orzo\s+in\s+polvere|cicoria\s+solubile|caff[eè]\s+solubile|cappuccino\s+solubile|bevanda\s+solubile)\b/i.test(hay)) {
     return "Bevande";
   }
@@ -217,7 +220,7 @@ function getSubGenreRank(genre, p) {
   }
 
   if (genre === "Pasta, pane e derivati") {
-    if (/\b(rana|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)\b/i.test(hay)) return 2;
+    if (/\b(rana|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)\b/i.test(hay)) return 2;
     if (/\b(ditalon\w*|conchigl\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*)\b/i.test(hay)) return 1;
     if (/\b(riso|basmati|venere|farro|orzo|miglio|quinoa)\b/i.test(hay)) return 3;
     if (/\b(pane|pagnotta|piadina|focaccia|pancarr[eè]|tramezzin\w*)\b/i.test(hay) && !/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 4;
@@ -225,6 +228,15 @@ function getSubGenreRank(genre, p) {
     if (/\b(semola|farina|segale|avena)\b/i.test(hay)) return 6;
     if (/\b(cracker|grissin\w*|fette\s+biscottate|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) return 7;
     return 8;
+  }
+
+  if (genre === "Legumi") {
+    if (/\b(fagiol\w*|cannellin\w*|borlott\w*)\b/i.test(hay)) return 1;
+    if (/\b(lenticchi\w*)\b/i.test(hay)) return 2;
+    if (/\b(ceci|cece)\b/i.test(hay)) return 3;
+    if (/\b(pisell\w*|fave|fava)\b/i.test(hay)) return 4;
+    if (/\b(soia|lupini|cicerchia)\b/i.test(hay)) return 5;
+    return 6;
   }
 
   if (genre === "Frutta e Verdura") {
@@ -236,7 +248,7 @@ function getSubGenreRank(genre, p) {
 
   if (genre === "Bevande") {
     if (/\b(acqua)\b/i.test(hay)) return 1;
-    if (/\b(t[eè]\b|the\b|green\s+tea|infuso|tisana|camomilla)\b/i.test(hay)) return 2;
+    if (/\b(t[eè]\b|t[eè]\s*(verde|nero|bianco|rosso|freddo)|the\b|green\s+tea|infuso|tisana|camomilla)\b/i.test(hay)) return 2;
     if (/\b(caff[eè]|espresso|orzo\s+solubile|cicoria|cappuccino)\b/i.test(hay)) return 3;
     if (/\b(succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) return 4;
     return 5;
