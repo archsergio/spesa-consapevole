@@ -820,49 +820,6 @@ function openSavedArchiveEntry(item, feedbackMsg = "") {
     switchTab("tabScan");
     renderProduct(currentProduct);
     
-  try {
-    const host = $("additivesBox") || $("scaleDetail") || $("result") || document.querySelector("#viewScan .card:last-child");
-    if (host) {
-      let wrap = document.getElementById("microHost");
-      if (!wrap) {
-        wrap = document.createElement("div");
-        wrap.id = "microHost";
-        host.insertAdjacentElement("afterend", wrap);
-      }
-      wrap.innerHTML = renderMicronutrientsSection(p);
-      const tBtn = document.getElementById("toggleMicroEditBtn");
-      const ed = document.getElementById("microEditor");
-      if (tBtn && ed) {
-        tBtn.onclick = () => {
-          const isHidden = ed.style.display === "none";
-          ed.style.display = isHidden ? "grid" : "none";
-          ed.classList.toggle("hidden", !isHidden);
-        };
-      }
-      const sBtn = document.getElementById("saveMicroBtn");
-      if (sBtn) {
-        sBtn.onclick = () => {
-          const custom = {
-            water: (document.getElementById("microWater")?.value || "").trim(),
-            minerals: (document.getElementById("microMinerals")?.value || "").trim(),
-            vitamins: (document.getElementById("microVitamins")?.value || "").trim(),
-            antioxidants: (document.getElementById("microAntiox")?.value || "").trim()
-          };
-          currentProduct._customMicronutrients = custom;
-          const entryId = currentEntryId || makeEntryId(currentProduct.code, $("storeInput")?.value.trim() || "");
-          const arch = getArchive();
-          const idx = arch.findIndex(x => String(x.id) === String(entryId));
-          if (idx !== -1) {
-            arch[idx].customMicronutrients = custom;
-            arch[idx].raw = { ...(arch[idx].raw || {}), _customMicronutrients: custom };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(arch));
-          }
-          renderProduct(currentProduct);
-        };
-      }
-    }
-  } catch (e) {}
-
   window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     alert("Impossibile aprire la scheda del prodotto.");
@@ -1239,6 +1196,53 @@ function renderProduct(p) {
   if ($("warning")) { $("warning").classList.toggle("hidden", missing < 2 || ev.simpleFood); $("warning").textContent = "Valori nutrizionali parziali o assenti: verifica l'etichetta fisica e completa i campi se necessario."; }
   if ($("ingredients")) $("ingredients").value = p.ingredients_text_it || p.ingredients_text || "";
   if ($("result")) { $("result").classList.remove("hidden"); $("result").scrollIntoView({ behavior: "smooth", block: "start" }); }
+
+  // Riquadro acqua, minerali, vitamine e antiossidanti (solo informativo)
+  try {
+    const host = $("additivesBox") || $("scaleDetail") || $("result") || document.querySelector("#viewScan .card:last-child");
+    if (host) {
+      let wrap = document.getElementById("microHost");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "microHost";
+        host.insertAdjacentElement("afterend", wrap);
+      }
+      wrap.innerHTML = renderMicronutrientsSection(p);
+      const tBtn = document.getElementById("toggleMicroEditBtn");
+      const ed = document.getElementById("microEditor");
+      if (tBtn && ed) {
+        tBtn.onclick = () => {
+          const isHidden = ed.style.display === "none";
+          ed.style.display = isHidden ? "grid" : "none";
+          ed.classList.toggle("hidden", !isHidden);
+        };
+      }
+      const sBtn = document.getElementById("saveMicroBtn");
+      if (sBtn) {
+        sBtn.onclick = () => {
+          const custom = {
+            water: (document.getElementById("microWater")?.value || "").trim(),
+            minerals: (document.getElementById("microMinerals")?.value || "").trim(),
+            vitamins: (document.getElementById("microVitamins")?.value || "").trim(),
+            antioxidants: (document.getElementById("microAntiox")?.value || "").trim()
+          };
+          p._customMicronutrients = custom;
+          if (currentProduct) currentProduct._customMicronutrients = custom;
+          const entryId = currentEntryId || makeEntryId(p.code, $("storeInput")?.value.trim() || "");
+          const arch = getArchive();
+          const idx = arch.findIndex(x => String(x.id) === String(entryId));
+          if (idx !== -1) {
+            arch[idx].customMicronutrients = custom;
+            arch[idx].raw = { ...(arch[idx].raw || {}), _customMicronutrients: custom };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(arch));
+          }
+          renderProduct(p);
+        };
+      }
+    }
+  } catch (e) {
+    console.warn("microHost render error:", e);
+  }
 }
 
 function saveCurrentToArchive(silent = false) {
