@@ -204,21 +204,73 @@ function detectProductGenre(p) {
 
 function getSubGenreRank(genre, p) {
   const hay = `${p?.product_name_it || ""} ${p?.product_name || ""} ${p?.brands || ""}`.toLowerCase();
+
+  if (genre === "Latticini, Formaggi e uova") {
+    if (/\b(uov[oa]|albume|tuorlo)\b/i.test(hay)) return 7;
+    if (/\b(burro|panna)\b/i.test(hay)) return 6;
+    if (/\b(mozzarell\w*|certosa|crescenza|stracchino|ricotta|robiola|mascarpone|fiocchi\s+di\s+latte|caprino|philadelphia|formaggio\s+fresco|spalmabile)\b/i.test(hay)) return 5;
+    if (/\b(grana|parmigiano|pecorino|fontina|asiago|gorgonzola|taleggio|provola|scamorza|caciotta|emmental|montasio|toma|stagionat\w*)\b/i.test(hay)) return 4;
+    if (/\b(yogurt|yaourt|yomo|skyr)\b/i.test(hay)) return 3;
+    if (/\b(kefir)\b/i.test(hay)) return 2;
+    if (/\b(latte|bevanda\s+(di\s+|all['\u2019]\s*|alla\s+)?(avena|soia|mandorla|riso|cocco|vegetale))\b/i.test(hay)) return 1;
+    return 8;
+  }
+
   if (genre === "Pasta, pane e derivati") {
     if (/\b(rana|tortellin\w*|raviol\w*|cappellett\w*|agnolott\w*|pasta\s+(fresca|surgelata|ripiena)|surgelat\w*)\b/i.test(hay)) return 2;
     if (/\b(ditalon\w*|conchigl\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*)\b/i.test(hay)) return 1;
-    if (/\b(riso|basmati|venere)\b/i.test(hay)) return 3;
-    if (/\b(pane|piadina|focaccia)\b/i.test(hay) && !/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 4;
+    if (/\b(riso|basmati|venere|farro|orzo|miglio|quinoa)\b/i.test(hay)) return 3;
+    if (/\b(pane|pagnotta|piadina|focaccia|pancarr[eè]|tramezzin\w*)\b/i.test(hay) && !/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 4;
     if (/\b(pan\s*grattat\w*|pangrattat\w*)\b/i.test(hay)) return 5;
-    if (/\b(semola|farina|segale|avena|farro|orzo)\b/i.test(hay)) return 6;
-    return 7;
+    if (/\b(semola|farina|segale|avena)\b/i.test(hay)) return 6;
+    if (/\b(cracker|grissin\w*|fette\s+biscottate|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) return 7;
+    return 8;
   }
+
   if (genre === "Frutta e Verdura") {
     const sub = detectProductSubtype(p);
     if (sub === "fruit") return 1;
     if (sub === "vegetable") return 2;
     return 3;
   }
+
+  if (genre === "Bevande") {
+    if (/\b(acqua)\b/i.test(hay)) return 1;
+    if (/\b(t[eè]\b|the\b|green\s+tea|infuso|tisana|camomilla)\b/i.test(hay)) return 2;
+    if (/\b(caff[eè]|espresso|orzo\s+solubile|cicoria|cappuccino)\b/i.test(hay)) return 3;
+    if (/\b(succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) return 4;
+    return 5;
+  }
+
+  if (genre === "Pesce e prodotti ittici") {
+    if (/\b(vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo|polpi|seppi\w*|mazzancoll\w*)\b/i.test(hay)) return 3;
+    if (/\b(tonno|sgombro|sardin\w*|alici|acciugh\w*|fume|affumicat\w*|surimi)\b/i.test(hay)) return 2;
+    if (/\b(salmon\w*|orata|branzino|merluzzo|nasello|platess\w*|trota|spigola|pesce)\b/i.test(hay)) return 1;
+    return 4;
+  }
+
+  if (genre === "Dolci, Snack e Colazione") {
+    if (/\b(muesli|müsli|granola|corn\s*flakes|fiocchi\s+di\s+mais|cereali|quaker|vitalis|traube)\b/i.test(hay)) return 1;
+    if (/\b(biscott\w*|frollin\w*|wafer)\b/i.test(hay)) return 2;
+    if (/\b(confettur\w*|marmellat\w*|crema\s+spalmabile)\b/i.test(hay)) return 3;
+    if (/\b(cioccolat\w*|fondente|cacao)\b/i.test(hay)) return 4;
+    return 5;
+  }
+
+  if (genre === "Conserve e Piatti pronti") {
+    if (/\b(passata|polpa|pelati|concentrato)\b/i.test(hay)) return 1;
+    if (/\b(sugo|sugh\w*|rag[uù]|pesto)\b/i.test(hay)) return 2;
+    if (/\b(sottacet\w*|sott['\u2019]olio|agrodolce|in\s+aceto|oliv\w*|carciof\w*|giardinier\w*|caponat\w*)\b/i.test(hay)) return 3;
+    return 4;
+  }
+
+  if (genre === "Condimenti, Oli e Spezie") {
+    if (/\b(olio|extravergine|evo)\b/i.test(hay)) return 1;
+    if (/\b(aceto)\b/i.test(hay)) return 2;
+    if (/\b(senape|maionese|salsa\s+di\s+soia|ketchup)\b/i.test(hay)) return 3;
+    return 4;
+  }
+
   return 50;
 }
 
