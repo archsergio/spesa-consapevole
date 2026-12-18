@@ -353,10 +353,16 @@ function computeMeritScore(m) {
   const highRiskCount = typeof m.highRiskAdd === "number"
     ? m.highRiskAdd
     : countHighRiskAdditives(m.product, m.ingText);
+  const modRiskCount = typeof m.modRiskAdd === "number" ? m.modRiskAdd : 0;
   if (highRiskCount > 0) {
     const pen = 18 * highRiskCount;
     score -= pen;
     reasons.push(`Additivi alto rischio (${highRiskCount}) (-${pen})`);
+  }
+  if (modRiskCount > 0) {
+    const modPen = Math.min(12, modRiskCount * 3);
+    score -= modPen;
+    reasons.push(`Additivi da valutare (${modRiskCount}) (-${modPen})`);
   }
   if (m.hasKnownAlcohol) {
     score -= 35;
