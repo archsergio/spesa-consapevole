@@ -162,6 +162,9 @@ function detectProductGenre(p) {
   if (/\b(olio(\s+extra\s*vergine|\s+extravergine|\s+d'oliva|\s+di\s+oliva|\s+di\s+semi|\s+evo)?|extra\s*vergine\s+di\s+oliva|extravergine\s+di\s+oliva|aceto(\s+balsamico|\s+di\s+mele|\s+di\s+vino)?|senape|maionese|salsa\s+di\s+soia|spezie|cannella|curcuma|origano|rosmarino|peperoncino|sale|brodo|dado|dadi|pepe|paprika|zafferano|ketchup)\b/i.test(hay)) {
     return "Condimenti, Oli e Spezie";
   }
+  if (/\b(latte\s+(di\s+)?(avena|soia|mandorla|riso|cocco|vegetale)|bevanda\s+vegetale|bevanda\s+(di\s+|alla\s+|all['\u2019]\s*)(soia|avena|mandorla|riso|cocco))\b/i.test(hay)) {
+    return "Latticini, Formaggi e uova";
+  }
   if (/\b(orzo\s+solubile|caff[eè]\s+solubile|barbera|dolcetto|nebbiolo|chianti|prosecco|spumante|merlot|cabernet|syrah|lambrusco|vino|wines|birra|ichnusa|inchusa|moretti|peroni|dreher|heineken|beer|acqua\s+tonica|tonica|aranciata|coca\s*cola|cola|t[eè]|the\s+verde|green\s+tea|infuso|tisana|caff[eè]|espresso|acqua|succo|nettare|spremuta|bibita|bevanda)\b/i.test(hay)) {
     return "Bevande";
   }
