@@ -534,7 +534,7 @@ function evaluateProduct(p, portion) {
     ? computeMeritScore({
         product: p, ingText, carbs, sugars, fiber, sat, salt,
         pCarbs, pSugars, pFiber, pSat, pSalt,
-        highRiskAdd, modRiskAdd: additives.filter(a => a.risk !== "high").length, additivesCount: additives.length,
+        highRiskAdd, modRiskAdd: additives.filter(a => a.risk === "limited" || a.risk === "moderate").length, additivesCount: additives.length,
         isSimpleFood: simpleFood, hasKnownAlcohol,
         diabetesColor: diabetes.color, liverColor: liver.color
       })
