@@ -1478,7 +1478,26 @@ function buildComparisonVerdict(rankedItems) {
   const highRiskTop = (top.ev.additives || []).filter(a => a.risk === "high").length;
   const highRiskRun = (runnerUp.ev.additives || []).filter(a => a.risk === "high").length;
 
-  const tieAtTop = rankedItems.filter(x => Math.abs(x.ev.rankPoints - top.ev.rankPoints) <= 2 && x.ev.diabetes?.color === top.ev.diabetes?.color && x.ev.liver?.color === top.ev.liver?.color);
+  const qScore = (ev) => {
+    const colors = [ev.diabetes?.color, ev.liver?.color];
+    let s = 0;
+    for (const c of colors) {
+      if (c === "green") s += 2;
+      else if (c === "orange") s += 1;
+      else if (c === "red") s -= 2;
+    }
+    return s;
+  };
+
+  const topQ = qScore(top.ev);
+  const runQ = qScore(runnerUp.ev);
+  const topHasNd = top.additivesSummary.includes("n.d.");
+  const runHasNd = runnerUp.additivesSummary.includes("n.d.");
+  const scoreDiff = top.ev.rankPoints - runnerUp.ev.rankPoints;
+
+  const tieAtTop = rankedItems.filter(
+    x => Math.abs(x.ev.rankPoints - top.ev.rankPoints) <= 2 && qScore(x.ev) === topQ
+  );
   if (tieAtTop.length > 1) {
     const withPrice = tieAtTop.filter(x => x.validPrice !== null);
     if (withPrice.length > 0) {
@@ -1488,44 +1507,49 @@ function buildComparisonVerdict(rankedItems) {
         ? `${fmtEuro(cheapest.pricePerKg)}/kg-l (${fmtEuro(cheapest.validPrice)})`
         : fmtEuro(cheapest.validPrice);
       return `<div class="verdict-box">
-        <div><b>Sostanziale parità metabolica (${tieAtTop.map(x => `${x.ev.rankPoints}/100`).join(" vs ")}):</b> nessuno dei due ha una supremazia netta (scarto &le; 2 punti, stessi semafori); il fattore decisivo diventa il <b>prezzo</b>, quindi prevale <b>${esc(cheapest.item.name)}</b> (${cheapestLabel}).</div>
+        <div><b>Sostanziale parità metabolica (${tieAtTop.map(x => `${x.ev.rankPoints}/100`).join(" vs ")}):</b> stessi semafori (${esc(top.ev.diabetes?.color)}/${esc(top.ev.liver?.color)}) e scarto &le; 2 punti; a parità di profilo prevale <b>${esc(cheapest.item.name)}</b> per prezzo (${cheapestLabel}).</div>
       </div>`;
     }
   }
 
   const reasons = [];
+  if (topQ > runQ) {
+    reasons.push(`semafori più favorevoli su entrambi i distretti (${esc(top.ev.diabetes?.color)}/${esc(top.ev.liver?.color)} vs ${esc(runnerUp.ev.diabetes?.color)}/${esc(runnerUp.ev.liver?.color)})`);
+  } else if (topQ === runQ && scoreDiff > 0) {
+    reasons.push(`punteggio merito superiore (+${scoreDiff} pt)`);
+  }
+
+  if (!topHasNd && runHasNd) {
+    reasons.push(`ingredienti verificati in scheda (l\x27altro ha etichetta n.d.)`);
+  }
+
   if (top.ev.pSugars !== null && runnerUp.ev.pSugars !== null) {
     const diffSug = top.ev.pSugars - runnerUp.ev.pSugars;
-    if (diffSug > 0.15) {
-      reasons.push(`ha <b>+${diffSug.toLocaleString("it-IT", { maximumFractionDigits: 1 })} g</b> di zuccheri in più rispetto a ${esc(runnerUp.item.name)} (${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)}), ma compensa altrove`);
-    } else if (diffSug < -0.15) {
-      reasons.push(`ha meno zuccheri (${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)})`);
+    if (diffSug <= -0.2) {
+      reasons.push(`meno zuccheri (${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)})`);
+    } else if (diffSug >= 0.2) {
+      reasons.push(`scarto zuccheri trascurabile (+${diffSug.toLocaleString("it-IT", { maximumFractionDigits: 1 })} g: ${fmt(top.ev.pSugars)} vs ${fmt(runnerUp.ev.pSugars)})`);
     }
+  }
+  if (top.ev.pSat !== null && runnerUp.ev.pSat !== null && top.ev.pSat - runnerUp.ev.pSat <= -0.2) {
+    reasons.push(`meno grassi saturi (${fmt(top.ev.pSat)} vs ${fmt(runnerUp.ev.pSat)})`);
   }
   if (top.ev.pFiber !== null && runnerUp.ev.pFiber !== null && top.ev.pFiber - runnerUp.ev.pFiber >= 0.3) {
     reasons.push(`più fibre (${fmt(top.ev.pFiber)} vs ${fmt(runnerUp.ev.pFiber)})`);
   }
-  if (top.ev.pCarbs !== null && runnerUp.ev.pCarbs !== null && runnerUp.ev.pCarbs - runnerUp.ev.pCarbs <= -0.5) {
-    reasons.push(`meno carboidrati (${fmt(top.ev.pCarbs)} vs ${fmt(runnerUp.ev.pCarbs)})`);
-  }
-  if (top.ev.pSat !== null && runnerUp.ev.pSat !== null && top.ev.pSat - runnerUp.ev.pSat <= -0.3) {
-    reasons.push(`meno grassi saturi (${fmt(top.ev.pSat)} vs ${fmt(runnerUp.ev.pSat)})`);
-  }
   if (highRiskTop < highRiskRun) {
-    reasons.push(`meno additivi ad alto rischio (${highRiskTop} vs ${highRiskRun})`);
-  }
-  if (top.ev.diabetes.color !== runnerUp.ev.diabetes.color || top.ev.liver.color !== runnerUp.ev.liver.color) {
-    reasons.push(`semafori più favorevoli (D:${top.ev.diabetes.color}/F:${top.ev.liver.color} vs D:${runnerUp.ev.diabetes.color}/F:${runnerUp.ev.liver.color})`);
+    reasons.push(`meno additivi ad alto rischio`);
   }
 
-  const topDetail = (top.ev.meritReasons && top.ev.meritReasons.length) ? top.ev.meritReasons.join(", ") : "punteggio base";
-  const runDetail = (runnerUp.ev.meritReasons && runnerUp.ev.meritReasons.length) ? runnerUp.ev.meritReasons.join(", ") : "punteggio base";
-  const explanation = reasons.length ? reasons.join("; ") : "punteggio complessivo superiore sui parametri metabolici";
+  let caveat = "";
+  if (top.ev.pSugars !== null && runnerUp.ev.pSugars !== null && top.ev.pSugars - runnerUp.ev.pSugars >= 0.2) {
+    caveat = ` Nota: ${esc(runnerUp.item.name)} ha ${fmt(runnerUp.ev.pSugars)} g di zuccheri contro ${fmt(top.ev.pSugars)} g, ma resta dietro per i semafori/verificabilità.`;
+  }
 
+  const body = reasons.length ? reasons.join("; ") : "profilo complessivo più equilibrato sui parametri metabolici";
   return `<div class="verdict-box">
     <div><b>Più adatto per diabete tipo 2 e fegato grasso:</b> <b>${esc(top.item.name)}</b> (${top.ev.rankPoints}/100), davanti a <b>${esc(runnerUp.item.name)}</b> (${runnerUp.ev.rankPoints}/100).</div>
-    <div class="muted" style="margin-top:4px;font-size:0.84rem"><b>Motivazione:</b> ${explanation}.</div>
-    <div class="muted" style="margin-top:3px;font-size:0.8rem">Dettaglio punteggio — ${esc(top.item.name)}: ${esc(topDetail)} · ${esc(runnerUp.item.name)}: ${esc(runDetail)}.</div>
+    <div class="muted" style="margin-top:4px"><b>Motivazione:</b> ${body}.${caveat}</div>
   </div>`;
 }
 
