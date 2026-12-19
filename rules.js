@@ -159,10 +159,13 @@ function detectProductGenre(p) {
   if (/\b(t[eè]\s*(verde|nero|bianco|rosso|freddo|limone|pesca)?|the\s+verde|green\s+tea|infuso|tisana|camomilla)\b/i.test(hay)) {
     return "Bevande";
   }
+  if (/\b(ginseng|caff[eè]\s*e\s*ginseng|ginseng\s*e\s*caff[eè]|preparato\s+solubile|cff[eè])\b/i.test(hay)) {
+    return "Bevande";
+  }
   if (/\b(orzo\s+solubile|caff[eè]\s+d['\u2019]orzo|orzo\s+in\s+polvere|cicoria\s+solubile|caff[eè]\s+solubile|cappuccino\s+solubile|bevanda\s+solubile)\b/i.test(hay)) {
     return "Bevande";
   }
-  if (/\b(pan\s+grattat\w*|pangrattat\w*|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|pagnotta|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia|pancarr[eè]|tramezzin\w*|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) {
+  if (/\b(pan\s+grattat\w*|pangrattat\w*|semola|ditalon\w*|conchigl\w*|tortell\w*|raviol\w*|cappellett\w*|agnolott\w*|trofie|orecchiett\w*|bucatini|linguine|tagliolin\w*|pappardell\w*|caserecc\w*|gramigna|stelline|risoni|pasta|spaghett\w*|penn\w*|fusill\w*|rigaton\w*|maccheron\w*|tagliatell\w*|farfall\w*|sedan\w*|mezze\s*maniche|paccher\w*|tortiglion\w*|gnocch\w*|lasagn\w*|rana|riso|basmati|venere|pane|pagnotta|farina|segale|avena|farro|orzo|cracker|grissin\w*|fette\s+biscottate|piadina|focaccia|pancarr[eè]|pan\s*bauletto|bauletto|tramezzin\w*|frisell\w*|tarall\w*|gallette)\b/i.test(hay)) {
     return "Pasta, pane e derivati";
   }
   if (/\b(ardea|saumon|fume|novege|vongol\w*|cozz\w*|gamber\w*|calamar\w*|polpo\b|polpi\b|seppi\w*|tonno|sgombro|sardin\w*|alici|acciugh\w*|orata|branzino|salmon\w*|merluzzo|nasello|pesce|ittic\w*|platess\w*|acciuga|trota|cozze|vongole|polpo|seppie|mazzancoll\w*|surimi)\b/i.test(hay)) {
@@ -201,6 +204,9 @@ function detectProductGenre(p) {
   if (p.genre && typeof SECTION_ORDER !== "undefined" && SECTION_ORDER.includes(p.genre)) return p.genre;
   if (ing) {
     if (/\b(farina\s+di\s+grano|farina\s+di\s+segale|semola\s+di\s+grano\s+duro)\b/i.test(ing)) return "Pasta, pane e derivati";
+  }
+  if (/\b(gocce\s+zero|eridania|dolcificant\w*|edulcorant\w*|stevia|sucralosio|acesulfame)\b/i.test(hay)) {
+    return "Dolci, Snack e Colazione";
   }
   return "Altro";
 }
